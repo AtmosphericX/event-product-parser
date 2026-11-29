@@ -24,7 +24,7 @@ interface GET_EVENT_TRACKING_OPTIONS {
     Stanza?: TYPE_STANZA_COMPILED
     Properties?: TYPE_PROPERTIES
     Office?: string
-    VTEC?: TYPE_VTEC
+    VTEC?: TYPE_VTEC | string
     ID?: string
 }
 
@@ -38,7 +38,7 @@ export const GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }:
         const cOffice = Office?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/);
         const cAbbreviation = cOffice?.[2] ?? `---`;
         const cHash = createHash(`sha1`).update(JSON.stringify(Stanza ?? Properties ?? {})).digest(`hex`);
-        return `${cAbbreviation}.CAPv1.2.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
+        return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
     }
     if (Type == `TEXT`) { 
         const { number } = Properties?.watch_parameters ?? {};
@@ -51,7 +51,7 @@ export const GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }:
         return `${abbreviation}.${ttaaii}.${id.slice(-4).replace(`.`, ``) ?? '0'}`;
     }
     if (Type == `VTEC`) {
-        return VTEC.Tracking;
+        return Array.isArray(VTEC) ? VTEC[0]?.Tracking : null;
     }
 
 }

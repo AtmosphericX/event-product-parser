@@ -35,7 +35,7 @@ export type TYPE_PROPERTIES = {
             population?: number
             towns?: TYPE_CITIES[]
         }
-        polygon?: string | null
+        polygon_hash?: string | null
     }
     parameters?: {
         tags?: string[]

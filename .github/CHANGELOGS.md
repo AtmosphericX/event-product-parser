@@ -26,18 +26,44 @@
 ### November 29th, 2026 - b3.1-0405-e
 
 **Refactoring**
-- ref(strings): `DATABASE.CONNECTED` string updated to `Initialized database (SQlite3)` for better clarity and consistency with the initialization process.
-- ref(exports): `GetDistanceFrom` has been added to `GetNearestCity` response to provide the calculated distance between two sets of coordinates.
-- ref(DeploySerice): Updated `DeployService` -> `InterfaceService` for NWWS-OI.
+- ref(strings): `DATABASE.CONNECTED` string updated to `Initialized database (SQLite3)`.
+- ref(exports): Added `GetDistanceFrom` to `GetNearestCity` response to provide the calculated distance between two sets of coordinates.
+- ref(DeployService): Updated `DeployService` -> `InterfaceService` for NWWS-OI.
+- ref(GetEventOffice): No longer requires `Attributes`.
+- ref(GetEventProperties): Supports both `CAP v1.2` and `Raw Text` products for property retrieval and parsing.
+- ref(GetEventTracking): VTEC parameter can now be either `TYPE_VTEC` or a VTEC string (added validation checks).
+- ref(GetEventTracking): Removed `CAP v1.2` from tracking ID generation.
+- ref(TYPE_CAP_PRODUCT_PROPERTIES): Refactored completely to support both `CAP v1.2` and GeoJSON ingestion.
+- ref(Event): `UGC` can now be an array.
+- ref(polygon_hash): Moved `polygon_hash` to `geography`.
+- ref(stanza): Metadata values are now optional when creating a stanza.
+- ref(themes): Updated `themes` to include the `Tornadic` value for tornadic events (previously `TPROB`/`WPROB`).
+- ref(regex-events): Added `FFG` and `SWOMCD` regex events to exclude from statements and separate with Winter, Mesoscale, and Precipitation discussions.
+- ref(cap-parsing): Changed `GetJSON` -> `GetXML2JSON`.
+- ref(vtec): Added `ReturnOne` to `GetReferences` in case an array of references is not needed.
+- ref(index): Removed `CRONJOB` from `start()` thread as it was moved to `NWSService()`.
 
 **Features**
-- feat(exports): Added `GetDistanceFrom` which calculates the distance between two sets of coordinates
+- feat(exports): Added `GetDistanceFrom`, which calculates the distance between two sets of coordinates.
+- feat(NWSService): Added National Weather Service API fetching for product retrieval and ingestion.
+- feat(CommonAlertingProtocol): Added `FlattenGeoJSON`, which flattens the GeoJSON structure for easier processing and ingestion.
+- feat(strings): Added `HTTP_NWS_API_FAILED` string for National Weather Service API fetch error messages.
 
 **Documentation**
 - docs(README): Added `testing:get-distance` script to test the `GetDistanceFrom` export.
 
 **Packages**
-- chore(ws): Added `ws` and `ws` types to the project dependencies for WebSocket support.
+- chore(ws): Added `ws` and `@types/ws` to project dependencies for WebSocket support.
+
+**Todo**
+- chore(node): Implement node tracking for products.
+- chore(products): Complete all product ingestions (~~CAP v1.2~~, VTEC, ~~GeoJSON~~, Text).
+- chore(api): Complete National Weather Service API integration for product retrieval and ingestion.
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(tasks): NTFY integration.
+- chore(tasks): Webhook integration.
+- chore(tasks): File generation.
+- chore(polygon): Implement TIM (Threats in Motion).
 
 ------------------------------------------------------------------------------------------------------------------------
 
@@ -76,16 +102,6 @@
 **Documentation**
 - docs(README): Added warning about `powershell` and `bash` scripts for cross-platform audio generation.
 - docs(README): Add additional testing scripts for `get-nearest-city` and `manage-tracking-nodes`.
-
-**Todo**
-- chore(node): Implement node tracking for products.
-- chore(products): Complete all product ingestions (Cap 1.2, VTEC, GeoJSON, Text)
-- chore(api): Integrate National Weather Service API for product retrieval and ingestion.
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(tasks): NTFY integration.
-- chore(tasks): Webhook integration.
-- chore(tasks): File generation.
-- chore(polygon): Implement TIM (Threats in Motion)
 
 ------------------------------------------------------------------------------------------------------------------------
 

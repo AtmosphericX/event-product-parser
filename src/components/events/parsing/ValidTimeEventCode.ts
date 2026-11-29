@@ -23,6 +23,7 @@ import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
 
 interface GET_OPTIONS { 
     Message?: string 
+    ReturnOne?: boolean
 }
 
 interface GET_EXPIRY_DATE_OPTIONS { 
@@ -31,17 +32,19 @@ interface GET_EXPIRY_DATE_OPTIONS {
 
 export class ValidTimeEventCodeParsing { 
     private pMessage: string;
+    private pReturnOne: boolean;
 
-    public constructor({ Message }: GET_OPTIONS) {
+    public constructor({ Message, ReturnOne }: GET_OPTIONS) {
         this.pMessage = Message;
+        this.pReturnOne = ReturnOne ?? false;
         return this;
     }
 
     @ConstructClassTimer
-    public GetReferences(): TYPE_VTEC[] | null {
-        if (!this.pMessage) return null;
+    public GetReferences({ Message = this.pMessage, ReturnOne = this.pReturnOne }: GET_OPTIONS): TYPE_VTEC[] | TYPE_VTEC | null {
+        if (!Message) return null;
         const cCollection: TYPE_VTEC[] = []
-        const cRegex = this.pMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) ?? [];
+        const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) ?? [];
         for (const cVTEC of cRegex) { 
             const cExpiryDate = this.GetExpiryDate({ VTEC: cVTEC });
             const [cType, cStatus, cOffice, cProduct, cAction, cCode] = cVTEC.split(`.`);
@@ -59,6 +62,9 @@ export class ValidTimeEventCodeParsing {
                 },
                 Tracking: `${cOffice}.${cProduct}.${cAction}.${cCode}`,
             });
+        }
+        if (ReturnOne) {
+            return cCollection?.[0] ?? null;
         }
         return cCollection;
     }

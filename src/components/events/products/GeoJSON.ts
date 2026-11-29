@@ -13,6 +13,61 @@
 
 */
 
+import { TYPE_CAP_PRODUCT_PROPERTIES } from "Types.Components/CapProductProperties"
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
+import { TYPE_EVENT } from "Types.Event/Event"
+import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
+import { CommonAlertingProtocolParsing } from "@Components.Events.Parsing/CommonAlertingProtocol"
+import { ValidTimeEventCodeParsing } from "@Components.Events.Parsing/ValidTimeEventCode"
+import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
+import { GetEventHeader } from "@Components.Events.Building/GetEventHeader"
+import { GetEventProperties } from "@Components.Events.Building/GetEventProperties"
+import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
+import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
-export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {}
+export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+    let lProducts: TYPE_EVENT[] = [];
+    const cCapParser = new CommonAlertingProtocolParsing({ });
+    const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
+  
+    for (const cFeature of Object.values(JSON.parse(Stanza.Message).features)) { 
+        const cPropertyValues = cCapParser.GetPropertyValues({ JSON: cFeature }) as TYPE_CAP_PRODUCT_PROPERTIES
+
+        const { temp, properties } = cPropertyValues ?? {};
+        const { event, status, issued, expires, geography, description } = properties ?? {};
+        const { zones, wmo } = geography ?? {};
+        const { id, vtec } = temp ?? {};
+
+        const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true }) as TYPE_VTEC;
+        const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
+        const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id, Office: cOffice });
+        const cHeader = GetEventHeader({ Tracking: cTracking });
+        const cProperties = (GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues }));
+
+        lProducts.push({
+            type: `Feature`,
+            geometry: {},
+            properties: {
+                event: event ?? null,
+                parent: event ?? null,
+                status: status ?? null,
+                issued: issued ?? null,
+                expires: expires ?? null,
+                description: description ?? null,
+                theme: GetEventTheme({ Event: event }),
+                source: `NWS`,
+                ...cProperties,
+                components: {
+                    vtec: cVTECRefs?.Raw ?? null,
+                    ugc: zones?.join(`, `) ?? null,
+                    tracking: cTracking,
+                    header: cHeader,
+                },
+                tracking: {},
+                history: [],
+                attachments: [],
+            }
+        })
+    }
+    console.log(`GeoJSON Products: ${lProducts.length}`)
+}

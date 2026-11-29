@@ -19,10 +19,10 @@ export type TYPE_STANZA_COMPILED = {
     Message?: string
     Attributes?: TYPE_ATTRIBUTES
     Metadata: {
-        CAP: boolean
-        VTEC: boolean
-        UGC: boolean
-        Wire: boolean
+        CAP?: boolean
+        VTEC?: boolean
+        UGC?: boolean
+        Wire?: boolean
     }
     Product?: {
         Raw: string

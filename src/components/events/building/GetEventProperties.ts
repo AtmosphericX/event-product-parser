@@ -15,42 +15,55 @@
 
 import { TYPE_ATTRIBUTES } from "Types.Stanza/StanzaAttributes"
 import { TYPE_PROPERTIES } from "Types.Event/Properties"
+import { TYPE_CAP_PRODUCT_PROPERTIES } from "Types.Components/CapProductProperties"
 import { TYPE_UGC } from "Types.Components/UniversalGeographicCode"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
 import { TYPE_HVTEC } from "Types.Components/HyrdrolicValidTimeEventCode"
 import { ENUM_FORECAST_OFFICES } from "@Enums.Properties/Offices"
 import { ENUM_REGULAR_EXPRESSIONS } from "@Enums/RegularExpressions"
-import { GetEventTags } from "@Components.Events.Building/GetEventTags"
-import { GetStormMotion } from "@Components.Events.Building/GetStormMotion"
 import { TextProductParsing } from "@Components.Events.Parsing/TextProduct"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
+import { CommonAlertingProtocolParsing } from "@Components.Events.Parsing/CommonAlertingProtocol"
+import { GetEventTags } from "@Components.Events.Building/GetEventTags"
+import { GetStormMotion } from "@Components.Events.Building/GetStormMotion"
+import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
 
 interface GET_EVENT_PROPERTIES_OPTIONS {
     Message: string
-    Attributes: TYPE_ATTRIBUTES
+    Attributes?: TYPE_ATTRIBUTES
     VTEC?: TYPE_VTEC
     HVTEC?: TYPE_HVTEC
     UGC?: TYPE_UGC
+    CapPropertyValues?: TYPE_CAP_PRODUCT_PROPERTIES
 }
     
-export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC }: GET_EVENT_PROPERTIES_OPTIONS): TYPE_PROPERTIES => {
+export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyValues }: GET_EVENT_PROPERTIES_OPTIONS): TYPE_PROPERTIES => {
     const cTextProductParsing = new TextProductParsing({ Message });
     const cGeoParser = new GeographicalCodeParsing({ Message });
-    const cPolygons = cTextProductParsing.GetPolygon({});
-    const { Severity, Cause, Record } = HVTEC ?? {};
-    const cOffice = VTEC?.Office ?? Attributes?.cccc ?? null;
+    const cCapParser = new CommonAlertingProtocolParsing({});
+
+    const { temp, properties } = CapPropertyValues ?? {};
+    const { polygon } = temp ?? {};
+    const { geography, parameters } = properties ?? {};
+    const { zones, wmo } = geography ?? {};
+    const { hail_size, wind_gusts, damage_indicator, snow_squall_indicator, 
+            tornado_indicator, flood_indicator, wind_indicator, hail_indicator } = parameters ?? {};
+
+    const cPolygons = polygon ? cCapParser.GetPolygonGeojson({ Polygon: polygon })?.coordinates : cTextProductParsing.GetPolygon({});
+    const cOffice = CapPropertyValues ? GetEventOffice({ WMO: wmo, VTEC: VTEC }).office : VTEC?.Office ?? Attributes?.cccc ?? null;
+
     const cProperties: TYPE_PROPERTIES = { 
-        ...cGeoParser.GetLocationMetadata({ Zones: UGC?.Zones, UGC }),
+        ...cGeoParser.GetLocationMetadata({ Zones: zones ?? UGC?.Zones ?? [], UGC }),
         description: cTextProductParsing.GetDescription({}),
         geography: {
             office: {
                 abbreviation: cOffice,
                 name: ENUM_FORECAST_OFFICES[cOffice] ?? null
             },
-            wmo: Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
-            zones: UGC?.Zones ?? [],
+            wmo: wmo ?? Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
+            zones: zones ?? UGC?.Zones ?? [],
             population: {},
-            polygon: cPolygons.length > 0 ? Buffer.from(JSON.stringify([cPolygons])).toString('base64') : null,
+            polygon_hash: cPolygons.length > 0 ? Buffer.from(JSON.stringify(cPolygons)).toString(`base64`) : null
         },
         parameters: {
             tags: GetEventTags({ Message }),
@@ -58,20 +71,20 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC }: GE
             source: cTextProductParsing.GetTextReference({ Grep: [`SOURCE...`], Exclude: [`.`]}) ?? null,
             hazards: cTextProductParsing.GetTextReference({ Grep: [`HAZARD...`], Exclude: [`.`]}) ?? null,
             impacts: cTextProductParsing.GetTextReference({ Grep: [`IMPACTS...`], Exclude: [`.`]}) ?? null,
-            hail_size: cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL SIZE...`, `HAIL...`], Exclude: [`in`]}) ?? null,
-            wind_gusts: cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUST...`, `WIND...`], Exclude: [`mph`]}) ?? null,
-            damage_indicator: cTextProductParsing.GetTextReference({ Grep: [`DAMAGE THREAT...`, `SNOW SQUALL IMPACT...`], Exclude: []}) ?? null,
-            snow_squall_indicator: cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: []}) ?? null,
-            tornado_indicator: cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: []}) ?? null,
-            flood_indicator: cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: []}) ?? null,
-            wind_indicator: cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: []}) ?? null,
-            hail_indicator: cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: []}) ?? null,
+            hail_size: hail_size ?? cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL SIZE...`, `HAIL...`], Exclude: [`in`]}) ?? null,
+            wind_gusts: wind_gusts ?? cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUST...`, `WIND...`], Exclude: [`mph`]}) ?? null,
+            damage_indicator: damage_indicator ?? snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`DAMAGE THREAT...`, `SNOW SQUALL IMPACT...`], Exclude: []}) ?? null,
+            snow_squall_indicator: snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: []}) ?? null,
+            tornado_indicator: tornado_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: []}) ?? null,
+            flood_indicator: flood_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: []}) ?? null,
+            wind_indicator: wind_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: []}) ?? null,
+            hail_indicator: hail_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: []}) ?? null,
             storm_motion: GetStormMotion({ Message }) ?? null,
         },
         flood_parameters: {
-            severity: Severity ?? null,
-            cause: Cause ?? null,
-            record: Record ?? null,
+            severity: HVTEC?.Severity ?? null,
+            cause: HVTEC?.Cause ?? null,
+            record: HVTEC?.Record ?? null,
         },
         discussion_parameters: {
             number: cTextProductParsing.GetTextReference({ Grep: [`Mesoscale Discussion `], Exclude: [`Mesoscale Discussion`, `Number`, `...`]})?.toString()?.padStart(4, "0") ?? null,
@@ -82,7 +95,7 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC }: GE
             max_gust: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK WIND GUST...`], Exclude: []}) ?? null,
         },
         watch_parameters: {
-            number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`]})?.replace(/(WT|WS|)/g, '')?.trim()?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
+            number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`]})?.replace(/(WT|WS|)/g, '')?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
             type: Message.includes(`TORNADO WATCH`) ? `TORNADO` : Message.includes(`SEVERE THUNDERSTORM WATCH`) ? `SEVERE THUNDERSTORM` : null,
             tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 2 OR MORE TORNADOES`], Exclude: [`%`, `<`, `:`]}) ?? null,
             strong_tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 1 OR MORE STRONG /EF2-EF5/ TORNADOES`], Exclude: [`%`, `<`, `:`]}) ?? null,
@@ -96,8 +109,10 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC }: GE
             pds: cTextProductParsing.GetTextReference({ Grep: [`PARTICULARLY DANGEROUS SITUATION`], Exclude: [`%`, `<`, `:`]}) === `YES` ? true : null,
         }
     }
+
     if (isNaN(Number(cProperties.watch_parameters?.number))) {
         cProperties.watch_parameters.number = null;
     }
+
     return cProperties;
 }

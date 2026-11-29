@@ -70,10 +70,10 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetReferences(): TYPE_UGC | null {
-        if (!this.pMessage) return null;
-        const cExpires = this.GetExpiry({ Message: this.pMessage });
-        const cHeader = this.GetHeader({ Message: this.pMessage });
+    public GetReferences({ Message = this.pMessage }: GET_OPTIONS): TYPE_UGC | null {
+        if (!Message) return null;
+        const cExpires = this.GetExpiry({ Message });
+        const cHeader = this.GetHeader({ Message });
         const cZones = this.GetZones({ Header: cHeader ?? `` });
         const cLocations = this.GetZoneLocations({ Zones: cZones ?? [] });
         if (!cHeader || cZones?.length == 0) return null;

@@ -33,21 +33,21 @@ export const ENUM_UPGRADED_EVENTS: Record<string, TYPE_UPGRADED_EVENTS[]> = {
     ],
     ['Severe Thunderstorm Warning']: [
         { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
-        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "EDS Severe Thunderstorm Warning (TPROB)", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
+        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Tornadic EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
         { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
-        { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Destructive Severe Thunderstorm Warning (TPROB)", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
+        { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
         { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
-        { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Considerable Severe Thunderstorm Warning (TPROB)", DamageMatch: `CONSIDERABLE`, TornadoMatch: `POSSIBLE` },
+        { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `POSSIBLE` },
         { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Severe Thunderstorm Warning", TornadoMatch: `OBSERVED` },
-        { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Severe Thunderstorm Warning (TPROB)", TornadoMatch: `POSSIBLE` }
+        { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Tornadic Severe Thunderstorm Warning", TornadoMatch: `POSSIBLE` }
     ],
     ['Flash Flood Warning']: [
         { Match: /FLASH\s+FLOOD\s+EMERGENCY/i, Label: "Flash Flood Emergency", DamageMatch: `CATASTROPHIC` },
         { Match: /FLASH\s+FLOOD\s+WARNING/i, Label: "Flash Flood Warning", DamageMatch: `CONSIDERABLE` }
     ],
     ['Snow Squall Warning']: [
-        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Observed Snow Squall Warning (SIG)", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `OBSERVED` },
-        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Radar Indicated Snow Squall Warning (SIG)", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `RADAR INDICATED` },
+        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Observed Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `OBSERVED` },
+        { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Radar Indicated Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `RADAR INDICATED` },
     ],
     ['Blizzard Warning']: [
         { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Blizzard Warning" }
@@ -59,8 +59,8 @@ export const ENUM_UPGRADED_EVENTS: Record<string, TYPE_UPGRADED_EVENTS[]> = {
         { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Fire Weather Warning" }
     ],
     ['Special Marine Warning']: [
-        { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Special Marine Warning", TornadoMatch: `OBSERVED` },
-        { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Special Marine Warning (WPROB)", TornadoMatch: `POSSIBLE` }
+        { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Waterspout Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
+        { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Tornadic Special Marine Warning", TornadoMatch: `POSSIBLE` }
     ],
     ['Special Weather Statement']: [
         { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement" }

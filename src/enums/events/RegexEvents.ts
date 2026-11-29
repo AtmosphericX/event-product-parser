@@ -20,6 +20,13 @@ type TYPE_REGEX_EVENTS = {
 }
 
 export const ENUM_REGEX_EVENTS: Record<string, TYPE_REGEX_EVENTS[]> = {
+    FFG: [
+        { Match: /RAINFALL/i, Label: "Precipitation Mesoscale Discussion", Statement: false },
+    ],
+    SWOMCD: [
+        { Match: /SEVERE\s+POTENTIAL/i, Label: "Mesoscale Discussion", Statement: false },
+        { Match: /SNOW/i, Label: "Winter Discussion", Statement: false },
+    ],
     SPS: [
         { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement", Statement: false },
         { Match: /SPECIAL\s+WEATHER\s+STATEMENT/i, Label: "Special Weather Statement", Statement: false }

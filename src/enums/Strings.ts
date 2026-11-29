@@ -58,6 +58,7 @@ type TYPE_STRINGS = {
         OCCUPANT: string
         RECONNECT_INTERVAL_SMALL: string
         NOT_STARTED: string
+        HTTP_NWS_API_FAILED: string
     }
     DB_STRINGS?: {
         CREATE: {
@@ -150,6 +151,7 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
         RECONNECTING: `Attempting to reconnect (Reconnect attempts: %s)`,
         RECONNECT_INTERVAL_SMALL: `The reconnection interval is set to %s seconds, which is below the recommended minimum of 15 seconds. Please increase the reconnection interval to avoid potential issues.`,
         NOT_STARTED: `The service has not been started, Please start the service before attempting to stop it. (See documentation)`,
+        HTTP_NWS_API_FAILED: `HTTP request to the National Weather Service API failed with status code %d. Please check your network connection and try again.`
     },
     DB_STRINGS: {
         CREATE: {

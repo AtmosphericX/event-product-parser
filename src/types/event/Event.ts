@@ -46,7 +46,6 @@ export type TYPE_EVENT = {
             tracking?: string
             header?: string
             event_hash?: string
-            polygon_hash?: string
         }
         tracking?: {
             nodes?: {

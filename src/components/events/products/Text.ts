@@ -14,6 +14,7 @@
 */
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
+import { TYPE_EVENT } from "Types.Event/Event"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
 import { TextProductParsing } from "@Components.Events.Parsing/TextProduct"
 import { GetEventProperties } from "@Components.Events.Building/GetEventProperties"
@@ -22,22 +23,27 @@ import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
 import { GetCleanGeoJSON } from "@Components.Events.Building/GetCleanGeoJSON"
 
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+    let lProducts: TYPE_EVENT[] = [];
+    const cGeoParser = new GeographicalCodeParsing({ });
+    const cTextParser = new TextProductParsing({ });
+    
     const { Message, Attributes, Product } = Stanza ?? {};
     const { ID } = Product ?? {};
+
     const cMessages = Message
         ?.split(/(?=\$\$)/g)
         ?.map(lMsg => lMsg.trim())
         ?.filter(lMsg => lMsg && lMsg !== "$$")
         ?.filter(lMsg => lMsg.length > 25)
     if (!cMessages?.length) return;
+
     for (const cMessage of cMessages) {   
-        const cTextParser = new TextProductParsing({ Message: cMessage });
-        const cUGC = new GeographicalCodeParsing({ Message: cMessage }).GetReferences();
+        const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
         const cIssuance = new Date(Attributes.issue)
-        const cExpiration = cUGC?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1000)
-        const cProperties = GetCleanGeoJSON(GetEventProperties({ Message: cMessage, Attributes, UGC: cUGC }))
+        const cExpiration = cGeoRefs?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1000)
+        const cProperties = GetCleanGeoJSON(GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs }))
         const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
         const cHeader = GetEventHeader({ Tracking: cTracking });
-        const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Stanza: Stanza, Issuance: cIssuance, Expiration: cExpiration });
+        const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza: Stanza, Issuance: cIssuance, Expiration: cExpiration });
     }
 }

@@ -18,7 +18,7 @@ import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
 import { ENUM_FORECAST_OFFICES } from "@Enums.Properties/Offices"
 
 interface GET_EVENT_OFFICE_OPTIONS {
-    Attributes: TYPE_ATTRIBUTES
+    Attributes?: TYPE_ATTRIBUTES
     WMO: string
     VTEC: TYPE_VTEC
 }

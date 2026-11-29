@@ -14,10 +14,15 @@
 */
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
+import { TYPE_EVENT } from "Types.Event/Event"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
 import { ValidTimeEventCodeParsing } from "@Components.Events.Parsing/ValidTimeEventCode"
 
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+    let lProducts: TYPE_EVENT[] = [];
+    const cGeoParser = new GeographicalCodeParsing({ });
+    const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
+    
     const { Message } = Stanza;
     const cMessages = Message
         ?.split(/(?=\$\$)/g)
@@ -25,8 +30,9 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         ?.filter(lMsg => lMsg && lMsg !== "$$")
         ?.filter(lMsg => lMsg.length > 25)
     if (!cMessages?.length) return;
+
     for (const cMessage of cMessages) { 
-        const cGeoParser = new GeographicalCodeParsing({ Message: cMessage }).GetReferences();
-        const cTimeParser = new ValidTimeEventCodeParsing({ Message: cMessage }).GetReferences();
+        const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
+        const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage });
     }
 }

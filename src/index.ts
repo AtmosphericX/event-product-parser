@@ -22,6 +22,7 @@ import { SetSettings } from "@Components.Utilities/SetSettings"
 import { InitializeDatabase } from "@Components.Database/InitializeDatabase"
 import { CreatePopulatedDatabase } from "@Components.Database/CreatePopulatedDatabase"
 import { InterfaceService } from "@Components.Classes/InterfaceService"
+import { NWSService } from "@Components.Classes/NWSService"
 import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
 import { Cron } from "croner"
 
@@ -42,7 +43,7 @@ export class Manager {
         Bootstrap.ServiceReady = true;
         await Promise.all([
             WeatherWireService && !DisableEvents ? new InterfaceService() : null,
-            Bootstrap.Scheduler = new Cron(`*/15 * * * * *`, async () => {}), // Thread Caller
+            !WeatherWireService && !DisableEvents ? new NWSService() : null,
         ])
     }
 

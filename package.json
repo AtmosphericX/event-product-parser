@@ -19,7 +19,8 @@
 		"testing:create": "cd ./testing && node test.exports.construct-product-manual.js",
 		"testing:manage-tracking-nodes": "cd ./testing && node test.exports.manage-tracking-nodes.js",
 		"testing:get-nearest-city": "cd ./testing && node test.exports.get-nearest-city.js",
-		"testing:construct-audio-message": "cd ./testing && node test.exports.construct-audio-message.js"
+		"testing:construct-audio-message": "cd ./testing && node test.exports.construct-audio-message.js",
+		"testing:get-distance": "cd ./testing && node test.exports.get-distance-km-mi.js"
 	},
 	"files": [
 		"dist",
@@ -55,6 +56,7 @@
 		"sharp": "0.35.3",
 		"topojson-client": "3.1.0",
 		"typescript": "5.9.3",
+		"ws": "8.22.0",
 		"xml2js": "0.6.2"
 	},
 	"devDependencies": {
@@ -62,6 +64,7 @@
 		"@types/d3-geo": "3.1.0",
 		"@types/shapefile": "0.6.4",
 		"@types/topojson-client": "3.1.5",
+		"@types/ws": "8.18.2",
 		"@types/xmpp__client": "0.14.1"
 	}
 }

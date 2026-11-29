@@ -20,6 +20,7 @@ import { TextProductParsing } from "@Components.Events.Parsing/TextProduct"
 import { GetArchivedProducts } from "@Components.Exports/GetArchivedProducts"
 import { ConstructProduct } from "@Components.Exports/ConstructProduct"
 import { GetNearestCity } from "@Components.Exports/GetNearestCity"
+import { GetDistanceFrom } from "@Components.Exports/GetDistanceFrom"
 import { ManageTrackingNode } from "@Components.Exports/ManageTrackingNode"
 import { ConstructAudioMessage } from "@Components.Tasks.Deployments/ConstructAudioMessage"
 
@@ -31,6 +32,7 @@ export {
     GetArchivedProducts,
     ConstructProduct,
     GetNearestCity,
+    GetDistanceFrom,
     ManageTrackingNode,
     ConstructAudioMessage
 }

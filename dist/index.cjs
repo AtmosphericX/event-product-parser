@@ -21382,6 +21382,7 @@ __export(index_exports, {
   ConstructProduct: () => ConstructProduct,
   GeographicalCodeParsing: () => GeographicalCodeParsing,
   GetArchivedProducts: () => GetArchivedProducts,
+  GetDistanceFrom: () => GetDistanceFrom,
   GetNearestCity: () => GetNearestCity,
   ManageTrackingNode: () => ManageTrackingNode,
   Manager: () => Manager,
@@ -21444,7 +21445,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0405-d`,
+  Version: `b3.1-0405-e`,
   ServiceReady: false,
   Listener: new import_node_events.EventEmitter(),
   Scheduler: null,
@@ -21589,7 +21590,7 @@ var ENUM_STRINGS = {
   },
   DATABASE: {
     CREATED: `No database found, creating a new database at the specified path.`,
-    CONNECTED: `Successfully connected to local database (SQlite3)`,
+    CONNECTED: `Initialized database (SQlite3)`,
     NOT_INITIALIZED: `Database not initialized, therefore query cannot be executed. Please initialize \`Manager\` first with start()`,
     QUERY_FAILED: `Database query failed, please check the database schema and ensure that the query is valid.`,
     BUILDING: `The required database tables are missing, the parsing is currently rebuilding them and this may take a few seconds. Please ${Bootstrap.Colors.Red}DO NOT${Bootstrap.Colors.Reset} exit the parser while this is happening.`,
@@ -27208,8 +27209,8 @@ var E = class {
   }
 };
 
-// src/components/classes/DeployService.ts
-var DeployService = class {
+// src/components/classes/InterfaceService.ts
+var InterfaceService = class {
   constructor() {
     this.pService = `xmpp://nwws-oi.weather.gov`;
     this.pDomain = `nwws-oi.weather.gov`;
@@ -27380,6 +27381,19 @@ var ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX` }) 
   IngestStanza({ Stanza: cValidated });
 };
 
+// src/components/exports/GetDistanceFrom.ts
+var GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }) => {
+  const { Latitude: LatA, Longitude: LonA } = CoordinatesA;
+  const { Latitude: LatB, Longitude: LonB } = CoordinatesB;
+  const cRadius = Units === "kilometers" ? 6371 : 3958.8;
+  const cLatDiff = (LatB - LatA) * (Math.PI / 180);
+  const cLonDiff = (LonB - LonA) * (Math.PI / 180);
+  const cA = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) + Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) * Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
+  const cF = 2 * Math.atan2(Math.sqrt(cA), Math.sqrt(1 - cA));
+  const cD = cRadius * cF;
+  return cD;
+};
+
 // src/components/exports/GetNearestCity.ts
 var GetNearestCity = ({ Coordinates, Radius }) => {
   const { Latitude, Longitude } = Coordinates;
@@ -27398,7 +27412,15 @@ var GetNearestCity = ({ Coordinates, Radius }) => {
       Longitude
     ]
   });
-  return cQuery?.[0] ?? null;
+  const cDistanceFrom = GetDistanceFrom({
+    CoordinatesA: { Latitude, Longitude },
+    CoordinatesB: { Latitude: cQuery?.[0]?.Latitude ?? 0, Longitude: cQuery?.[0]?.Longitude ?? 0 },
+    Units: "miles"
+  });
+  return {
+    Distance: cDistanceFrom ?? null,
+    ...cQuery?.[0] ?? null
+  };
 };
 
 // src/components/exports/ManageTrackingNode.ts
@@ -27866,7 +27888,7 @@ var Manager = class {
     }
     Bootstrap.ServiceReady = true;
     await Promise.all([
-      WeatherWireService && !DisableEvents ? new DeployService() : null,
+      WeatherWireService && !DisableEvents ? new InterfaceService() : null,
       Bootstrap.Scheduler = new E(`*/15 * * * * *`, async () => {
       })
       // Thread Caller
@@ -27914,6 +27936,7 @@ var index_default = Manager;
   ConstructProduct,
   GeographicalCodeParsing,
   GetArchivedProducts,
+  GetDistanceFrom,
   GetNearestCity,
   ManageTrackingNode,
   Manager,

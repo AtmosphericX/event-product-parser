@@ -23,6 +23,24 @@
 
 ## Changelogs [NOT FOR PRODUCTION USE]
 
+### November 29th, 2026 - b3.1-0405-e
+
+**Refactoring**
+- ref(strings): `DATABASE.CONNECTED` string updated to `Initialized database (SQlite3)` for better clarity and consistency with the initialization process.
+- ref(exports): `GetDistanceFrom` has been added to `GetNearestCity` response to provide the calculated distance between two sets of coordinates.
+- ref(DeploySerice): Updated `DeployService` -> `InterfaceService` for NWWS-OI.
+
+**Features**
+- feat(exports): Added `GetDistanceFrom` which calculates the distance between two sets of coordinates
+
+**Documentation**
+- docs(README): Added `testing:get-distance` script to test the `GetDistanceFrom` export.
+
+**Packages**
+- chore(ws): Added `ws` and `ws` types to the project dependencies for WebSocket support.
+
+------------------------------------------------------------------------------------------------------------------------
+
 ### November 23rd, 2026 - b3.1-0405-d
 
 **Refactoring**

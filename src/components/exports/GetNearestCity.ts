@@ -14,8 +14,7 @@
 */
 
 import { ENUM_STRINGS } from "@Enums/Strings"
-import { Bootstrap } from "@Bootstrap"
-import { SetLog } from "@Components.Utilities/SetLog"
+import { GetDistanceFrom } from "@Components.Exports/GetDistanceFrom"
 import { ExecuteQuery } from "@Components.Database/ExecuteQuery"
 
 interface GET_NEAREST_CITY_OPTIONS {
@@ -27,6 +26,7 @@ interface GET_NEAREST_CITY_OPTIONS {
 }
 
 interface GET_NEAREST_CITY_RESPONSE { 
+    Distance: number | null
     ID: string
     Name: string
     State: string
@@ -50,5 +50,14 @@ export const GetNearestCity = ({ Coordinates, Radius }: GET_NEAREST_CITY_OPTIONS
         ]
     })
 
-    return cQuery?.[0] ?? null;
+    const cDistanceFrom = GetDistanceFrom({
+        CoordinatesA: { Latitude, Longitude },
+        CoordinatesB: { Latitude: cQuery?.[0]?.Latitude ?? 0, Longitude: cQuery?.[0]?.Longitude ?? 0 },
+        Units: 'miles'
+    })
+
+    return { 
+        Distance: cDistanceFrom ?? null,
+        ...cQuery?.[0] ?? null
+    }
 }

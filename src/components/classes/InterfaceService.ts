@@ -30,7 +30,7 @@ type TYPE_AUTHENTICATION = {
     Nickname: string
 }
 
-export class DeployService { 
+export class InterfaceService { 
     public pService: string = `xmpp://nwws-oi.weather.gov`;
     public pDomain = `nwws-oi.weather.gov`;
     public pSession: ReturnType<typeof client>;

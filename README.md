@@ -68,6 +68,7 @@ $ pnpm run testing:create
 $ pnpm run testing:manage-tracking-nodes
 $ pnpm run testing:get-nearest-city
 $ pnpm run testing:construct-audio-message
+$ pnpm run testing:get-distance
 ```
 
 ### Warning
@@ -87,6 +88,7 @@ This project uses `powershell` and `bash` scripts for cross-platform audio gener
 - [polygon-clipping](https://www.npmjs.com/package/polygon-clipping) (v0.15.7)
 - [shapefile](https://www.npmjs.com/package/shapefile) (v0.6.6)
 - [sharp](https://www.npmjs.com/package/sharp) (v0.35.3)
+- [ws](https://www.npmjs.com/package/ws) (v8.22.0)
 - [topojson-client](https://www.npmjs.com/package/topojson-client) (v3.1.0)
 - [typescript](https://www.npmjs.com/package/typescript) (v5.9.3)
 

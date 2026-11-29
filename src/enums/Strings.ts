@@ -131,7 +131,7 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
     },
     DATABASE: {
         CREATED: `No database found, creating a new database at the specified path.`,
-        CONNECTED: `Successfully connected to local database (SQlite3)`,
+        CONNECTED: `Initialized database (SQlite3)`,
         NOT_INITIALIZED: `Database not initialized, therefore query cannot be executed. Please initialize \`Manager\` first with start()`,
         QUERY_FAILED: `Database query failed, please check the database schema and ensure that the query is valid.`,
         BUILDING: `The required database tables are missing, the parsing is currently rebuilding them and this may take a few seconds. Please ${Bootstrap.Colors.Red}DO NOT${Bootstrap.Colors.Reset} exit the parser while this is happening.`,

@@ -18936,6 +18936,13 @@ var GetAwipsType = ({ Attributes }) => {
 
 // src/enums/Matches.ts
 var EnumMatches = {
+  FFG: [
+    { match: /RAINFALL/i, label: "Precipitation Mesoscale Discussion", statement: false }
+  ],
+  SWOMCD: [
+    { match: /SEVERE POTENTIAL/i, label: "Mesoscale Discussion", statement: false },
+    { match: /SNOW/i, label: "Winter Discussion", statement: false }
+  ],
   SPS: [
     { match: /STRONG\s+THUNDERSTORM/i, label: "Convective Special Weather Statement", statement: false },
     { match: /SPECIAL\s+WEATHER\s+STATEMENT/i, label: "Special Weather Statement", statement: false }

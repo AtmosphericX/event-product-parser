@@ -92,7 +92,7 @@ This project uses `powershell` and `bash` scripts for cross-platform audio gener
 - [topojson-client](https://www.npmjs.com/package/topojson-client) (v3.1.0)
 - [typescript](https://www.npmjs.com/package/typescript) (v5.9.3)
 
-### Disclaimer
+### Disclaimer (Versions >= b3.1-P2)
 
 > [!WARNING]
 > This project is currently in **active development** and is not yet ready for production use. The library is undergoing a major rewrite to support the retirement of AWIPS and the transition to a fully cloud-based infrastructure. CIRRUS will become the new standard for ingesting and parsing NOAA and NWS products, and this project is evolving to support that transition. Specifically, this applies to CAP v1.2 ingestion.

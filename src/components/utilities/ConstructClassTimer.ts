@@ -15,25 +15,17 @@
 
 import { SetLog } from "@Components.Utilities/SetLog"
 
-export function ConstructClassTimer(Target: any, Context?: ClassMethodDecoratorContext): any {
-    if (Context) {
-        return function (this: any, ...args: any[]) {
-            const cStart = performance.now();
-            try {
-                return Target.apply(this, args);
-            } finally {
-                const cTickC = performance.now() - cStart;
-                SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context.name)}` });
-            }
-        };
-    }
-    return (Callback: (...args: any[]) => any) => (...args: any[]) => {
+export function ConstructClassTimer<This, Args extends unknown[], Result>(
+    Target: (this: This, ...args: Args) => Result,
+    Context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>
+): (this: This, ...args: Args) => Result {
+    return function (this: This, ...args: Args): Result {
         const cStart = performance.now();
         try {
-            return Callback(...args);
+            return Target.apply(this, args);
         } finally {
             const cTickC = performance.now() - cStart;
-            SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Target)}` });
+            SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context.name)}` });
         }
     };
 }

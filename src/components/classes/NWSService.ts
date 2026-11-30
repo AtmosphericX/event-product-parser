@@ -20,7 +20,6 @@ import { CreateFetchRequest } from "@Components.Utilities/CreateFetchRequest"
 import { IngestStanza } from "@Components.Events.Managers/IngestStanza"
 import { Cron } from "croner"
 
-
 export class NWSService { 
     public pService: string = `https://api.weather.gov/alerts/active`
 

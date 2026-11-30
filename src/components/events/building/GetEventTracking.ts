@@ -13,7 +13,6 @@
 
 */
 
-import { TYPE_EVENT } from "Types.Event/Event"
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
 import { TYPE_PROPERTIES } from "Types.Event/Properties"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"

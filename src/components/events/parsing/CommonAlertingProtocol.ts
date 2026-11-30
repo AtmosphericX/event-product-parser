@@ -17,13 +17,12 @@ import { ENUM_CAP_KEYS } from "@Enums.Properties/CapKeys"
 import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
 import { Parser } from "xml2js"
 
-
 interface GET_OPTIONS { 
     Message?: string 
 }
 
 interface GET_PROPERTY_VALUES_OPTIONS { 
-    JSON: Record<string, any> 
+    JSON: unknown
 }
 
 export class CommonAlertingProtocolParsing { 
@@ -51,11 +50,20 @@ export class CommonAlertingProtocolParsing {
 
     @ConstructClassTimer
     public GetPropertyValues({ JSON }: GET_PROPERTY_VALUES_OPTIONS): Record<string, unknown> {
-        const cExtracted: Record<string, any> = {};
-        const callFindValue = (lObject: any, lKey: string): unknown[] => {
+        const cExtracted: Record<string, unknown> = {};
+        const callFindValue = (lObject: unknown, lKey: string): unknown[] => {
             if (!lObject || typeof lObject !== 'object') return [];
             const cLowerKey = lKey.toLowerCase();
-            const cCurrent = Object.entries(lObject).flatMap(([k, v]) => k.toLowerCase() === cLowerKey ? [v] : (v && (v as any).valueName?.toLowerCase() === cLowerKey && (v as any).value !== undefined) ? [(v as any).value] : []);
+            const cCurrent = Object.entries(lObject).flatMap(([k, v]) => {
+                if (k.toLowerCase() === cLowerKey) return [v];
+                if (v && typeof v === 'object' && !Array.isArray(v)) {
+                    const cValueObject = v as Record<string, unknown>;
+                    if (typeof cValueObject.valueName === 'string' && cValueObject.valueName.toLowerCase() === cLowerKey && cValueObject.value !== undefined) {
+                        return [cValueObject.value];
+                    }
+                }
+                return [];
+            });
             const cChildren = Object.values(lObject).flatMap(v => callFindValue(v, lKey));
             return [...cCurrent, ...cChildren];
         };
@@ -77,13 +85,22 @@ export class CommonAlertingProtocolParsing {
             const cValue = isArr ? cUnique : cUnique[0];
             const cParts = Path.split('.').filter(Boolean);
             let lCurrent = cExtracted;
-            cParts.slice(0, -1).forEach((p: any) => lCurrent = (lCurrent[p] && typeof lCurrent[p] === 'object' && !Array.isArray(lCurrent[p])) ? lCurrent[p] : (lCurrent[p] = {}));
+            cParts.slice(0, -1).forEach(p => {
+                const cExisting = lCurrent[p];
+                if (cExisting && typeof cExisting === 'object' && !Array.isArray(cExisting)) {
+                    lCurrent = cExisting as Record<string, unknown>;
+                } else {
+                    const cNested: Record<string, unknown> = {};
+                    lCurrent[p] = cNested;
+                    lCurrent = cNested;
+                }
+            });
             const last = cParts[cParts.length - 1];
             if (last) {
                 if (lCurrent[last] === undefined || !isArr) {
                     lCurrent[last] = cValue;
                 } else {
-                    lCurrent[last] = [...(Array.isArray(lCurrent[last]) ? lCurrent[last] : [lCurrent[last]]), ...cValue as unknown[]];
+                    lCurrent[last] = [...(Array.isArray(lCurrent[last]) ? lCurrent[last] : [lCurrent[last]]), ...cUnique];
                 }
             }
         }

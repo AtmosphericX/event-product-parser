@@ -21,7 +21,24 @@
     </p>
 </div>
 
-## Changelogs [NOT FOR PRODUCTION USE]
+## Changelogs (b3.1 - Phase II)
+
+### November 30th, 2026 - b3.1-0406-a
+
+**Refactoring**
+- ref(global): Remove `any` types and refactored to use proper type safety and interfaces.
+- ref(TYPE_STANZA): Set `children` to `string[]`
+- ref(ConstructClassTimer): Refactored function for type safety requirements.
+- ref(CREATE_HTTP_OPTIONS): `Body` and `Form` now use FormData type instead of `any`.
+- ref(TYPE_EVENT): Removed `temp`
+
+**Todo**
+- chore(node): Implement node tracking for products.
+- chore(products): Complete all product ingestions (VTEC, Text).
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(polygon): Implement TIM (Threats in Motion).
+
+------------------------------------------------------------------------------------------------------------------------
 
 ### November 30th, 2026 - b3.1-0406
 
@@ -36,12 +53,6 @@
 - feat(properties): Added `earthquake_parameters` to the `TYPE_EVENT_PROPERTIES` interface to include magnitude, depth, coordinates, location, and time for earthquake events.
 - feat(encoding): `GetBase64` utility function added to `@Components.Utilities` for encoding and decoding base64 strings.
 - feat(awips): `FFP` (Forecast Product) added to `ENUM_LEGACY_AWIPS`.
-
-**Todo**
-- chore(node): Implement node tracking for products.
-- chore(products): Complete all product ingestions (VTEC, Text).
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(polygon): Implement TIM (Threats in Motion).
 
 ------------------------------------------------------------------------------------------------------------------------
 

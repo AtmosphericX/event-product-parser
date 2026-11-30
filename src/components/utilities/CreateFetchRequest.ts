@@ -26,8 +26,8 @@ interface CREATE_HTTP_OPTIONS {
         Password: string
     },
     Method?: `GET` | `POST` | `PUT` | `DELETE` | `PATCH`
-    Body?: any
-    Form?: any
+    Body?: FormData | string | Record<string, unknown>
+    Form?: FormData
 }
 
 interface CREATE_HTTP_RESPONSE {

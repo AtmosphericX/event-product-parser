@@ -22,7 +22,6 @@ export type TYPE_EVENT = {
         type?: "Polygon" | "MultiPolygon"
         coordinates?: number[][]
     }
-    temp?: any
     properties: {
         event?: string
         parent?: string

@@ -13,11 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@Enums/Strings"
-import { Bootstrap } from "@Bootstrap"
-import { SetLog } from "@Components.Utilities/SetLog"
-import { ExecuteQuery } from "@Components.Database/ExecuteQuery"
-
 interface GET_DISTANCE_FROM_OPTIONS {
     CoordinatesA: {
         Latitude: number
@@ -29,9 +24,6 @@ interface GET_DISTANCE_FROM_OPTIONS {
     }
     Units?: 'miles' | 'kilometers'
 }
-
-
-
 
 export const GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }: GET_DISTANCE_FROM_OPTIONS): number | null => {
     const { Latitude: LatA, Longitude: LonA } = CoordinatesA

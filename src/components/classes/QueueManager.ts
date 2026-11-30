@@ -14,6 +14,7 @@
 */
 
 export type QUEUE_TASK = () => Promise<void>;
+
 export interface QUEUE_MANAGER_OPTIONS {
     Concurrency?: number;
     Error?: (error: unknown) => void;

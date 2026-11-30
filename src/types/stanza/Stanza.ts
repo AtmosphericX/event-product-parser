@@ -18,7 +18,7 @@ export type TYPE_STANZA = {
     is(arg0: string): unknown
     name: string
     parent: TYPE_STANZA | null
-    children: any
+    children: string[]
     attrs: {
         xmlns: string 
         id: string

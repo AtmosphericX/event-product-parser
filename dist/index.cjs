@@ -21446,7 +21446,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0406-e`,
+  Version: `b3.1-0406-a (Phase II)`,
   ServiceReady: false,
   Listener: new import_node_events.EventEmitter(),
   Scheduler: null,
@@ -22704,24 +22704,13 @@ var ENUM_CAP_KEYS = [
 
 // src/components/utilities/ConstructClassTimer.ts
 function ConstructClassTimer(Target, Context2) {
-  if (Context2) {
-    return function(...args) {
-      const cStart = performance.now();
-      try {
-        return Target.apply(this, args);
-      } finally {
-        const cTickC = performance.now() - cStart;
-        SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context2.name)}` });
-      }
-    };
-  }
-  return (Callback) => (...args) => {
+  return function(...args) {
     const cStart = performance.now();
     try {
-      return Callback(...args);
+      return Target.apply(this, args);
     } finally {
       const cTickC = performance.now() - cStart;
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Target)}` });
+      SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context2.name)}` });
     }
   };
 }
@@ -22753,7 +22742,16 @@ var CommonAlertingProtocolParsing = class {
     const callFindValue = (lObject, lKey) => {
       if (!lObject || typeof lObject !== "object") return [];
       const cLowerKey = lKey.toLowerCase();
-      const cCurrent = Object.entries(lObject).flatMap(([k2, v2]) => k2.toLowerCase() === cLowerKey ? [v2] : v2 && v2.valueName?.toLowerCase() === cLowerKey && v2.value !== void 0 ? [v2.value] : []);
+      const cCurrent = Object.entries(lObject).flatMap(([k2, v2]) => {
+        if (k2.toLowerCase() === cLowerKey) return [v2];
+        if (v2 && typeof v2 === "object" && !Array.isArray(v2)) {
+          const cValueObject = v2;
+          if (typeof cValueObject.valueName === "string" && cValueObject.valueName.toLowerCase() === cLowerKey && cValueObject.value !== void 0) {
+            return [cValueObject.value];
+          }
+        }
+        return [];
+      });
       const cChildren = Object.values(lObject).flatMap((v2) => callFindValue(v2, lKey));
       return [...cCurrent, ...cChildren];
     };
@@ -22775,13 +22773,22 @@ var CommonAlertingProtocolParsing = class {
       const cValue = isArr ? cUnique : cUnique[0];
       const cParts = Path.split(".").filter(Boolean);
       let lCurrent = cExtracted;
-      cParts.slice(0, -1).forEach((p2) => lCurrent = lCurrent[p2] && typeof lCurrent[p2] === "object" && !Array.isArray(lCurrent[p2]) ? lCurrent[p2] : lCurrent[p2] = {});
+      cParts.slice(0, -1).forEach((p2) => {
+        const cExisting = lCurrent[p2];
+        if (cExisting && typeof cExisting === "object" && !Array.isArray(cExisting)) {
+          lCurrent = cExisting;
+        } else {
+          const cNested = {};
+          lCurrent[p2] = cNested;
+          lCurrent = cNested;
+        }
+      });
       const last = cParts[cParts.length - 1];
       if (last) {
         if (lCurrent[last] === void 0 || !isArr) {
           lCurrent[last] = cValue;
         } else {
-          lCurrent[last] = [...Array.isArray(lCurrent[last]) ? lCurrent[last] : [lCurrent[last]], ...cValue];
+          lCurrent[last] = [...Array.isArray(lCurrent[last]) ? lCurrent[last] : [lCurrent[last]], ...cUnique];
         }
       }
     }

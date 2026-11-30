@@ -13,13 +13,13 @@
 
 */
 
-export const GetCleanGeoJSON = <T extends Record<string, any>>(GeoJSON: T): T => {
+export const GetCleanGeoJSON = <T extends Record<string, unknown>>(GeoJSON: T): T => {
     for (const cKey of Object.keys(GeoJSON)) {
         const cValue = GeoJSON[cKey];
         if (cValue === null || cValue === undefined) {
             delete GeoJSON[cKey];
         } else if (typeof cValue === "object" && cValue !== null && !Array.isArray(cValue)) {
-            (GeoJSON as Record<string, any>)[cKey] = GetCleanGeoJSON(cValue as Record<string, any>) as any;
+            (GeoJSON as Record<string, unknown>)[cKey] = GetCleanGeoJSON(cValue as Record<string, unknown>);
         }
     }
     return GeoJSON;

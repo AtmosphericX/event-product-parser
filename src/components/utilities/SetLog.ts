@@ -25,8 +25,8 @@ const ENUM_LOGS_TYPES = {
 
 interface SET_LOG_OPTIONS {
     Type?: "DEFAULT" | "DEBUG" | "ERROR"
-    Message: string | Record<string, any>
-    Metadata?: Record<string, any>
+    Message: string | Record<string, unknown>
+    Metadata?: Record<string, unknown>
     Limited?: boolean
     Event?: string
     Hidden?: boolean

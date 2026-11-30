@@ -85,6 +85,13 @@ export const GetEventProperties = ({ Message, Attributes, UGC, VTEC }: GetEventP
             discussion_max_wind: GetTextFromProduct({ Message: Message, Find: [`MOST PROBABLE PEAK WIND GUST...`] }) ?? null,
             discussion_watch_issuance: GetTextFromProduct({ Message: Message, Find: [`Probability of Watch Issuance...`], Removal: [`percent`]}) ?? null,
         },
+        earthquake_parameters: {
+            magnitude: GetTextFromProduct({ Message: Message, Find: [`* Magnitude      `, `* MAGNITUDE      `]}) ?? null,
+            time: GetTextFromProduct({ Message: Message, Find: [`* Origin Time    `, `* ORIGIN TIME    `]}) ?? null,
+            depth: GetTextFromProduct({ Message: Message, Find: [`* Depth          `, `* DEPTH          `]}) ?? null,
+            coordinates: GetTextFromProduct({ Message: Message, Find: [`* Coordinates    `, `* COORDINATES    `]}) ?? null,
+            location: GetTextFromProduct({ Message: Message, Find: [`* Location       `, `* LOCATION       `]}) ?? null,
+        },
         watch_parameters: {
             watch_number: VTEC?.watch?.national || VTEC?.watch?.tropical ? ( GetTextFromProduct({ Message: Message, Find: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Removal: [`%`, `<`, `:`] })?.replace(/(WT|WS|)/g, '')?.trim()?.toString()?.padStart(4, "0") ?? VTEC?.tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null) : null,
             watch_type: Message.includes(`TORNADO WATCH`) ? `Tornado` : Message.includes(`SEVERE`) ? `Severe` : null,

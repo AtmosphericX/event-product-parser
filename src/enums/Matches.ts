@@ -35,6 +35,9 @@ export const EnumMatches: Record<string, EnumMatchesType[]> = {
         { match: /STRONG\s+THUNDERSTORM/i, label: "Convective Special Weather Statement", statement: false },
         { match: /SPECIAL\s+WEATHER\s+STATEMENT/i, label: "Special Weather Statement", statement: false }
     ],
+    TIB: [
+        { match: /MAGNITUDE/i, label: "Preliminary Earthquake", statement: true },
+    ],
     TSU: [
         { match: /TSUNAMI\s+WARNING/i, label: "Tsunami Warning", statement: false },
         { match: /TSUNAMI\s+WATCH/i, label: "Tsunami Watch", statement: false },

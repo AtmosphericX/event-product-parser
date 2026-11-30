@@ -16315,6 +16315,11 @@ var GetStringText = (event) => {
     line(`Wind Gusts:`, `${event?.properties?.parameters?.estimated_wind_gusts} ${event?.properties?.parameters?.wind_threat ? ` (${event?.properties?.parameters?.wind_threat})` : ""}`, !isExpired && event?.properties?.parameters?.estimated_wind_gusts != null),
     line(`Hail Size:`, `${event?.properties?.parameters?.estimated_hail_size} ${event?.properties?.parameters?.hail_threat ? ` (${event?.properties?.parameters?.hail_threat})` : ""}`, !isExpired && event?.properties?.parameters?.estimated_hail_size != null),
     line(`Direction:`, event?.properties?.parameters?.direction, !isExpired && event?.properties?.parameters?.direction != null),
+    line(`Magnitude:`, event?.properties?.earthquake_parameters?.magnitude, !isExpired),
+    line(`Depth:`, event?.properties?.earthquake_parameters?.depth, !isExpired),
+    line(`Coordinates:`, event?.properties?.earthquake_parameters?.coordinates, !isExpired),
+    line(`Location:`, event?.properties?.earthquake_parameters?.location, !isExpired),
+    line(`Origin Time:`, event?.properties?.earthquake_parameters?.time, !isExpired),
     line(`Discussion:`, event?.properties?.discussion_parameters?.discussion_number, !isExpired),
     line(`Concern:`, event?.properties?.discussion_parameters?.discussion_concerning, !isExpired),
     line(`SPC Max Tornado Threat:`, event?.properties?.discussion_parameters?.discussion_max_tornado, !isExpired),
@@ -18947,6 +18952,9 @@ var EnumMatches = {
     { match: /STRONG\s+THUNDERSTORM/i, label: "Convective Special Weather Statement", statement: false },
     { match: /SPECIAL\s+WEATHER\s+STATEMENT/i, label: "Special Weather Statement", statement: false }
   ],
+  TIB: [
+    { match: /MAGNITUDE/i, label: "Preliminary Earthquake", statement: true }
+  ],
   TSU: [
     { match: /TSUNAMI\s+WARNING/i, label: "Tsunami Warning", statement: false },
     { match: /TSUNAMI\s+WATCH/i, label: "Tsunami Watch", statement: false },
@@ -19562,6 +19570,13 @@ var GetEventProperties = ({ Message, Attributes, UGC, VTEC }) => {
       discussion_max_hail: GetTextFromProduct({ Message, Find: [`MOST PROBABLE PEAK HAIL SIZE...`] }) ?? null,
       discussion_max_wind: GetTextFromProduct({ Message, Find: [`MOST PROBABLE PEAK WIND GUST...`] }) ?? null,
       discussion_watch_issuance: GetTextFromProduct({ Message, Find: [`Probability of Watch Issuance...`], Removal: [`percent`] }) ?? null
+    },
+    earthquake_parameters: {
+      magnitude: GetTextFromProduct({ Message, Find: [`* Magnitude      `, `* MAGNITUDE      `] }) ?? null,
+      time: GetTextFromProduct({ Message, Find: [`* Origin Time    `, `* ORIGIN TIME    `] }) ?? null,
+      depth: GetTextFromProduct({ Message, Find: [`* Depth          `, `* DEPTH          `] }) ?? null,
+      coordinates: GetTextFromProduct({ Message, Find: [`* Coordinates    `, `* COORDINATES    `] }) ?? null,
+      location: GetTextFromProduct({ Message, Find: [`* Location       `, `* LOCATION       `] }) ?? null
     },
     watch_parameters: {
       watch_number: VTEC?.watch?.national || VTEC?.watch?.tropical ? GetTextFromProduct({ Message, Find: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Removal: [`%`, `<`, `:`] })?.replace(/(WT|WS|)/g, "")?.trim()?.toString()?.padStart(4, "0") ?? VTEC?.tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
@@ -20854,6 +20869,11 @@ var GetEmbededText = (event) => {
     line(`**Wind Gusts:**`, `${event?.properties?.parameters?.estimated_wind_gusts} ${event?.properties?.parameters?.wind_threat ? ` (${event?.properties?.parameters?.wind_threat})` : ""}`, !isExpired && event?.properties?.parameters?.estimated_wind_gusts != null),
     line(`**Hail Size:**`, `${event?.properties?.parameters?.estimated_hail_size} ${event?.properties?.parameters?.hail_threat ? ` (${event?.properties?.parameters?.hail_threat})` : ""}`, !isExpired && event?.properties?.parameters?.estimated_hail_size != null),
     line(`**Direction:**`, event?.properties?.parameters?.direction, !isExpired && event?.properties?.parameters?.direction != null),
+    line(`**Magnitude:**`, event?.properties?.earthquake_parameters?.magnitude, !isExpired),
+    line(`**Depth:**`, event?.properties?.earthquake_parameters?.depth, !isExpired),
+    line(`**Coordinates:**`, event?.properties?.earthquake_parameters?.coordinates, !isExpired),
+    line(`**Location:**`, event?.properties?.earthquake_parameters?.location, !isExpired),
+    line(`**Origin Time:**`, event?.properties?.earthquake_parameters?.time, !isExpired),
     line(`**Discussion:**`, event?.properties?.discussion_parameters?.discussion_number, !isExpired),
     line(`**Concern:**`, event?.properties?.discussion_parameters?.discussion_concerning, !isExpired),
     line(`**SPC Max Tornado Threat:**`, event?.properties?.discussion_parameters?.discussion_max_tornado, !isExpired),

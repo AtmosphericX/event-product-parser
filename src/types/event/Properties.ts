@@ -68,6 +68,13 @@ export type TypeEventProperties = {
         mean_storm_motion_vector?: string
         particularly_dangerous_situation?: string
     }
+    earthquake_parameters: {
+        magnitude: string
+        depth: string
+        coordinates: string
+        location: string
+        time: string
+    }
     watch_parameters?: {
         watch_number: string
         watch_type: string

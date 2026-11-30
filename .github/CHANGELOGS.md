@@ -19,7 +19,7 @@
         <a href="/.github/CHANGELOGS.md"><b>Changelogs</b></a> &nbsp;•&nbsp;
         <a href="https://atmosphericx-discord.scriptkitty.cafe"><b>Community Discord</b></a>
     </p>
-</div>`
+</div>
 
 ## Changelogs [NOT FOR PRODUCTION USE]
 

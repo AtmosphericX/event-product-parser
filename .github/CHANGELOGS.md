@@ -23,6 +23,20 @@
 
 ## Changelogs [NOT FOR PRODUCTION USE]
 
+### November 30th, 2026 - b3.1-0406
+
+**Features**
+- feat(events): Added `TIB` (Preliminary Earthquake) tsunami bulletin regex event to the `RegexEvents` enum for better filtering and processing of earthquake events that occur near coastal regions and may trigger tsunami warnings or watches.
+- feat(properties): Added `earthquake_parameters` to the `TYPE_EVENT_PROPERTIES` interface to include magnitude, depth, coordinates, location, and time for earthquake events.
+
+**Todo**
+- chore(node): Implement node tracking for products.
+- chore(products): Complete all product ingestions (VTEC, Text).
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(polygon): Implement TIM (Threats in Motion).
+
+------------------------------------------------------------------------------------------------------------------------
+
 ### November 29th, 2026 - b3.1-0405-e
 
 **Refactoring**
@@ -56,14 +70,11 @@
 - chore(ws): Added `ws` and `@types/ws` to project dependencies for WebSocket support.
 
 **Todo**
-- chore(node): Implement node tracking for products.
 - chore(products): Complete all product ingestions (~~CAP v1.2~~, VTEC, ~~GeoJSON~~, Text).
-- chore(api): Complete National Weather Service API integration for product retrieval and ingestion.
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(tasks): NTFY integration.
-- chore(tasks): Webhook integration.
-- chore(tasks): File generation.
-- chore(polygon): Implement TIM (Threats in Motion).
+- ~~chore(api): Complete National Weather Service API integration for product retrieval and ingestion.~~
+- ~~chore(tasks): NTFY integration.~~
+- ~~chore(tasks): Webhook integration.~~
+- ~~chore(tasks): File generation.~~
 
 ------------------------------------------------------------------------------------------------------------------------
 

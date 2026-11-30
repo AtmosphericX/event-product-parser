@@ -94,6 +94,13 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapP
             max_hail: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK HAIL SIZE...`], Exclude: []}) ?? null,
             max_gust: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK WIND GUST...`], Exclude: []}) ?? null,
         },
+        earthquake_parameters: {
+            magnitude: cTextProductParsing.GetTextReference({ Grep: [`* Magnitude      `, `* MAGNITUDE      `], Exclude: []}) ?? null,
+            depth: cTextProductParsing.GetTextReference({ Grep: [`* Depth          `, `* DEPTH          `], Exclude: []}) ?? null,
+            coordinates: cTextProductParsing.GetTextReference({ Grep: [`* Coordinates    `, `* COORDINATES    `], Exclude: []}) ?? null,
+            location: cTextProductParsing.GetTextReference({ Grep: [`* Location       `, `* LOCATION       `], Exclude: []}) ?? null,
+            time: cTextProductParsing.GetTextReference({ Grep: [`* Origin Time    `, `* ORIGIN TIME    `], Exclude: []}) ?? null,
+        },
         watch_parameters: {
             number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`]})?.replace(/(WT|WS|)/g, '')?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
             type: Message.includes(`TORNADO WATCH`) ? `TORNADO` : Message.includes(`SEVERE THUNDERSTORM WATCH`) ? `SEVERE THUNDERSTORM` : null,

@@ -31,6 +31,9 @@ export const ENUM_REGEX_EVENTS: Record<string, TYPE_REGEX_EVENTS[]> = {
         { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement", Statement: false },
         { Match: /SPECIAL\s+WEATHER\s+STATEMENT/i, Label: "Special Weather Statement", Statement: false }
     ],
+    TIB: [
+        { Match: /MAGNITUDE/i, Label: "Preliminary Earthquake", Statement: true },
+    ],
     TSU: [
         { Match: /TSUNAMI\s+WARNING/i, Label: "Tsunami Warning", Statement: false },
         { Match: /TSUNAMI\s+WATCH/i, Label: "Tsunami Watch", Statement: false },

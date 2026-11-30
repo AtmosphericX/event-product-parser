@@ -21397,10 +21397,11 @@ var ENUM_THEMES = [
   { Event: `*Tornado Emergency*`, RGB: `rgb(166, 0, 255)` },
   { Event: `Flash Flood Emergency`, RGB: `rgb(21, 216, 37)` },
   { Event: `*PDS Tornado Warning*`, RGB: `rgb(208, 0, 255)` },
-  { Event: `*Tornado Warning*`, RGB: `rgb(255, 0, 0)` },
   { Event: `Confirmed Tornado Warning`, RGB: `rgb(220, 20, 20)` },
+  { Event: `Waterspout Confirmed Tornado Warning`, RGB: `rgb(200, 30, 30)` },
   { Event: `Radar Indicated Tornado Warning`, RGB: `rgb(200, 30, 30)` },
   { Event: `Tornado Warning`, RGB: `rgb(180, 40, 40)` },
+  { Event: `*Tornado Warning*`, RGB: `rgb(255, 0, 0)` },
   { Event: `*EDS Severe Thunderstorm Warning*`, RGB: `rgb(255, 51, 0)` },
   { Event: `*Destructive Severe Thunderstorm Warning*`, RGB: `rgb(255, 51, 0)` },
   { Event: `Tornadic Destructive Severe Thunderstorm Warning`, RGB: `rgb(240, 60, 0)` },
@@ -21445,7 +21446,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0405-e`,
+  Version: `b3.1-0406-e`,
   ServiceReady: false,
   Listener: new import_node_events.EventEmitter(),
   Scheduler: null,
@@ -23230,9 +23231,19 @@ var ENUM_FORECAST_OFFICES = {
 
 // src/enums/events/RegexEvents.ts
 var ENUM_REGEX_EVENTS = {
+  FFG: [
+    { Match: /RAINFALL/i, Label: "Precipitation Mesoscale Discussion", Statement: false }
+  ],
+  SWOMCD: [
+    { Match: /SEVERE\s+POTENTIAL/i, Label: "Mesoscale Discussion", Statement: false },
+    { Match: /SNOW/i, Label: "Winter Discussion", Statement: false }
+  ],
   SPS: [
     { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement", Statement: false },
     { Match: /SPECIAL\s+WEATHER\s+STATEMENT/i, Label: "Special Weather Statement", Statement: false }
+  ],
+  TIB: [
+    { Match: /MAGNITUDE/i, Label: "Preliminary Earthquake", Statement: true }
   ],
   TSU: [
     { Match: /TSUNAMI\s+WARNING/i, Label: "Tsunami Warning", Statement: false },
@@ -23837,6 +23848,13 @@ var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyVa
       max_tornado: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK TORNADO INTENSITY...`], Exclude: [] }) ?? null,
       max_hail: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK HAIL SIZE...`], Exclude: [] }) ?? null,
       max_gust: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK WIND GUST...`], Exclude: [] }) ?? null
+    },
+    earthquake_parameters: {
+      magnitude: cTextProductParsing.GetTextReference({ Grep: [`* Magnitude      `, `* MAGNITUDE      `], Exclude: [] }) ?? null,
+      depth: cTextProductParsing.GetTextReference({ Grep: [`* Depth          `, `* DEPTH          `], Exclude: [] }) ?? null,
+      coordinates: cTextProductParsing.GetTextReference({ Grep: [`* Coordinates    `, `* COORDINATES    `], Exclude: [] }) ?? null,
+      location: cTextProductParsing.GetTextReference({ Grep: [`* Location       `, `* LOCATION       `], Exclude: [] }) ?? null,
+      time: cTextProductParsing.GetTextReference({ Grep: [`* Origin Time    `, `* ORIGIN TIME    `], Exclude: [] }) ?? null
     },
     watch_parameters: {
       number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`] })?.replace(/(WT|WS|)/g, "")?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
@@ -28057,10 +28075,7 @@ var Manager = class {
     Bootstrap.ServiceReady = true;
     await Promise.all([
       WeatherWireService && !DisableEvents ? new InterfaceService() : null,
-      !WeatherWireService && !DisableEvents ? new NWSService() : null,
-      Bootstrap.Scheduler = new E(`*/15 * * * * *`, async () => {
-      })
-      // Thread Caller
+      !WeatherWireService && !DisableEvents ? new NWSService() : null
     ]);
   }
   async stop() {

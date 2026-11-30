@@ -66,6 +66,13 @@ export type TYPE_PROPERTIES = {
         max_hail?: string
         max_gust?: string
     }
+    earthquake_parameters: {
+        magnitude: string
+        depth: string
+        coordinates: string
+        location: string
+        time: string
+    }
     watch_parameters?: {
         number?: string
         type?: string

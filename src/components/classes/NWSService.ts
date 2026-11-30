@@ -45,7 +45,8 @@ export class NWSService {
         return IngestStanza({
             Stanza: {
                 Message: Body, 
-                Metadata: { Wire: false },
+                Attributes: {},
+                Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false },
                 Product: {
                     Raw: Body,
                     Name: `NWS INGESTION SERVICE`,

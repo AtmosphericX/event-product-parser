@@ -21966,6 +21966,14 @@ var ENUM_STATES_FULL_NAMES = {
   "DC": "District of Columbia"
 };
 
+// src/components/utilities/GetBase64.ts
+var GetBase64 = ({ Input, Encoded = true }) => {
+  if (Encoded) {
+    return Buffer.from(Input).toString("base64");
+  }
+  return Buffer.from(Input, "base64").toString("utf-8");
+};
+
 // src/components/utilities/CreateFetchRequest.ts
 var CreateFetchRequest = async ({ Destination, Headers, Timeout, Authentication, Method, Body, Form }) => {
   const dbgTickA = performance.now();
@@ -21982,7 +21990,7 @@ var CreateFetchRequest = async ({ Destination, Headers, Timeout, Authentication,
   if (Authentication) {
     const { Username, Password } = Authentication;
     const cAuthString = `${Username}:${Password}`;
-    const cEncoded64 = Buffer.from(cAuthString).toString("base64");
+    const cEncoded64 = GetBase64({ Input: cAuthString, Encoded: true });
     cOptions.headers = {
       ...cOptions.headers,
       "Authorization": `Basic ${cEncoded64}`
@@ -22369,6 +22377,7 @@ var ENUM_LEGACY_AWIPS = {
   FDI: `Fire Danger Indices`,
   FFA: `Flash Flood Watch`,
   FFG: `Mesoscale Precipitation Discussion`,
+  FFP: `Forecast Product`,
   FFH: `Headwater Guidance`,
   FFS: `Flash Flood Statement`,
   FFW: `Flash Flood Warning`,
@@ -22669,6 +22678,30 @@ var ValidateStanza = ({ Stanza }) => {
   };
 };
 
+// src/enums/properties/CapKeys.ts
+var ENUM_CAP_KEYS = [
+  { Keys: ["identifier"], Path: "temp.id" },
+  { Keys: ["VTEC"], Path: "temp.vtec" },
+  { Keys: ["polygon"], Path: "temp.polygon" },
+  { Keys: ["areadesc"], Path: "temp.locations" },
+  { Keys: ["UGC"], Path: "properties.geography.zones", Array: true },
+  { Keys: ["wmoidentifier"], Path: "properties.geography.wmo" },
+  { Keys: ["expires"], Path: "properties.expires" },
+  { Keys: ["sent"], Path: "properties.issued" },
+  { Keys: ["msgtype", "messagetype"], Path: "properties.status" },
+  { Keys: ["description", "instruction"], Path: "properties.description" },
+  { Keys: ["event"], Path: "properties.event" },
+  { Keys: ["sendername"], Path: "properties.geography.office.name" },
+  { Keys: ["tornadodetection", "waterspoutdetection"], Path: "properties.parameters.tornado_indicator" },
+  { Keys: ["maxhailsize"], Path: "properties.parameters.hail_size" },
+  { Keys: ["maxwindgust"], Path: "properties.parameters.wind_gusts" },
+  { Keys: ["windthreat"], Path: "properties.parameters.wind_indicator" },
+  { Keys: ["hailthreat"], Path: "properties.parameters.hail_indicator" },
+  { Keys: ["thunderstormdamagethreat", "tornadodamagethreat", "snowsquallimpact"], Path: "properties.parameters.damage_indicator" },
+  { Keys: ["snowsqualldetection"], Path: "properties.parameters.snow_squall_indicator" },
+  { Keys: ["flashflooddetection", "flooddetection"], Path: "properties.parameters.flood_indicator" }
+];
+
 // src/components/utilities/ConstructClassTimer.ts
 function ConstructClassTimer(Target, Context2) {
   if (Context2) {
@@ -22701,28 +22734,6 @@ var CommonAlertingProtocolParsing = class {
   constructor({ Message }) {
     __runInitializers(_init, 5, this);
     this.pMessage = void 0;
-    this.ENUM_KEYS = [
-      { Keys: ["identifier"], Value: "temp.id" },
-      { Keys: ["VTEC"], Value: "temp.vtec" },
-      { Keys: ["polygon"], Value: "temp.polygon" },
-      { Keys: ["areadesc"], Value: "temp.locations" },
-      { Keys: ["UGC"], Value: "properties.geography.zones", Array: true },
-      { Keys: ["wmoidentifier"], Value: "properties.geography.wmo" },
-      { Keys: ["expires"], Value: "properties.expires" },
-      { Keys: ["sent"], Value: "properties.issued" },
-      { Keys: ["msgtype", "messagetype"], Value: "properties.status" },
-      { Keys: ["description", "instruction"], Value: "properties.description" },
-      { Keys: ["event"], Value: "properties.event" },
-      { Keys: ["sendername"], Value: "properties.geography.office.name" },
-      { Keys: ["tornadodetection", "waterspoutdetection"], Value: "properties.parameters.tornado_indicator" },
-      { Keys: ["maxhailsize"], Value: "properties.parameters.hail_size" },
-      { Keys: ["maxwindgust"], Value: "properties.parameters.wind_gusts" },
-      { Keys: ["windthreat"], Value: "properties.parameters.wind_indicator" },
-      { Keys: ["hailthreat"], Value: "properties.parameters.hail_indicator" },
-      { Keys: ["thunderstormdamagethreat", "tornadodamagethreat", "snowsquallimpact"], Value: "properties.parameters.damage_indicator" },
-      { Keys: ["snowsqualldetection"], Value: "properties.parameters.snow_squall_indicator" },
-      { Keys: ["flashflooddetection", "flooddetection"], Value: "properties.parameters.flood_indicator" }
-    ];
     this.pMessage = Message;
     return this;
   }
@@ -22746,9 +22757,9 @@ var CommonAlertingProtocolParsing = class {
       const cChildren = Object.values(lObject).flatMap((v2) => callFindValue(v2, lKey));
       return [...cCurrent, ...cChildren];
     };
-    const cMappings = Array.isArray(this.ENUM_KEYS) ? this.ENUM_KEYS : Object.entries(this.ENUM_KEYS).map(([k2, v2]) => ({ Keys: [k2], Value: v2, Array: Array.isArray(v2) }));
-    for (const { Keys, Value, Array: isArr } of cMappings) {
-      if (typeof Value !== "string" || !Value) continue;
+    const cMappings = Array.isArray(ENUM_CAP_KEYS) ? ENUM_CAP_KEYS : Object.entries(ENUM_CAP_KEYS).map(([k2, v2]) => ({ Keys: [k2], Path: v2, Array: Array.isArray(v2) }));
+    for (const { Keys, Path, Array: isArr } of cMappings) {
+      if (typeof Path !== "string" || !Path) continue;
       const cFound = Keys.flatMap((k2) => callFindValue(JSON2, k2));
       const cValues = [];
       const flattenValues = (value) => {
@@ -22762,7 +22773,7 @@ var CommonAlertingProtocolParsing = class {
       const cUnique = [...new Set(cValues)];
       if (!cUnique.length) continue;
       const cValue = isArr ? cUnique : cUnique[0];
-      const cParts = Value.split(".").filter(Boolean);
+      const cParts = Path.split(".").filter(Boolean);
       let lCurrent = cExtracted;
       cParts.slice(0, -1).forEach((p2) => lCurrent = lCurrent[p2] && typeof lCurrent[p2] === "object" && !Array.isArray(lCurrent[p2]) ? lCurrent[p2] : lCurrent[p2] = {});
       const last = cParts[cParts.length - 1];
@@ -22892,8 +22903,8 @@ var ENUM_VTEC_TYPES = {
 };
 
 // src/components/events/parsing/ValidTimeEventCode.ts
-var _CreatePadding_dec, _GetExpiryDate_dec, _GetReferences_dec, _init2;
-_GetReferences_dec = [ConstructClassTimer], _GetExpiryDate_dec = [ConstructClassTimer], _CreatePadding_dec = [ConstructClassTimer];
+var _GetExpiryDate_dec, _GetReferences_dec, _init2;
+_GetReferences_dec = [ConstructClassTimer], _GetExpiryDate_dec = [ConstructClassTimer];
 var ValidTimeEventCodeParsing = class {
   constructor({ Message, ReturnOne }) {
     __runInitializers(_init2, 5, this);
@@ -22955,7 +22966,6 @@ var ValidTimeEventCodeParsing = class {
 _init2 = __decoratorStart(null);
 __decorateElement(_init2, 1, "GetReferences", _GetReferences_dec, ValidTimeEventCodeParsing);
 __decorateElement(_init2, 1, "GetExpiryDate", _GetExpiryDate_dec, ValidTimeEventCodeParsing);
-__decorateElement(_init2, 1, "CreatePadding", _CreatePadding_dec, ValidTimeEventCodeParsing);
 __decoratorMetadata(_init2, ValidTimeEventCodeParsing);
 
 // src/components/events/building/GetEventTracking.ts
@@ -23451,8 +23461,8 @@ var GetUnionedPolygon = ({ Polygons }) => {
 
 // src/components/events/parsing/GeographicalCode.ts
 var import_node_crypto2 = require("node:crypto");
-var _GetLocationMetadata_dec, _GetPolygon_dec2, _GetCachedZone_dec, _SetCachedZone_dec, _GetExpiry_dec2, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec2, _init4;
-_GetReferences_dec2 = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec2 = [ConstructClassTimer], _SetCachedZone_dec = [ConstructClassTimer], _GetCachedZone_dec = [ConstructClassTimer], _GetPolygon_dec2 = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
+var _GetLocationMetadata_dec, _GetPolygon_dec2, _GetExpiry_dec2, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec2, _init4;
+_GetReferences_dec2 = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec2 = [ConstructClassTimer], _GetPolygon_dec2 = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
 var GeographicalCodeParsing = class {
   constructor({ Message }) {
     __runInitializers(_init4, 5, this);
@@ -23527,14 +23537,14 @@ var GeographicalCodeParsing = class {
     }
     return Array.from(new Set(cZones));
   }
-  GetHeader({ Message }) {
+  GetHeader({ Message = this.pMessage }) {
     const cStart = Message.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT1);
     const cSub = Message.substring(cStart);
     const cEnd = cSub.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT2);
     const cFinal = cSub.substring(0, cEnd).replace(/\s+/g, "").slice(0, -1);
     return cFinal ?? null;
   }
-  GetExpiry({ Message }) {
+  GetExpiry({ Message = this.pMessage }) {
     const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT3);
     if (!cRegex) return null;
     const [, cExpiry] = cRegex;
@@ -23544,18 +23554,6 @@ var GeographicalCodeParsing = class {
     const cMinute = Number(cExpiry.slice(4, 6));
     const cExpires = new Date(Date.UTC(cTimestamp.getUTCFullYear(), cTimestamp.getUTCMonth(), cDay, dHour, cMinute));
     return cExpires;
-  }
-  SetCachedZone({ Zone, Location }) {
-    const { Zones } = Bootstrap.CacheControl.Manager;
-    if (Zones.size >= 5e3) {
-      const cFirstKey = Zones.keys().next().value;
-      Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
-    }
-    Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
-  }
-  GetCachedZone({ Zone }) {
-    const { Zones } = Bootstrap.CacheControl.Manager;
-    return Zones.get(Zone);
   }
   GetPolygon({ Zones, Union }) {
     const cPolygons = [];
@@ -23606,6 +23604,18 @@ var GeographicalCodeParsing = class {
       )]
     };
   }
+  SetCachedZone({ Zone, Location }) {
+    const { Zones } = Bootstrap.CacheControl.Manager;
+    if (Zones.size >= 5e3) {
+      const cFirstKey = Zones.keys().next().value;
+      Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
+    }
+    Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
+  }
+  GetCachedZone({ Zone }) {
+    const { Zones } = Bootstrap.CacheControl.Manager;
+    return Zones.get(Zone);
+  }
 };
 _init4 = __decoratorStart(null);
 __decorateElement(_init4, 1, "GetReferences", _GetReferences_dec2, GeographicalCodeParsing);
@@ -23613,8 +23623,6 @@ __decorateElement(_init4, 1, "GetZoneLocations", _GetZoneLocations_dec, Geograph
 __decorateElement(_init4, 1, "GetZones", _GetZones_dec, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetHeader", _GetHeader_dec, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetExpiry", _GetExpiry_dec2, GeographicalCodeParsing);
-__decorateElement(_init4, 1, "SetCachedZone", _SetCachedZone_dec, GeographicalCodeParsing);
-__decorateElement(_init4, 1, "GetCachedZone", _GetCachedZone_dec, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetPolygon", _GetPolygon_dec2, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetLocationMetadata", _GetLocationMetadata_dec, GeographicalCodeParsing);
 __decoratorMetadata(_init4, GeographicalCodeParsing);
@@ -23818,7 +23826,7 @@ var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyVa
       wmo: wmo ?? Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
       zones: zones ?? UGC?.Zones ?? [],
       population: {},
-      polygon_hash: cPolygons.length > 0 ? Buffer.from(JSON.stringify(cPolygons)).toString(`base64`) : null
+      polygon_hash: cPolygons.length > 0 ? GetBase64({ Input: JSON.stringify(cPolygons), Encoded: true }) : null
     },
     parameters: {
       tags: GetEventTags({ Message }),
@@ -27513,7 +27521,8 @@ var NWSService = class {
     return IngestStanza({
       Stanza: {
         Message: Body,
-        Metadata: { Wire: false },
+        Attributes: {},
+        Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false },
         Product: {
           Raw: Body,
           Name: `NWS INGESTION SERVICE`,
@@ -27574,10 +27583,10 @@ var GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }) => {
   const cRadius = Units === "kilometers" ? 6371 : 3958.8;
   const cLatDiff = (LatB - LatA) * (Math.PI / 180);
   const cLonDiff = (LonB - LonA) * (Math.PI / 180);
-  const cA = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) + Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) * Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
-  const cF = 2 * Math.atan2(Math.sqrt(cA), Math.sqrt(1 - cA));
-  const cD = cRadius * cF;
-  return cD;
+  const cHaversineFormula = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) + Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) * Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
+  const cAngle = 2 * Math.atan2(Math.sqrt(cHaversineFormula), Math.sqrt(1 - cHaversineFormula));
+  const cCalculedDistance = cRadius * cAngle;
+  return cCalculedDistance;
 };
 
 // src/components/exports/GetNearestCity.ts

@@ -91,9 +91,7 @@ export class ValidTimeEventCodeParsing {
         ].join(``);  
     }
 
-    @ConstructClassTimer
     private CreatePadding(cNumber: number): string { 
         return cNumber.toString().padStart(2, `0`);
     }
-
 }

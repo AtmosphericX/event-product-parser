@@ -104,6 +104,7 @@ export const ENUM_LEGACY_AWIPS: Record<string, string> = {
     FDI: `Fire Danger Indices`,
     FFA: `Flash Flood Watch`,
     FFG: `Mesoscale Precipitation Discussion`,
+    FFP: `Forecast Product`,
     FFH: `Headwater Guidance`,
     FFS: `Flash Flood Statement`,
     FFW: `Flash Flood Warning`,

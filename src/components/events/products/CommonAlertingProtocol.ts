@@ -25,8 +25,6 @@ import { GetEventProperties } from "@Components.Events.Building/GetEventProperti
 import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
 import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
-
-
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
     let lProducts: TYPE_EVENT[] = [];
     const cParsing = new CommonAlertingProtocolParsing({ });
@@ -79,6 +77,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
                 attachments: [],
             }
         })
+
     }
     console.log(`CAP1.2 Products: ${lProducts.length}`)
 }

@@ -16,6 +16,7 @@
 import { TYPE_EVENT } from "Types.Event/Event"
 import { Bootstrap } from "@Bootstrap"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
+import { GetBase64 } from "@Components.Utilities/GetBase64"
 
 interface GET_EVENT_GEOMETRY_OPTIONS {
     Product: TYPE_EVENT,
@@ -30,14 +31,14 @@ interface GET_EVENT_GEOMETRY_RESPONSE {
 export const GetEventGeometry = ({ Product, Union = false }: GET_EVENT_GEOMETRY_OPTIONS): GET_EVENT_GEOMETRY_RESPONSE => {
     const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
     const { properties } = Product;
-    const { polygon, zones } = properties?.geography ?? {};
+    const { polygon_hash, zones } = properties?.geography ?? {};
 
     let lGeometry: GET_EVENT_GEOMETRY_RESPONSE = { 
         type: `Polygon`,
-        coordinates: polygon != null ? JSON.parse(Buffer.from(polygon, 'base64').toString('utf-8')) : []
+        coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
     }
 
-    if (GeometryShapefileFallback && polygon == null && zones?.length > 0) {
+    if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
         const cGeoParsing = new GeographicalCodeParsing({});
         lGeometry = cGeoParsing.GetPolygon({ Zones: zones, Union: Union }) ?? lGeometry; 
     }

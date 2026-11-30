@@ -13,6 +13,7 @@
 
 */
 
+import { ENUM_CAP_KEYS } from "@Enums.Properties/CapKeys"
 import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
 import { Parser } from "xml2js"
 
@@ -27,28 +28,6 @@ interface GET_PROPERTY_VALUES_OPTIONS {
 
 export class CommonAlertingProtocolParsing { 
     private pMessage: string;
-    private ENUM_KEYS = [
-        { Keys: ["identifier"], Value: "temp.id" },
-        { Keys: ["VTEC"], Value: "temp.vtec" },
-        { Keys: ["polygon"], Value: "temp.polygon" },
-        { Keys: ["areadesc"], Value: "temp.locations" },
-        { Keys: ["UGC"], Value: "properties.geography.zones", Array: true },
-        { Keys: ["wmoidentifier"], Value: "properties.geography.wmo" },
-        { Keys: ["expires"], Value: "properties.expires" },
-        { Keys: ["sent"], Value: "properties.issued" },
-        { Keys: ["msgtype", "messagetype"], Value: "properties.status" },
-        { Keys: ["description", "instruction"], Value: "properties.description" },
-        { Keys: ["event"], Value: "properties.event" },
-        { Keys: ["sendername"], Value: "properties.geography.office.name" },
-        { Keys: ["tornadodetection", "waterspoutdetection"], Value: "properties.parameters.tornado_indicator" },
-        { Keys: ["maxhailsize"], Value: "properties.parameters.hail_size" },
-        { Keys: ["maxwindgust"], Value: "properties.parameters.wind_gusts" },
-        { Keys: ["windthreat"], Value: "properties.parameters.wind_indicator" },
-        { Keys: ["hailthreat"], Value: "properties.parameters.hail_indicator" },
-        { Keys: ["thunderstormdamagethreat", "tornadodamagethreat", "snowsquallimpact"], Value: "properties.parameters.damage_indicator" },
-        { Keys: ["snowsqualldetection"], Value: "properties.parameters.snow_squall_indicator" },
-        { Keys: ["flashflooddetection", "flooddetection"], Value: "properties.parameters.flood_indicator" },
-    ]
 
     public constructor({ Message }: GET_OPTIONS) {
         this.pMessage = Message;
@@ -80,9 +59,9 @@ export class CommonAlertingProtocolParsing {
             const cChildren = Object.values(lObject).flatMap(v => callFindValue(v, lKey));
             return [...cCurrent, ...cChildren];
         };
-        const cMappings = Array.isArray(this.ENUM_KEYS) ? this.ENUM_KEYS : Object.entries(this.ENUM_KEYS).map(([k, v]) => ({ Keys: [k], Value: v, Array: Array.isArray(v) }));
-        for (const { Keys, Value, Array: isArr } of cMappings) {
-            if (typeof Value !== 'string' || !Value) continue;
+        const cMappings = Array.isArray(ENUM_CAP_KEYS) ? ENUM_CAP_KEYS : Object.entries(ENUM_CAP_KEYS).map(([k, v]) => ({ Keys: [k], Path: v, Array: Array.isArray(v) }));
+        for (const { Keys, Path, Array: isArr } of cMappings) {
+            if (typeof Path !== 'string' || !Path) continue;
             const cFound = Keys.flatMap(k => callFindValue(JSON, k));
             const cValues: unknown[] = [];
             const flattenValues = (value: unknown) => {
@@ -96,7 +75,7 @@ export class CommonAlertingProtocolParsing {
             const cUnique = [...new Set(cValues)];
             if (!cUnique.length) continue;
             const cValue = isArr ? cUnique : cUnique[0];
-            const cParts = Value.split('.').filter(Boolean);
+            const cParts = Path.split('.').filter(Boolean);
             let lCurrent = cExtracted;
             cParts.slice(0, -1).forEach((p: any) => lCurrent = (lCurrent[p] && typeof lCurrent[p] === 'object' && !Array.isArray(lCurrent[p])) ? lCurrent[p] : (lCurrent[p] = {}));
             const last = cParts[cParts.length - 1];

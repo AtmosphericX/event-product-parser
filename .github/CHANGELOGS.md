@@ -25,9 +25,17 @@
 
 ### November 30th, 2026 - b3.1-0406
 
+**Refactoring**
+- ref(parsing): Removed `ConstructClassTimer` debugging calls from certain parsing classes due to unnecessary debugging.
+- ref(nws-service): Added `Attributes` and `Metadata` to the `Stanza` object.
+- ref(cap-keys): Seperated `CAP_KEYS` into `CapKeys.ts` under enums.
+- ref(attributes): All `TYPE_ATTRIBUTES` keys are now optional.
+
 **Features**
 - feat(events): Added `TIB` (Preliminary Earthquake) tsunami bulletin regex event to the `RegexEvents` enum for better filtering and processing of earthquake events that occur near coastal regions and may trigger tsunami warnings or watches.
 - feat(properties): Added `earthquake_parameters` to the `TYPE_EVENT_PROPERTIES` interface to include magnitude, depth, coordinates, location, and time for earthquake events.
+- feat(encoding): `GetBase64` utility function added to `@Components.Utilities` for encoding and decoding base64 strings.
+- feat(awips): `FFP` (Forecast Product) added to `ENUM_LEGACY_AWIPS`.
 
 **Todo**
 - chore(node): Implement node tracking for products.

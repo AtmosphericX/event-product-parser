@@ -14,10 +14,10 @@
 */
 
 export type TYPE_ATTRIBUTES = {
-    xmlns: string 
-    id: string
-    issue: string
-    ttaaii: string
-    cccc: string
-    awipsid: string
+    xmlns?: string 
+    id?: string
+    issue?: string
+    ttaaii?: string
+    cccc?: string
+    awipsid?: string
 }

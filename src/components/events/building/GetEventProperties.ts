@@ -27,6 +27,7 @@ import { CommonAlertingProtocolParsing } from "@Components.Events.Parsing/Common
 import { GetEventTags } from "@Components.Events.Building/GetEventTags"
 import { GetStormMotion } from "@Components.Events.Building/GetStormMotion"
 import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
+import { GetBase64 } from "@Components.Utilities/GetBase64"
 
 interface GET_EVENT_PROPERTIES_OPTIONS {
     Message: string
@@ -63,7 +64,7 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapP
             wmo: wmo ?? Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
             zones: zones ?? UGC?.Zones ?? [],
             population: {},
-            polygon_hash: cPolygons.length > 0 ? Buffer.from(JSON.stringify(cPolygons)).toString(`base64`) : null
+            polygon_hash: cPolygons.length > 0 ? GetBase64({ Input: JSON.stringify(cPolygons), Encoded: true }) : null
         },
         parameters: {
             tags: GetEventTags({ Message }),

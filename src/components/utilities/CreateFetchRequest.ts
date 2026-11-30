@@ -15,6 +15,7 @@
 
 import { Bootstrap } from "@Bootstrap"
 import { SetLog } from "@Components.Utilities/SetLog"
+import { GetBase64 } from "@Components.Utilities/GetBase64"
 
 interface CREATE_HTTP_OPTIONS { 
     Destination: string
@@ -51,7 +52,7 @@ export const CreateFetchRequest = async ({Destination, Headers, Timeout, Authent
     if (Authentication) { 
         const { Username, Password } = Authentication;
         const cAuthString = `${Username}:${Password}`;
-        const cEncoded64 = Buffer.from(cAuthString).toString('base64');
+        const cEncoded64 = GetBase64({ Input: cAuthString, Encoded: true });
         cOptions.headers = { 
             ...cOptions.headers, 
             "Authorization": `Basic ${cEncoded64}`

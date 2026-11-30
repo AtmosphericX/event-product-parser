@@ -39,10 +39,10 @@ export const GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }: GET_DISTA
     const cRadius = Units === 'kilometers' ? 6371 : 3958.8;
     const cLatDiff = (LatB - LatA) * (Math.PI / 180);
     const cLonDiff = (LonB - LonA) * (Math.PI / 180);
-    const cA = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) +
+    const cHaversineFormula = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) +
         Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) *
         Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
-    const cF = 2 * Math.atan2(Math.sqrt(cA), Math.sqrt(1 - cA));
-    const cD = cRadius * cF;
-    return cD;
+    const cAngle = 2 * Math.atan2(Math.sqrt(cHaversineFormula), Math.sqrt(1 - cHaversineFormula));
+    const cCalculedDistance = cRadius * cAngle;
+    return cCalculedDistance;
 }

@@ -22,6 +22,7 @@ import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
 
 interface GET_OPTIONS { 
     Message?: string 
+    ReturnOne?: boolean
 }
 
 export class HydrolicValidTimeCodeParsing { 
@@ -33,10 +34,10 @@ export class HydrolicValidTimeCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetReferences(): TYPE_HVTEC[] | null {
-        if (!this.pMessage) return null;
+    public GetReferences({ Message = this.pMessage, ReturnOne = false }: GET_OPTIONS): TYPE_HVTEC[] | TYPE_HVTEC | null {
+        if (!Message) return null;
         const cCollection: TYPE_HVTEC[] = []
-        const cRegex = this.pMessage.match(ENUM_REGULAR_EXPRESSIONS.HVTEC) ?? [];
+        const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.HVTEC) ?? [];
         for (const cHVTEC of cRegex) { 
             const [_, cSeverity, cCause, __, ___, ____, cRecord] = cHVTEC.split(`.`); 
             cCollection.push({
@@ -45,6 +46,9 @@ export class HydrolicValidTimeCodeParsing {
                 Cause: ENUM_FLOOD_CAUSES[cCause] ?? `Unknown Cause`,
                 Record: ENUM_FLOOD_RECORDS[cRecord] ?? `Unknown Record`
             });
+        }
+        if (ReturnOne) {
+            return cCollection.length > 0 ? cCollection[0] : null;
         }
         return cCollection;
     }

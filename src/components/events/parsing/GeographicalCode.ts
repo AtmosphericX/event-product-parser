@@ -139,7 +139,7 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetHeader({ Message }: GET_OPTIONS): string | null {
+    public GetHeader({ Message = this.pMessage }: GET_OPTIONS): string | null {
         const cStart = Message.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT1);
         const cSub = Message.substring(cStart);
         const cEnd = cSub.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT2);
@@ -150,7 +150,7 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetExpiry({ Message }: GET_OPTIONS): Date | null {
+    public GetExpiry({ Message = this.pMessage }: GET_OPTIONS): Date | null {
         const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT3);
         if (!cRegex) return null;
         const [, cExpiry] = cRegex;
@@ -160,22 +160,6 @@ export class GeographicalCodeParsing {
         const cMinute = Number(cExpiry.slice(4, 6));
         const cExpires = new Date(Date.UTC(cTimestamp.getUTCFullYear(), cTimestamp.getUTCMonth(), cDay, dHour, cMinute));
         return cExpires;
-    }
-
-    @ConstructClassTimer
-    public SetCachedZone({ Zone, Location }: CACHED_ZONE_OPTIONS): void {
-        const { Zones } = Bootstrap.CacheControl.Manager;
-        if (Zones.size >= 5000) { 
-            const cFirstKey = Zones.keys().next().value;
-            Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
-        }
-        Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
-    }
-
-    @ConstructClassTimer
-    public GetCachedZone({ Zone }: CACHED_ZONE_OPTIONS): string[] { 
-        const { Zones } = Bootstrap.CacheControl.Manager;
-        return Zones.get(Zone)
     }
 
     @ConstructClassTimer
@@ -232,5 +216,19 @@ export class GeographicalCodeParsing {
                 ?.filter(Boolean) ?? []
             )]
         }
+    }
+
+    public SetCachedZone({ Zone, Location }: CACHED_ZONE_OPTIONS): void {
+        const { Zones } = Bootstrap.CacheControl.Manager;
+        if (Zones.size >= 5000) { 
+            const cFirstKey = Zones.keys().next().value;
+            Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
+        }
+        Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
+    }
+
+    public GetCachedZone({ Zone }: CACHED_ZONE_OPTIONS): string[] { 
+        const { Zones } = Bootstrap.CacheControl.Manager;
+        return Zones.get(Zone)
     }
 }

@@ -23,6 +23,25 @@
 
 ## Changelogs (b3.1 - Phase II)
 
+### December 1st, 2026 - b3.1-0406-b
+
+**Bug Fixes**
+- fix(RegexExpressions): Fixed `UGC_PT3` RegExp to properly match UGC Expiry times.
+- fix(ingest): Added `await` to `IngestProduct` calls to ensure proper ingestion of products and prevent potential race conditions.
+
+**Features**
+- feat(ingest): Finally implement CacheControl ingestion for all product types.
+
+
+**Todo**
+- chore(node): Implement node tracking for products.
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(polygon): Implement TIM (Threats in Motion).
+- chore(filtering): Implement `FilterEventCaller` for filtering and caching events.
+
+------------------------------------------------------------------------------------------------------------------------
+
+
 ### November 30th, 2026 - b3.1-0406-a
 
 **Refactoring**
@@ -33,10 +52,7 @@
 - ref(TYPE_EVENT): Removed `temp`
 
 **Todo**
-- chore(node): Implement node tracking for products.
-- chore(products): Complete all product ingestions (VTEC, Text).
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(polygon): Implement TIM (Threats in Motion).
+- ~~chore(products): Complete all product ingestions (VTEC, Text)~~.
 
 ------------------------------------------------------------------------------------------------------------------------
 

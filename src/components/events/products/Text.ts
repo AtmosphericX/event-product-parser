@@ -14,16 +14,15 @@
 */
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
-import { TYPE_EVENT } from "Types.Event/Event"
+import { Bootstrap } from "@Bootstrap"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
 import { TextProductParsing } from "@Components.Events.Parsing/TextProduct"
 import { GetEventProperties } from "@Components.Events.Building/GetEventProperties"
 import { GetEventHeader } from "@Components.Events.Building/GetEventHeader"
 import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
-import { GetCleanGeoJSON } from "@Components.Events.Building/GetCleanGeoJSON"
+import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
-    let lProducts: TYPE_EVENT[] = [];
     const cGeoParser = new GeographicalCodeParsing({ });
     const cTextParser = new TextProductParsing({ });
     
@@ -41,9 +40,32 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
         const cIssuance = new Date(Attributes.issue)
         const cExpiration = cGeoRefs?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1000)
-        const cProperties = GetCleanGeoJSON(GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs }))
+        const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs })
         const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
         const cHeader = GetEventHeader({ Tracking: cTracking });
         const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza: Stanza, Issuance: cIssuance, Expiration: cExpiration });
+        
+        Bootstrap.CacheControl.Manager.Cache.push({
+            type: `Feature`,
+            geometry: {},
+            properties: {
+                event: Label ?? null,
+                parent: Label ?? null,
+                status: Status ?? null,
+                issued: new Date(Issuance).toISOString() ?? null,
+                expires: new Date(Expiry).toISOString() ?? null,
+                theme: GetEventTheme({ Event: Label }),
+                source: cGeoRefs?.Expires ? `GeographicalProduct` : `LegacyProduct`,
+                ...cProperties,
+                components: {
+                    ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
+                    tracking: cTracking ?? null,
+                    header: cHeader ?? null
+                },
+                tracking: {},
+                history: [],
+                attachments: [],
+            }
+        });
     }
 }

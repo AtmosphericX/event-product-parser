@@ -22,7 +22,7 @@ export const ENUM_REGULAR_EXPRESSIONS: TYPE_REGULAR_EXPRESSIONS = {
     OFFICE: new RegExp(`[A-Z0-9]{6}\\s[A-Z]{4}\\s\\d{6}`, "imu"),
     UGC_PT1: new RegExp(`(\\w{2}[CZ](\\d{3}((-|>)\\s?(\\n\\n)?))+)`, "imu"),
     UGC_PT2: new RegExp(`(\\d{6}(-|>)\\s?(\\n\\n)?)`, "imu"),
-    UGC_PT3: new RegExp(`(\\d{6})(?=-|$)`, "imu"),
+    UGC_PT3: new RegExp(`\\b(\\d{6})-`, "imu"),
     HEADLINE_INDEX: new RegExp(`(?:^|\\r?\\n)\\.[A-Z][A-Z .-]*(?:\\r?\\n|$)`, "imu"),
     UGC_INDEX: new RegExp(`\\r?\\n[A-Z]{2}[CZ]\\d{3}(?:>|-|$)`, "imu"),
     TEXT_EXPIRY: new RegExp(`\\b\\d{6}Z\\s*-\\s*(\\d{6})Z\\b`, "imu"),

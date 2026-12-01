@@ -30,16 +30,16 @@ export const IngestStanza = async ({ Stanza }: INGEST_STANZA_OPTIONS): Promise<v
     SetLog({ Type: `DEBUG`, Message: `[Ingestion] ${cType} Product: ${Stanza.Product.Name} (${Stanza.Product.ID})` });
     switch (true) { 
         case (!Wire):
-            GeoJSONProductIngestion(Stanza);
+            await GeoJSONProductIngestion(Stanza);
             break;
         case (Wire && CAP):
-            CAPProductIngestion(Stanza);
+            await CAPProductIngestion(Stanza);
             break;
         case (Wire && VTEC):
-            ValidTimeProductIngestion(Stanza);
+            await ValidTimeProductIngestion(Stanza);
             break;
         case (Wire):
-            TextProductIngestion(Stanza);
+            await TextProductIngestion(Stanza);
             break;
     }
     // TODO: FilterEventCaller

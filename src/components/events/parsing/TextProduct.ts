@@ -200,7 +200,7 @@ export class TextProductParsing {
         const cGetExpiry = this.GetExpiry({ Message });
         const cIssuanceValid = (!isNaN(Issuance.getTime())) ? Issuance.toISOString() : new Date().toISOString();
         const cExpirationValid = (cGetExpiry && !isNaN(cGetExpiry.getTime())) ? cGetExpiry.toISOString() : Expiration.toISOString();
-    
+
         return { 
             Label: Label,
             Status: !Statement ? `Issued` : `Statement`,

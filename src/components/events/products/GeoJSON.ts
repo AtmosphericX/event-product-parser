@@ -15,8 +15,8 @@
 
 import { TYPE_CAP_PRODUCT_PROPERTIES } from "Types.Components/CapProductProperties"
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
-import { TYPE_EVENT } from "Types.Event/Event"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
+import { Bootstrap } from "@Bootstrap"
 import { CommonAlertingProtocolParsing } from "@Components.Events.Parsing/CommonAlertingProtocol"
 import { ValidTimeEventCodeParsing } from "@Components.Events.Parsing/ValidTimeEventCode"
 import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
@@ -26,7 +26,6 @@ import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
 import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
-    let lProducts: TYPE_EVENT[] = [];
     const cCapParser = new CommonAlertingProtocolParsing({ });
     const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
   
@@ -44,7 +43,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cHeader = GetEventHeader({ Tracking: cTracking });
         const cProperties = (GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues }));
 
-        lProducts.push({
+        Bootstrap.CacheControl.Manager.Cache.push({
             type: `Feature`,
             geometry: {},
             properties: {
@@ -69,5 +68,4 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
             }
         })
     }
-    console.log(`GeoJSON Products: ${lProducts.length}`)
 }

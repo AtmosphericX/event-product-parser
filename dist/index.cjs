@@ -22276,7 +22276,7 @@ var ENUM_REGULAR_EXPRESSIONS = {
   OFFICE: new RegExp(`[A-Z0-9]{6}\\s[A-Z]{4}\\s\\d{6}`, "imu"),
   UGC_PT1: new RegExp(`(\\w{2}[CZ](\\d{3}((-|>)\\s?(\\n\\n)?))+)`, "imu"),
   UGC_PT2: new RegExp(`(\\d{6}(-|>)\\s?(\\n\\n)?)`, "imu"),
-  UGC_PT3: new RegExp(`(\\d{6})(?=-|$)`, "imu"),
+  UGC_PT3: new RegExp(`\\b(\\d{6})-`, "imu"),
   HEADLINE_INDEX: new RegExp(`(?:^|\\r?\\n)\\.[A-Z][A-Z .-]*(?:\\r?\\n|$)`, "imu"),
   UGC_INDEX: new RegExp(`\\r?\\n[A-Z]{2}[CZ]\\d{3}(?:>|-|$)`, "imu"),
   TEXT_EXPIRY: new RegExp(`\\b\\d{6}Z\\s*-\\s*(\\d{6})Z\\b`, "imu"),
@@ -23916,7 +23916,6 @@ var GetEventTheme = ({ Event }) => {
 
 // src/components/events/products/CommonAlertingProtocol.ts
 var IngestProduct = async (Stanza) => {
-  let lProducts = [];
   const cParsing = new CommonAlertingProtocolParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
   const cMessages = Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
@@ -23934,7 +23933,7 @@ var IngestProduct = async (Stanza) => {
     const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    lProducts.push({
+    Bootstrap.CacheControl.Manager.Cache.push({
       type: `Feature`,
       geometry: {},
       properties: {
@@ -23959,12 +23958,10 @@ var IngestProduct = async (Stanza) => {
       }
     });
   }
-  console.log(`CAP1.2 Products: ${lProducts.length}`);
 };
 
 // src/components/events/products/GeoJSON.ts
 var IngestProduct2 = async (Stanza) => {
-  let lProducts = [];
   const cCapParser = new CommonAlertingProtocolParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
   for (const cFeature of Object.values(JSON.parse(Stanza.Message).features)) {
@@ -23978,7 +23975,7 @@ var IngestProduct2 = async (Stanza) => {
     const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    lProducts.push({
+    Bootstrap.CacheControl.Manager.Cache.push({
       type: `Feature`,
       geometry: {},
       properties: {
@@ -24003,25 +24000,10 @@ var IngestProduct2 = async (Stanza) => {
       }
     });
   }
-  console.log(`GeoJSON Products: ${lProducts.length}`);
-};
-
-// src/components/events/building/GetCleanGeoJSON.ts
-var GetCleanGeoJSON = (GeoJSON) => {
-  for (const cKey of Object.keys(GeoJSON)) {
-    const cValue = GeoJSON[cKey];
-    if (cValue === null || cValue === void 0) {
-      delete GeoJSON[cKey];
-    } else if (typeof cValue === "object" && cValue !== null && !Array.isArray(cValue)) {
-      GeoJSON[cKey] = GetCleanGeoJSON(cValue);
-    }
-  }
-  return GeoJSON;
 };
 
 // src/components/events/products/Text.ts
 var IngestProduct3 = async (Stanza) => {
-  let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cTextParser = new TextProductParsing({});
   const { Message, Attributes, Product } = Stanza ?? {};
@@ -24032,24 +24014,74 @@ var IngestProduct3 = async (Stanza) => {
     const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
     const cIssuance = new Date(Attributes.issue);
     const cExpiration = cGeoRefs?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1e3);
-    const cProperties = GetCleanGeoJSON(GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs }));
+    const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs });
     const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza, Issuance: cIssuance, Expiration: cExpiration });
+    Bootstrap.CacheControl.Manager.Cache.push({
+      type: `Feature`,
+      geometry: {},
+      properties: {
+        event: Label ?? null,
+        parent: Label ?? null,
+        status: Status ?? null,
+        issued: new Date(Issuance).toISOString() ?? null,
+        expires: new Date(Expiry).toISOString() ?? null,
+        theme: GetEventTheme({ Event: Label }),
+        source: cGeoRefs?.Expires ? `GeographicalProduct` : `LegacyProduct`,
+        ...cProperties,
+        components: {
+          ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
+          tracking: cTracking ?? null,
+          header: cHeader ?? null
+        },
+        tracking: {},
+        history: [],
+        attachments: []
+      }
+    });
   }
 };
 
 // src/components/events/products/ValidTimeCode.ts
 var IngestProduct4 = async (Stanza) => {
-  let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
-  const { Message } = Stanza;
+  const { Message, Attributes } = Stanza;
   const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
   if (!cMessages?.length) return;
   for (const cMessage of cMessages) {
     const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
-    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage });
+    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage, ReturnOne: false });
+    const cIssuance = new Date(Attributes.issue);
+    for (const cVTEC of Object.values(cVTECRefs ?? {})) {
+      const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
+      const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, ID: cVTEC.Raw });
+      const cHeader = GetEventHeader({ Tracking: cTracking });
+      Bootstrap.CacheControl.Manager.Cache.push({
+        type: `Feature`,
+        geometry: {},
+        properties: {
+          event: cVTEC.Name ?? null,
+          parent: cVTEC.Name ?? null,
+          status: cVTEC.Status ?? null,
+          issued: new Date(cIssuance).toISOString() ?? null,
+          expires: new Date(cVTEC.Expires).toISOString() ?? null,
+          theme: GetEventTheme({ Event: cVTEC.Name }),
+          source: `ValidTimeProduct`,
+          ...cProperties,
+          components: {
+            vtec: cVTEC.Raw ?? null,
+            ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
+            tracking: cTracking ?? null,
+            header: cHeader ?? null
+          },
+          tracking: {},
+          history: [],
+          attachments: []
+        }
+      });
+    }
   }
 };
 
@@ -24060,16 +24092,16 @@ var IngestStanza = async ({ Stanza }) => {
   SetLog({ Type: `DEBUG`, Message: `[Ingestion] ${cType} Product: ${Stanza.Product.Name} (${Stanza.Product.ID})` });
   switch (true) {
     case !Wire:
-      IngestProduct2(Stanza);
+      await IngestProduct2(Stanza);
       break;
     case (Wire && CAP):
-      IngestProduct(Stanza);
+      await IngestProduct(Stanza);
       break;
     case (Wire && VTEC):
-      IngestProduct4(Stanza);
+      await IngestProduct4(Stanza);
       break;
     case Wire:
-      IngestProduct3(Stanza);
+      await IngestProduct3(Stanza);
       break;
   }
 };

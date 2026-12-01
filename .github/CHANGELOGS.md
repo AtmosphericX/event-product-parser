@@ -38,6 +38,7 @@
 - chore(host): Integrate shared ingestion hosting while using NWWS-OI.
 - chore(polygon): Implement TIM (Threats in Motion).
 - chore(filtering): Implement `FilterEventCaller` for filtering and caching events.
+- chore(docs): Documentation through github's wiki for all related functions, classes, and exports.
 
 ------------------------------------------------------------------------------------------------------------------------
 

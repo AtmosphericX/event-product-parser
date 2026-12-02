@@ -93,7 +93,7 @@ export class TextProductParsing {
             for (const value of cValues) {
                 let lLatitude = Number(value.slice(0, 4)) / 100;
                 let lLongitude = Number(value.slice(4, 8)) / 100;
-                if (lLongitude < 20) lLongitude += 100;
+                if (lLongitude < 30) lLongitude += 100;
                 cPoints.push({ lat: lLatitude, lon: lLongitude });
             }
         } else if (cValues.every(v => v.length === 4)) {

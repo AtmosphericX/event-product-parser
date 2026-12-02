@@ -19058,7 +19058,7 @@ var GetPolygonFromProduct = (message) => {
     for (const value of values) {
       const lat = parseInt(value.slice(0, 4), 10) / 100;
       let lon = parseInt(value.slice(4, 8), 10) / 100;
-      if (lon < 20) lon += 100;
+      if (lon < 30) lon += 100;
       points.push({ lat, lon });
     }
   } else if (values.every((v2) => v2.length === 4)) {

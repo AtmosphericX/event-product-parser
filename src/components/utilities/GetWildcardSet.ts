@@ -14,15 +14,15 @@
 */
 
 interface GET_WILDCARD_SET_OPTIONS {
-    Input: string[]
-    Wildcard: string
+    Wildcards: string[]
+    Reference: string
 }
 
-export const GetWildcardSet = ({ Input, Wildcard }: GET_WILDCARD_SET_OPTIONS): boolean => {
-    const cMatched = Input.some(lPattern => {
+export const GetWildcardSet = ({ Wildcards, Reference }: GET_WILDCARD_SET_OPTIONS): boolean => {
+    const cMatched = Wildcards.some(lPattern => {
         if (!lPattern) return false;
         const cLowerP = lPattern.toLowerCase();
-        const cLowerS = Wildcard.toLowerCase()
+        const cLowerS = Reference.toLowerCase()
         if (cLowerP === "*" || cLowerP === cLowerS) return true;
         if (cLowerP.includes("*")) {
             const cRegex = "^" + cLowerP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$";

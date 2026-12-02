@@ -19,6 +19,13 @@ type TYPE_STRINGS = {
     DEFAULT_PREFIX: string
     DEBUG_PREFIX: string
     ERROR_PREFIX: string
+    PRODUCT_TYPES: {
+        API: string
+        CAP: string
+        TEXT: string
+        UGC: string
+        VTEC: string
+    }
     API: {
         NWS_EVENTS: string
         ARCHIVED_PRODUCTS: string
@@ -99,6 +106,7 @@ type TYPE_STRINGS = {
             STANZA_OLD: string
         }
         QUERIES: {
+            GET_STANZAS: string
             NEAREST_CITY_LOOKUP: string
             NEAREST_CITY_LOOKUP_2: string
             ZONE_LOOKUP: string
@@ -112,6 +120,13 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
     DEFAULT_PREFIX: `${Bootstrap.Colors.Yellow}@atmosx/event-product-parser-${Bootstrap.Version}${Bootstrap.Colors.Reset}`,
     DEBUG_PREFIX: `${Bootstrap.Colors.Cyan}Debug${Bootstrap.Colors.Reset}`,
     ERROR_PREFIX: `${Bootstrap.Colors.Red}Error${Bootstrap.Colors.Reset}`,
+    PRODUCT_TYPES: { 
+        API: `National Weather Service API`,
+        CAP: `Common Alerting Protocol (1.2)`,
+        TEXT: `Text Product`,
+        UGC: `Universal Geographic Code Product`,
+        VTEC: `Valid Time Event Code Product`
+    },
     API: {
         NWS_EVENTS: ``,
         ARCHIVED_PRODUCTS: `https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?fmt=text&pil=%s&limit=%d` 
@@ -192,6 +207,7 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
             STANZA_OLD: `DELETE FROM stanzas WHERE id IN (SELECT id FROM stanzas ORDER BY Issuance ASC LIMIT ?)`
         },
         QUERIES: {
+            GET_STANZAS: `SELECT * FROM Stanzas ORDER BY ID DESC LIMIT ?`,
             NEAREST_CITY_LOOKUP: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ? AND Population > 0 ORDER BY ((Latitude - ?) * (Latitude - ?) + (Longitude - ?) * (Longitude - ?)) ASC LIMIT 1`,
             NEAREST_CITY_LOOKUP_2: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
             ZONE_LOOKUP: `SELECT Geometry FROM Shapefiles WHERE ID IN (%s)`,

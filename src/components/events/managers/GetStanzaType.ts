@@ -21,25 +21,25 @@ interface GET_STANZA_TYPE_OPTIONS {
 }
 
 interface GET_STANZA_TYPE_RESPONSE { 
-    Raw: string
-    Name: string
+    LegacyAWIPS: string
     ID: string
+    Product: string
     Discovered: boolean
 }
 
 export const GetStanzaType = ({ Attributes }: GET_STANZA_TYPE_OPTIONS): GET_STANZA_TYPE_RESPONSE => {
     if (!Attributes.awipsid) { 
-        return { 
-            Raw: Attributes.awipsid,
-            Name: null, 
-            ID: null,
+        return {
+            LegacyAWIPS: Attributes.awipsid, 
+            ID: Attributes.awipsid,
+            Product: null, 
             Discovered: false
         }
     }
     for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
         if (Attributes.awipsid.startsWith(cPrefix)) {
-            return { Raw: Attributes.awipsid, Name: cName, ID: cPrefix, Discovered: true }
+            return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true }
         }
     }
-    return { Raw: Attributes.awipsid, Name: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false }
+    return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false }
 }

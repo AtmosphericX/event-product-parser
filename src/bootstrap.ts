@@ -23,7 +23,7 @@ import { EventEmitter } from "node:events"
 import { join } from "node:path"
 
 export const Bootstrap = {
-    Version: `b3.1-0406-a (Phase II)`,
+    Version: `b3.1-0406-c (Phase II)`,
     ServiceReady: false,
     Listener: new EventEmitter(),
     Scheduler: null as unknown,
@@ -32,7 +32,7 @@ export const Bootstrap = {
     Colors: {
         Red: `\x1b[31m`, Green: `\x1b[32m`, Yellow: `\x1b[33m`,
         Blue: `\x1b[34m`, Magenta: `\x1b[35m`, Cyan: `\x1b[36m`,
-        White: `\x1b[37m`, Reset: `\x1b[0m`
+        White: `\x1b[37m`, Reset: `\x1b[0m`, Bold: `\x1b[1m`, Dim: `\x1b[2m`, Underline: `\x1b[4m`,
     },
     CacheControl: {
         Limits: {} as Record<string, number[]>,
@@ -54,9 +54,16 @@ export const Bootstrap = {
         Database: join(process.cwd(), `database/event-product-parser.db`),
         DeveloperSettings: {
             ConsoleMessages: true,
-            DebugMessages: false,
             DisableEvents: false,
-            DebugMinimumTime: 10.0,
+            DebugSettings: {
+                DebugConsole: false,
+                DebugMessages: false,
+                DebugArguments: false,
+                DebugMinimumTime: 10.0,
+            },
+            FilteringConcurrency: {
+                Manual: 25
+            }
         },
         WeatherWireService: false,
         WeatherWireServiceSettings: {
@@ -108,14 +115,22 @@ export const Bootstrap = {
                 DefinedNodes: [],
             },
             AlertFiltering: {
-                ListeningEvents: [],
+                ListeningProducts: [],
                 ListeningOffice: [],
-                ListeningFIPS: [],
+                ListeningUGC: [],
                 ListeningStates: [],
                 IgnoredOffice: [],
-                IgnoredFIPS: [],
+                IgnoredStates: [],
+                IgnoredUGC: [],
                 TestProducts: false,
+                ExpiredProducts: false,
                 Nodes: false
+            },
+            StanzaFiltering: {
+                ListeningLegacyAWIPS: [],
+                ListeningLegacyProducts: [],
+                IgnoredLegacyAWIPS: [],
+                IgnoredLegacyProducts: []
             },
             Themes: ENUM_THEMES,
             Generation: {

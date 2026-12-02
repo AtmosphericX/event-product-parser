@@ -14,7 +14,8 @@
 */
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
-import { Bootstrap } from "@Bootstrap"
+import { ENUM_STRINGS } from "@Enums/Strings"
+import { TYPE_EVENT } from "Types.Event/Event"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
 import { TextProductParsing } from "@Components.Events.Parsing/TextProduct"
 import { GetEventProperties } from "@Components.Events.Building/GetEventProperties"
@@ -22,12 +23,14 @@ import { GetEventHeader } from "@Components.Events.Building/GetEventHeader"
 import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
 import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
-export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_EVENT[]> => {
+    let lProducts: TYPE_EVENT[] = [];
+
     const cGeoParser = new GeographicalCodeParsing({ });
     const cTextParser = new TextProductParsing({ });
     
-    const { Message, Attributes, Product } = Stanza ?? {};
-    const { ID } = Product ?? {};
+    const { Message, Attributes, StanzaInformation } = Stanza;
+    const { ID } = StanzaInformation;
 
     const cMessages = Message
         ?.split(/(?=\$\$)/g)
@@ -45,9 +48,9 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cHeader = GetEventHeader({ Tracking: cTracking });
         const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza: Stanza, Issuance: cIssuance, Expiration: cExpiration });
         
-        Bootstrap.CacheControl.Manager.Cache.push({
+        lProducts.push({
             type: `Feature`,
-            geometry: {},
+            geometry: null,
             properties: {
                 event: Label ?? null,
                 parent: Label ?? null,
@@ -55,7 +58,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
                 issued: new Date(Issuance).toISOString() ?? null,
                 expires: new Date(Expiry).toISOString() ?? null,
                 theme: GetEventTheme({ Event: Label }),
-                source: cGeoRefs?.Expires ? `GeographicalProduct` : `LegacyProduct`,
+                source: cGeoRefs?.Expires ? ENUM_STRINGS.PRODUCT_TYPES.UGC : ENUM_STRINGS.PRODUCT_TYPES.TEXT,
                 ...cProperties,
                 components: {
                     ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
@@ -68,4 +71,6 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
             }
         });
     }
+    
+    return lProducts;
 }

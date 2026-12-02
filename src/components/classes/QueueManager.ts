@@ -22,12 +22,12 @@ export interface QUEUE_MANAGER_OPTIONS {
 
 export class QueueManager {
     private readonly prQueue: QUEUE_TASK[] = [];
-    private readonly prConcurrency: number;
+    private pConcurrency: number;
     private pRunning = 0;
     private pDraining = false;
 
     public constructor({ Concurrency }: QUEUE_MANAGER_OPTIONS = {}) {
-        this.prConcurrency = Concurrency ?? 1;
+        this.pConcurrency = Concurrency ?? 1;
     }
 
     public Enqueue(task: QUEUE_TASK): void {
@@ -35,10 +35,15 @@ export class QueueManager {
         this.DrainTask();
     }
 
+    public SetConcurrency(concurrency: number): void {
+        this.pConcurrency = concurrency;
+        this.DrainTask();
+    }
+
     private DrainTask(): void {
         if (this.pDraining) { return; }
         this.pDraining = true;
-        while (this.pRunning < this.prConcurrency && this.prQueue.length > 0) {
+        while (this.pRunning < this.pConcurrency && this.prQueue.length > 0) {
             const task = this.prQueue.shift();
             if (!task) { continue; }
             this.pRunning++;

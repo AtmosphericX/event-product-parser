@@ -192,10 +192,10 @@ export class TextProductParsing {
 
     @ConstructClassTimer
     public GetTextProductEvent({ Message = this.pMessage, Stanza, Issuance, Expiration }: GET_TEXT_PRODUCT_EVENT_OPTIONS): GET_TEXT_PRODUCT_EVENT_RESPONSE {
-        const { Product } = Stanza
-        const { ID, Name, Discovered } = Product;
+        const { StanzaInformation } = Stanza
+        const { ID, Product, Discovered } = StanzaInformation;
         const { Label, Statement } = ENUM_REGEX_EVENTS[ID]
-            ?.find(A => A.Match.test(Message)) ?? { Label: `${Discovered ? Name : `${ID} (Unknown)`}`, Statement: true };
+            ?.find(A => A.Match.test(Message)) ?? { Label: `${Discovered ? Product : `${ID} (Unknown)`}`, Statement: true };
         
         const cGetExpiry = this.GetExpiry({ Message });
         const cIssuanceValid = (!isNaN(Issuance.getTime())) ? Issuance.toISOString() : new Date().toISOString();

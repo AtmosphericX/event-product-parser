@@ -21,7 +21,7 @@ import { GetLatestIssuance } from "@Components.Events.Building/GetLatestIssuance
 import { ExecuteQuery } from "@Components.Database/ExecuteQuery"
 
 interface GET_EVENT_ATTACHMENTS_OPTIONS {
-    Event: string
+    Product: string
     Locations?: string[]
     DiscussionNumber?: string | number
     WatchNumber?: string | number
@@ -43,7 +43,7 @@ type BROADCASTIFY_RESPONSE = {
 const ENUM_DIRECTIONS: string[] = [`Northern`, `Southern`, `Eastern`, `Western`, `Inland`, `Costal`, `County`]
 const ENUM_BROADCASTIFY_TYPES: string[] = [`Other`, `Public Safety`]
     
-export const GetEventAttachments = ({ Event, DiscussionNumber, WatchNumber, Locations }: GET_EVENT_ATTACHMENTS_OPTIONS): GET_EVENT_ATTACHMENTS_RESPONSE[] => {
+export const GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }: GET_EVENT_ATTACHMENTS_OPTIONS): GET_EVENT_ATTACHMENTS_RESPONSE[] => {
     const { Broadcastify } = Bootstrap.Settings.Integrations
     const cAttachments: GET_EVENT_ATTACHMENTS_RESPONSE[] = [];
     const cIssuance = GetLatestIssuance();
@@ -65,7 +65,7 @@ export const GetEventAttachments = ({ Event, DiscussionNumber, WatchNumber, Loca
     ];
 
     cAttachments.push(...cEvents
-        .filter(({ target }) => target.toLowerCase() === Event.toLowerCase())
+        .filter(({ target }) => target.toLowerCase() === Product.toLowerCase())
         .map(({ name, attachment }) => ({ name, link: attachment })));
 
     if (Broadcastify.Attachments && Locations?.length > 0) {

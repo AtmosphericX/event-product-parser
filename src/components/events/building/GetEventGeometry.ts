@@ -22,26 +22,24 @@ interface GET_EVENT_GEOMETRY_OPTIONS {
     Product: TYPE_EVENT,
     Union?: boolean
 }
-
-interface GET_EVENT_GEOMETRY_RESPONSE {
-    type: `Polygon` | `MultiPolygon`,
-    coordinates: number[][][] | number[][][][]
-}
     
-export const GetEventGeometry = ({ Product, Union = false }: GET_EVENT_GEOMETRY_OPTIONS): GET_EVENT_GEOMETRY_RESPONSE => {
+export const GetEventGeometry = ({ Product, Union = false }: GET_EVENT_GEOMETRY_OPTIONS): GeoJSON.Polygon | GeoJSON.MultiPolygon | null => {
     const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
     const { properties } = Product;
-    const { polygon_hash, zones } = properties?.geography ?? {};
+    const { polygon_hash, zones } = properties?.geography;
 
-    let lGeometry: GET_EVENT_GEOMETRY_RESPONSE = { 
+    let lGeometry: GeoJSON.Polygon | GeoJSON.MultiPolygon | null = { 
         type: `Polygon`,
         coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
     }
 
     if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
         const cGeoParsing = new GeographicalCodeParsing({});
-        lGeometry = cGeoParsing.GetPolygon({ Zones: zones, Union: Union }) ?? lGeometry; 
+        const cFallback = cGeoParsing.GetPolygon({ Zones: zones, Union: Union });
+        if (cFallback?.type === `Polygon` || cFallback?.type === `MultiPolygon`) {
+            lGeometry = cFallback;
+        }
     }
-    
+
     return lGeometry;
 }

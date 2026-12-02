@@ -29,12 +29,12 @@ export const CreateStanza = ({ Stanza }: CREATE_STANZA_OPTIONS): void => {
     
     const { MaxStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl
     const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.STANZA })[0] as TYPE_COUNT_RESULT;
-    const { Name } = Stanza.Product;
+    const { Product } = Stanza.StanzaInformation;
     const { issue } = Stanza.Attributes;
 
     ExecuteQuery({ 
         Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.STANZA,
-        Parameters: [Name, issue, JSON.stringify(Stanza)],
+        Parameters: [Product, issue, JSON.stringify(Stanza)],
     });
 
     if (count >= MaxStanzas) {
@@ -44,6 +44,6 @@ export const CreateStanza = ({ Stanza }: CREATE_STANZA_OPTIONS): void => {
         })
     }
 
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanza ${Name} (#${count + 1})` })
+    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanza ${Product} (#${count + 1})` })
 }
 

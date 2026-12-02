@@ -78,6 +78,7 @@ export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapP
             snow_squall_indicator: snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: []}) ?? null,
             tornado_indicator: tornado_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: []}) ?? null,
             flood_indicator: flood_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: []}) ?? null,
+            flood_rate: cTextProductParsing.GetTextReference({ Grep: [`EXPECTED RAINFALL RATE...`], Exclude: []}) ?? null,
             wind_indicator: wind_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: []}) ?? null,
             hail_indicator: hail_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: []}) ?? null,
             storm_motion: GetStormMotion({ Message }) ?? null,

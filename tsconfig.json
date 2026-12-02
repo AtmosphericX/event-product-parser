@@ -15,7 +15,6 @@
 		"paths": {
 			"@Components.Utilities/*": ["./src/components/utilities/*"],
 			"@Components.Classes/*": ["./src/components/classes/*"],
-			"@Components.Stanza/*": ["./src/components/stanza/*"],
 			"@Components.Geometry/*": ["./src/components/geometry/*"],
 			"@Components.Database/*": ["./src/components/database/*"],
 			"@Components.Database.Building/*": ["./src/components/database/building/*"],

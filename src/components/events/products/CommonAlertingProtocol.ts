@@ -16,7 +16,8 @@
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
 import { TYPE_CAP_PRODUCT_PROPERTIES } from "Types.Components/CapProductProperties"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
-import { Bootstrap } from "@Bootstrap"
+import { TYPE_EVENT } from "Types.Event/Event"
+import { ENUM_STRINGS } from "@Enums/Strings"
 import { CommonAlertingProtocolParsing } from "@Components.Events.Parsing/CommonAlertingProtocol"
 import { ValidTimeEventCodeParsing } from "@Components.Events.Parsing/ValidTimeEventCode"
 import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
@@ -25,7 +26,9 @@ import { GetEventProperties } from "@Components.Events.Building/GetEventProperti
 import { GetEventOffice } from "@Components.Events.Building/GetEventOffice"
 import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 
-export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_EVENT[]> => {
+    let lProducts: TYPE_EVENT[] = [];
+
     const cParsing = new CommonAlertingProtocolParsing({ });
     const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
 
@@ -41,10 +44,10 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cXML2JSON = await cParsing.GetXML2JSON({ Message: cFilter });
         const cPropertyValues = cParsing.GetPropertyValues({ JSON: cXML2JSON }) as TYPE_CAP_PRODUCT_PROPERTIES;
 
-        const { temp, properties } = cPropertyValues ?? {};
-        const { event, status, issued, expires, geography, description } = properties ?? {};
-        const { zones, wmo } = geography ?? {};
-        const { id, vtec } = temp ?? {};
+        const { temp, properties } = cPropertyValues;
+        const { event, status, issued, expires, geography, description } = properties;
+        const { zones, wmo } = geography;
+        const { id, vtec } = temp;
 
         const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true }) as TYPE_VTEC;
         const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
@@ -52,9 +55,9 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cHeader = GetEventHeader({ Tracking: cTracking });
         const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
 
-        Bootstrap.CacheControl.Manager.Cache.push({
+        lProducts.push({
             type: `Feature`,
-            geometry: {},
+            geometry: null,
             properties: {
                 event: event ?? null,
                 parent: event ?? null,
@@ -63,10 +66,10 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
                 expires: expires ?? null,
                 description: description ?? null,
                 theme: GetEventTheme({ Event: event }),
-                source: `CAPv1.2`,
+                source: ENUM_STRINGS.PRODUCT_TYPES.CAP,
                 ...cProperties,
                 components: {
-                    vtec: cVTECRefs?.Raw ?? null,
+                    vtec: cVTECRefs ?? null,
                     ugc: zones?.join(`, `) ?? null,
                     tracking: cTracking,
                     header: cHeader,
@@ -77,4 +80,6 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
             }
         })
     }
+
+    return lProducts;
 }

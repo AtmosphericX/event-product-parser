@@ -32,9 +32,9 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
     
     if (!Enabled) return SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.NFTY_NOT_ENABLED });
 
-    const { properties, geometry } = Product ?? {};
-    const { event, status, parameters, components, attachments, tracking } = properties ?? {};
-    const { tags } = parameters ?? {};
+    const { properties, geometry } = Product;
+    const { event, status, parameters, components, attachments, tracking } = properties;
+    const { tags } = parameters;
 
     const cTimestamp = new Date().getTime();
     const cFileStructure = `${event}_${components?.tracking}`;
@@ -71,7 +71,7 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
         Title: `${event} (${status})`,
         Tags: tags?.join(",") ?? `---`,
         Priority: "5",
-        ...(cGeneratedImages && geometry?.coordinates && { Attach: `${cGeneratedImages.link}?unix=${cTimestamp}` }),
+        ...(cGeneratedImages && geometry && { Attach: `${cGeneratedImages.link}?unix=${cTimestamp}` }),
         ...(cActions.length > 0 && { Actions: JSON.stringify(cActions) })
     }
     const cAuthentication = Username && Password ? { Username, Password } : null;

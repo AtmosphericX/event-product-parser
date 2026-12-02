@@ -22,9 +22,16 @@ export type TYPE_SETTINGS = {
     Database: string
     DeveloperSettings: {
         ConsoleMessages: boolean
-        DebugMessages: boolean
         DisableEvents: boolean
-        DebugMinimumTime: number
+        DebugSettings: {
+            DebugConsole: boolean
+            DebugMessages: boolean
+            DebugArguments: boolean
+            DebugMinimumTime: number
+        }
+        FilteringConcurrency: {
+            Manual: number
+        }
     }
     WeatherWireService: boolean
     WeatherWireServiceSettings: {
@@ -82,14 +89,22 @@ export type TYPE_SETTINGS = {
             }[]
         }
         AlertFiltering: {
-            ListeningEvents: string[]
+            ListeningProducts: string[]
             ListeningOffice: string[]
-            ListeningFIPS: string[]
+            ListeningUGC: string[]
             ListeningStates: string[]
             IgnoredOffice: string[]
-            IgnoredFIPS: string[]
+            IgnoredStates: string[]
+            IgnoredUGC: string[]
             TestProducts: boolean
+            ExpiredProducts: boolean
             Nodes: boolean
+        }
+        StanzaFiltering: {
+            ListeningLegacyAWIPS: string[]
+            ListeningLegacyProducts: string[]
+            IgnoredLegacyAWIPS: string[]
+            IgnoredLegacyProducts: string[]
         }
         Themes: { Event: string; RGB: string }[]
         Generation: {

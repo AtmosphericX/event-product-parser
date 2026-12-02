@@ -24,9 +24,9 @@ export type TYPE_STANZA_COMPILED = {
         UGC: boolean
         Wire: boolean
     }
-    Product: {
-        Raw: string
-        Name: string
+    StanzaInformation?: {
+        LegacyAWIPS: string
+        Product: string
         ID: string
         Discovered: boolean
     }

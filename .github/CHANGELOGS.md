@@ -23,6 +23,70 @@
 
 ## Changelogs (b3.1 - Phase II)
 
+### December 1st, 2026 - b3.1-0406-c
+
+**Refactoring**
+- ref(tsconfig): Removed `@Components.Stanza` and merged it with `@Components.Events.Managers`.
+- ref(settings): Changed `ListeningEvents` -> `ListeningProducts`.
+- ref(settings): Changed `ListeningFIPS` -> `ListeningUGC`.
+- ref(NWSService): Removed `Product` details from the `IngestStanza` function call.
+- ref(QueueManager): Set `prConcurrency` to a non-read-only state and added the `SetConcurrency` function to allow dynamic concurrency changes during runtime.
+- ref(CreateStanza): Refactored (Code Quality).
+- ref(GetEventAttachments): Refactored (Code Quality).
+- ref(GetEventHeader): No longer uses a `Date` object for issuance; instead, it hashes the `Tracking` string to generate a unique header for each product (mostly used for audio generation).
+- ref(GetEventPopulation): Refactored (Code Quality).
+- ref(GetEventSignature): Refactored (Code Quality) and changed *cTestProduct* to use the `Product` value in VTEC.
+- ref(GetEventTheme): Refactored (Code Quality).
+- ref(GetEventTracking): Refactored (Code Quality) and removed the `node:crypto` dependency, replacing it with the `GetHash` utility function for hashing (if needed).
+- ref(GetUpgradedEventName): Refactored (Code Quality).
+- ref(GetStanzaType): Refactored to use `LegacyAWIPS` instead of `RAW` for better clarity and consistency with the ingestion process.
+- ref(IngestStanza): Refactored (Code Quality); now uses `lProduct` instead of the global `CacheManager` for memory management and ingestion (resolving race condition issues).
+- ref(IngestStanza): Used `FilterStanza.ts` to filter out stanzas before parsing them (Manual + NWWS-OI Only).
+- ref(ValidateStanza): Refactored (Code Quality).
+- ref(GetTextProductEvent): Refactored (Code Quality).
+- ref(IngestProduct): Refactored (Code Quality); now uses `lProduct` instead of the global `CacheManager` for memory management and ingestion.
+- ref(ConstructProduct): Refactored (Code Quality).
+- ref(ConstructNotification): Refactored (Code Quality).
+- ref(ConstructWebhook): Refactored (Code Quality).
+- ref(ConstructClassTimer): Added the ability to show arguments by enabling `DebugArguments` in `Bootstrap.Settings.DeveloperSettings.DebugSettings`.
+- ref(GetWildcardSet): Changed `Input` -> `Wildcards` and `Wildcard` -> `Reference`.
+- ref(SetLog): Refactored (Code Quality).
+- ref(TYPE_EVENT): Geometry is now properly typed as `GeoJSON.Geometry | null` instead of `number[][][][]`.
+- ref(TYPE_EVENT): `properties.components.vtec` now uses `TYPE_VTEC` instead of `string`.
+- ref(TYPE_PROPERTIES): `properties.parameters` now includes `flood_rate` for flood events to determine the rate of flooding in inches per hour.
+- ref(TYPE_STANZA_COMPILED): `StanzaInformation` is now optional.
+
+**Features**
+- feat(colors): Added `Bold`, `Dim`, and `Underline` to the Bootstrap dictionary.
+- feat(debug): Added `DebugConsole` and `DebugArguments`, along with a dedicated `DebugSettings` configuration for developer debugging and testing.
+- feat(concurrency): Added the `FilteringConcurrency` setting to allow manual control of concurrency for `FilterProducts.ts`.
+- feat(filtering): Added `StanzaFiltering` and additional filters—such as `IgnoredUGC`, `IgnoredStates`, and `ExpiredProducts`—to enable more consistent filtering of products and stanzas while using NWWS-OI.
+- feat(init): Added `ServeCachedProducts.ts` to serve cached products from the local database and ingest them depending on filters. This requires NOAA Weather Wire Service to be enabled.
+- feat(init): Added `ConstructDebugConsole` initialization to allow single-thread debugging.
+- feat(init): Added the `setup()` function to call specific exports (like `ManageTrackingNode`) based on configurations applied at startup.
+- feat(GetEventProperties): Added `flood_rate` to `properties.parameters` for flood events to determine the rate of flooding in inches per hour.
+- feat(FilterProducts): Added `FilterProducts` to filter products based on UGC, State, and Expiration. This is used in conjunction with NWWS-OI to filter out unwanted products before ingestion.
+- feat(FilterStanza): Added `FilterStanza` to filter stanzas based on UGC, State, and Expiration. This is used in conjunction with NWWS-OI to filter out unwanted stanzas before ingestion and parsing.
+- feat(TYPE_STRINGS): Added `PRODUCT_TYPES` with `API`, `CAP`, `TEXT`, `UGC`, and `VTEC` as source types.
+- feat(TYPE_STRINGS): Added `GET_STANZAS` to retrieve past stanzas by `LIMIT`.
+
+**Bug Fixes**
+- fix(GetEventGeometry): Fixed type-safety issues with geometry passing and returning.
+- fix(GetEventPopulation): Fixed type-safety issues.
+- fix(GetPolygon): Fixed type-safety issues with polygon passing and returning.
+
+**Deleted**
+- del(GetEventBuilding): Unused; will be reimplemented in the future with proper functionality.
+
+**Todo**
+- chore(node): Implement node tracking for products.
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(polygon): Implement TIM (Threats in Motion).
+- chore(docs): Add documentation via GitHub's wiki for all related functions, classes, and exports.
+
+------------------------------------------------------------------------------------------------------------------------
+
+
 ### December 1st, 2026 - b3.1-0406-b
 
 **Bug Fixes**
@@ -34,11 +98,7 @@
 
 
 **Todo**
-- chore(node): Implement node tracking for products.
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(polygon): Implement TIM (Threats in Motion).
-- chore(filtering): Implement `FilterEventCaller` for filtering and caching events.
-- chore(docs): Documentation through github's wiki for all related functions, classes, and exports.
+- ~~chore(filtering): Implement `FilterEventCaller` for filtering and caching events.~~
 
 ------------------------------------------------------------------------------------------------------------------------
 

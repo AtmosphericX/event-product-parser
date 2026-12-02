@@ -13,10 +13,12 @@
 
 */
 
+import { GetHash } from "@Components.Utilities/GetHash"
+
 interface GET_EVENT_HEADER {
     Tracking: string
 }
 
 export const GetEventHeader = ({ Tracking }: GET_EVENT_HEADER): string => {
-    return `ZCZC-ATMSX-${Tracking}-ATMSX-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-ATMSX`.toUpperCase()
+    return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetHash({ Input: Tracking })}-ATMSX`.toUpperCase()
 }

@@ -21446,7 +21446,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0406-a (Phase II)`,
+  Version: `b3.1-0406-c (Phase II)`,
   ServiceReady: false,
   Listener: new import_node_events.EventEmitter(),
   Scheduler: null,
@@ -21460,7 +21460,10 @@ var Bootstrap = {
     Magenta: `\x1B[35m`,
     Cyan: `\x1B[36m`,
     White: `\x1B[37m`,
-    Reset: `\x1B[0m`
+    Reset: `\x1B[0m`,
+    Bold: `\x1B[1m`,
+    Dim: `\x1B[2m`,
+    Underline: `\x1B[4m`
   },
   CacheControl: {
     Limits: {},
@@ -21482,9 +21485,16 @@ var Bootstrap = {
     Database: (0, import_node_path.join)(process.cwd(), `database/event-product-parser.db`),
     DeveloperSettings: {
       ConsoleMessages: true,
-      DebugMessages: false,
       DisableEvents: false,
-      DebugMinimumTime: 10
+      DebugSettings: {
+        DebugConsole: false,
+        DebugMessages: false,
+        DebugArguments: false,
+        DebugMinimumTime: 10
+      },
+      FilteringConcurrency: {
+        Manual: 25
+      }
     },
     WeatherWireService: false,
     WeatherWireServiceSettings: {
@@ -21536,14 +21546,22 @@ var Bootstrap = {
         DefinedNodes: []
       },
       AlertFiltering: {
-        ListeningEvents: [],
+        ListeningProducts: [],
         ListeningOffice: [],
-        ListeningFIPS: [],
+        ListeningUGC: [],
         ListeningStates: [],
         IgnoredOffice: [],
-        IgnoredFIPS: [],
+        IgnoredStates: [],
+        IgnoredUGC: [],
         TestProducts: false,
+        ExpiredProducts: false,
         Nodes: false
+      },
+      StanzaFiltering: {
+        ListeningLegacyAWIPS: [],
+        ListeningLegacyProducts: [],
+        IgnoredLegacyAWIPS: [],
+        IgnoredLegacyProducts: []
       },
       Themes: ENUM_THEMES,
       Generation: {
@@ -21571,6 +21589,13 @@ var ENUM_STRINGS = {
   DEFAULT_PREFIX: `${Bootstrap.Colors.Yellow}@atmosx/event-product-parser-${Bootstrap.Version}${Bootstrap.Colors.Reset}`,
   DEBUG_PREFIX: `${Bootstrap.Colors.Cyan}Debug${Bootstrap.Colors.Reset}`,
   ERROR_PREFIX: `${Bootstrap.Colors.Red}Error${Bootstrap.Colors.Reset}`,
+  PRODUCT_TYPES: {
+    API: `National Weather Service API`,
+    CAP: `Common Alerting Protocol (1.2)`,
+    TEXT: `Text Product`,
+    UGC: `Universal Geographic Code Product`,
+    VTEC: `Valid Time Event Code Product`
+  },
   API: {
     NWS_EVENTS: ``,
     ARCHIVED_PRODUCTS: `https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?fmt=text&pil=%s&limit=%d`
@@ -21651,6 +21676,7 @@ var ENUM_STRINGS = {
       STANZA_OLD: `DELETE FROM stanzas WHERE id IN (SELECT id FROM stanzas ORDER BY Issuance ASC LIMIT ?)`
     },
     QUERIES: {
+      GET_STANZAS: `SELECT * FROM Stanzas ORDER BY ID DESC LIMIT ?`,
       NEAREST_CITY_LOOKUP: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ? AND Population > 0 ORDER BY ((Latitude - ?) * (Latitude - ?) + (Longitude - ?) * (Longitude - ?)) ASC LIMIT 1`,
       NEAREST_CITY_LOOKUP_2: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
       ZONE_LOOKUP: `SELECT Geometry FROM Shapefiles WHERE ID IN (%s)`,
@@ -21693,7 +21719,8 @@ var ENUM_LOGS_TYPES = {
   DEFAULT: { Title: ENUM_STRINGS.DEFAULT_PREFIX, Debug: false }
 };
 var SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) => {
-  const { ConsoleMessages, DebugMessages, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings;
+  const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
+  const { DebugMessages, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
   const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
   const cFullMessage = `[${cType.Title}] ${Message}`;
   const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
@@ -21717,8 +21744,8 @@ var SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) =
     console.log(cFullMessage);
     return;
   }
-  Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata ?? {} });
-  Bootstrap.Listener.emit(`*`, { Event: cEvent, Metadata: cCleanMessage, Headers: Metadata ?? {} });
+  Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata });
+  Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata });
   if (!cType.Debug && ConsoleMessages && !Hidden) {
     console.log(cFullMessage);
   }
@@ -22640,41 +22667,40 @@ var ENUM_LEGACY_AWIPS = {
   "3HRCON": `3-Hour Convective Outlook`
 };
 
-// src/components/stanza/GetStanzaType.ts
+// src/components/events/managers/GetStanzaType.ts
 var GetStanzaType = ({ Attributes }) => {
   if (!Attributes.awipsid) {
     return {
-      Raw: Attributes.awipsid,
-      Name: null,
-      ID: null,
+      LegacyAWIPS: Attributes.awipsid,
+      ID: Attributes.awipsid,
+      Product: null,
       Discovered: false
     };
   }
   for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
     if (Attributes.awipsid.startsWith(cPrefix)) {
-      return { Raw: Attributes.awipsid, Name: cName, ID: cPrefix, Discovered: true };
+      return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true };
     }
   }
-  return { Raw: Attributes.awipsid, Name: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
+  return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
 };
 
-// src/components/stanza/ValidateStanza.ts
+// src/components/events/managers/ValidateStanza.ts
 var ValidateStanza = ({ Stanza }) => {
-  if (!Stanza.is(`message`)) return null;
-  const cb = Stanza?.getChild(`x`);
-  if (!cb || !cb.children || !cb.attrs?.awipsid || !cb.attrs?.awipsid.length) return null;
-  const cAttributes = cb.attrs;
-  const cMessage = unescape(cb.children?.[0]);
-  const cCAP = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
-  const cVTEC = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
-  const cUGC = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
-  const { Raw, Name, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
-  if (Name == null) return null;
+  const { children: children2, attrs } = Stanza?.getChild(`x`) ?? {};
+  if (!children2 || !attrs?.awipsid) return null;
+  const cAttributes = attrs;
+  const cMessage = unescape(children2?.[0]);
+  const cCAPSignature = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
+  const cVTECSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
+  const cUGCSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
+  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
+  if (!Product) return null;
   return {
     Message: cMessage,
     Attributes: cAttributes,
-    Metadata: { CAP: cCAP, VTEC: cVTEC, UGC: cUGC, Wire: true },
-    Product: { Raw, Name, ID, Discovered }
+    Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+    StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
   };
 };
 
@@ -22709,8 +22735,9 @@ function ConstructClassTimer(Target, Context2) {
     try {
       return Target.apply(this, args);
     } finally {
-      const cTickC = performance.now() - cStart;
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context2.name)}` });
+      const dbgTickA = performance.now() - cStart;
+      const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+      SetLog({ Type: `DEBUG`, Message: `[${(Math.round(dbgTickA * 100) / 100).toFixed(1)}ms] ${String(Context2.name)} ${DebugArguments ? `(${JSON.stringify(args)})` : ``}` });
     }
   };
 }
@@ -22975,8 +23002,13 @@ __decorateElement(_init2, 1, "GetReferences", _GetReferences_dec, ValidTimeEvent
 __decorateElement(_init2, 1, "GetExpiryDate", _GetExpiryDate_dec, ValidTimeEventCodeParsing);
 __decoratorMetadata(_init2, ValidTimeEventCodeParsing);
 
-// src/components/events/building/GetEventTracking.ts
+// src/components/utilities/GetHash.ts
 var import_node_crypto = require("node:crypto");
+var GetHash = ({ Input, Salt = "" }) => {
+  return (0, import_node_crypto.createHash)("sha256").update(Input + Salt).digest("hex");
+};
+
+// src/components/events/building/GetEventTracking.ts
 var GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }) => {
   if (Type === `CAP`) {
     if (VTEC) {
@@ -22986,14 +23018,14 @@ var GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }) => {
     }
     const cOffice = Office?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/);
     const cAbbreviation = cOffice?.[2] ?? `---`;
-    const cHash = (0, import_node_crypto.createHash)(`sha1`).update(JSON.stringify(Stanza ?? Properties ?? {})).digest(`hex`);
+    const cHash = GetHash({ Input: JSON.stringify(Stanza ?? Properties) });
     return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
   }
   if (Type == `TEXT`) {
-    const { number } = Properties?.watch_parameters ?? {};
-    const { abbreviation } = Properties?.geography?.office ?? {};
-    const { ttaaii, id: id2 } = Stanza?.Attributes ?? {};
-    const { ID: ID2 } = Stanza?.Product ?? {};
+    const { number } = Properties?.watch_parameters;
+    const { abbreviation } = Properties?.geography?.office;
+    const { ttaaii, id: id2 } = Stanza?.Attributes;
+    const { ID: ID2 } = Stanza?.StanzaInformation;
     if (number) {
       return `${abbreviation}.${ID2}.A.${number}`;
     }
@@ -23006,7 +23038,7 @@ var GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }) => {
 
 // src/components/events/building/GetEventHeader.ts
 var GetEventHeader = ({ Tracking }) => {
-  return `ZCZC-ATMSX-${Tracking}-ATMSX-${(/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").slice(0, 15)}-ATMSX`.toUpperCase();
+  return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetHash({ Input: Tracking })}-ATMSX`.toUpperCase();
 };
 
 // src/enums/properties/Offices.ts
@@ -23430,9 +23462,9 @@ var TextProductParsing = class {
     return cExpires;
   }
   GetTextProductEvent({ Message = this.pMessage, Stanza, Issuance, Expiration }) {
-    const { Product } = Stanza;
-    const { ID, Name, Discovered } = Product;
-    const { Label, Statement } = ENUM_REGEX_EVENTS[ID]?.find((A2) => A2.Match.test(Message)) ?? { Label: `${Discovered ? Name : `${ID} (Unknown)`}`, Statement: true };
+    const { StanzaInformation } = Stanza;
+    const { ID, Product, Discovered } = StanzaInformation;
+    const { Label, Statement } = ENUM_REGEX_EVENTS[ID]?.find((A2) => A2.Match.test(Message)) ?? { Label: `${Discovered ? Product : `${ID} (Unknown)`}`, Statement: true };
     const cGetExpiry = this.GetExpiry({ Message });
     const cIssuanceValid = !isNaN(Issuance.getTime()) ? Issuance.toISOString() : (/* @__PURE__ */ new Date()).toISOString();
     const cExpirationValid = cGetExpiry && !isNaN(cGetExpiry.getTime()) ? cGetExpiry.toISOString() : Expiration.toISOString();
@@ -23847,6 +23879,7 @@ var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyVa
       snow_squall_indicator: snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: [] }) ?? null,
       tornado_indicator: tornado_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: [] }) ?? null,
       flood_indicator: flood_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: [] }) ?? null,
+      flood_rate: cTextProductParsing.GetTextReference({ Grep: [`EXPECTED RAINFALL RATE...`], Exclude: [] }) ?? null,
       wind_indicator: wind_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: [] }) ?? null,
       hail_indicator: hail_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: [] }) ?? null,
       storm_motion: GetStormMotion({ Message }) ?? null
@@ -23893,11 +23926,11 @@ var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyVa
 };
 
 // src/components/utilities/GetWildcardSet.ts
-var GetWildcardSet = ({ Input, Wildcard }) => {
-  const cMatched = Input.some((lPattern) => {
+var GetWildcardSet = ({ Wildcards, Reference }) => {
+  const cMatched = Wildcards.some((lPattern) => {
     if (!lPattern) return false;
     const cLowerP = lPattern.toLowerCase();
-    const cLowerS = Wildcard.toLowerCase();
+    const cLowerS = Reference.toLowerCase();
     if (cLowerP === "*" || cLowerP === cLowerS) return true;
     if (cLowerP.includes("*")) {
       const cRegex = "^" + cLowerP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$";
@@ -23911,11 +23944,12 @@ var GetWildcardSet = ({ Input, Wildcard }) => {
 // src/components/events/building/GetEventTheme.ts
 var GetEventTheme = ({ Event }) => {
   const { Themes } = Bootstrap.Settings.GlobalSettings;
-  return Themes.find((lTheme) => GetWildcardSet({ Input: [lTheme.Event], Wildcard: Event }))?.RGB ?? `rgb(56, 72, 88)`;
+  return Themes.find((lTheme) => GetWildcardSet({ Wildcards: [lTheme.Event], Reference: Event }))?.RGB ?? `rgb(56, 72, 88)`;
 };
 
 // src/components/events/products/CommonAlertingProtocol.ts
 var IngestProduct = async (Stanza) => {
+  let lProducts = [];
   const cParsing = new CommonAlertingProtocolParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
   const cMessages = Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
@@ -23924,18 +23958,18 @@ var IngestProduct = async (Stanza) => {
     const cFilter = cParsing.GetFilteredMessage({ Message: cMessage });
     const cXML2JSON = await cParsing.GetXML2JSON({ Message: cFilter });
     const cPropertyValues = cParsing.GetPropertyValues({ JSON: cXML2JSON });
-    const { temp, properties } = cPropertyValues ?? {};
-    const { event, status, issued, expires, geography, description } = properties ?? {};
-    const { zones, wmo } = geography ?? {};
-    const { id: id2, vtec } = temp ?? {};
+    const { temp, properties } = cPropertyValues;
+    const { event, status, issued, expires, geography, description } = properties;
+    const { zones, wmo } = geography;
+    const { id: id2, vtec } = temp;
     const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true });
     const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
     const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    Bootstrap.CacheControl.Manager.Cache.push({
+    lProducts.push({
       type: `Feature`,
-      geometry: {},
+      geometry: null,
       properties: {
         event: event ?? null,
         parent: event ?? null,
@@ -23944,10 +23978,10 @@ var IngestProduct = async (Stanza) => {
         expires: expires ?? null,
         description: description ?? null,
         theme: GetEventTheme({ Event: event }),
-        source: `CAPv1.2`,
+        source: ENUM_STRINGS.PRODUCT_TYPES.CAP,
         ...cProperties,
         components: {
-          vtec: cVTECRefs?.Raw ?? null,
+          vtec: cVTECRefs ?? null,
           ugc: zones?.join(`, `) ?? null,
           tracking: cTracking,
           header: cHeader
@@ -23958,26 +23992,28 @@ var IngestProduct = async (Stanza) => {
       }
     });
   }
+  return lProducts;
 };
 
 // src/components/events/products/GeoJSON.ts
 var IngestProduct2 = async (Stanza) => {
+  let lProducts = [];
   const cCapParser = new CommonAlertingProtocolParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
   for (const cFeature of Object.values(JSON.parse(Stanza.Message).features)) {
     const cPropertyValues = cCapParser.GetPropertyValues({ JSON: cFeature });
-    const { temp, properties } = cPropertyValues ?? {};
-    const { event, status, issued, expires, geography, description } = properties ?? {};
-    const { zones, wmo } = geography ?? {};
-    const { id: id2, vtec } = temp ?? {};
+    const { temp, properties } = cPropertyValues;
+    const { event, status, issued, expires, geography, description } = properties;
+    const { zones, wmo } = geography;
+    const { id: id2, vtec } = temp;
     const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true });
     const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
     const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    Bootstrap.CacheControl.Manager.Cache.push({
+    lProducts.push({
       type: `Feature`,
-      geometry: {},
+      geometry: null,
       properties: {
         event: event ?? null,
         parent: event ?? null,
@@ -23986,10 +24022,10 @@ var IngestProduct2 = async (Stanza) => {
         expires: expires ?? null,
         description: description ?? null,
         theme: GetEventTheme({ Event: event }),
-        source: `NWS`,
+        source: ENUM_STRINGS.PRODUCT_TYPES.API,
         ...cProperties,
         components: {
-          vtec: cVTECRefs?.Raw ?? null,
+          vtec: cVTECRefs ?? null,
           ugc: zones?.join(`, `) ?? null,
           tracking: cTracking,
           header: cHeader
@@ -24000,14 +24036,16 @@ var IngestProduct2 = async (Stanza) => {
       }
     });
   }
+  return lProducts;
 };
 
 // src/components/events/products/Text.ts
 var IngestProduct3 = async (Stanza) => {
+  let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cTextParser = new TextProductParsing({});
-  const { Message, Attributes, Product } = Stanza ?? {};
-  const { ID } = Product ?? {};
+  const { Message, Attributes, StanzaInformation } = Stanza;
+  const { ID } = StanzaInformation;
   const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
   if (!cMessages?.length) return;
   for (const cMessage of cMessages) {
@@ -24018,9 +24056,9 @@ var IngestProduct3 = async (Stanza) => {
     const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza, Issuance: cIssuance, Expiration: cExpiration });
-    Bootstrap.CacheControl.Manager.Cache.push({
+    lProducts.push({
       type: `Feature`,
-      geometry: {},
+      geometry: null,
       properties: {
         event: Label ?? null,
         parent: Label ?? null,
@@ -24028,7 +24066,7 @@ var IngestProduct3 = async (Stanza) => {
         issued: new Date(Issuance).toISOString() ?? null,
         expires: new Date(Expiry).toISOString() ?? null,
         theme: GetEventTheme({ Event: Label }),
-        source: cGeoRefs?.Expires ? `GeographicalProduct` : `LegacyProduct`,
+        source: cGeoRefs?.Expires ? ENUM_STRINGS.PRODUCT_TYPES.UGC : ENUM_STRINGS.PRODUCT_TYPES.TEXT,
         ...cProperties,
         components: {
           ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
@@ -24041,10 +24079,12 @@ var IngestProduct3 = async (Stanza) => {
       }
     });
   }
+  return lProducts;
 };
 
 // src/components/events/products/ValidTimeCode.ts
 var IngestProduct4 = async (Stanza) => {
+  let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
   const { Message, Attributes } = Stanza;
@@ -24054,13 +24094,13 @@ var IngestProduct4 = async (Stanza) => {
     const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
     const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage, ReturnOne: false });
     const cIssuance = new Date(Attributes.issue);
-    for (const cVTEC of Object.values(cVTECRefs ?? {})) {
+    for (const cVTEC of Object.values(cVTECRefs)) {
       const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
       const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, ID: cVTEC.Raw });
       const cHeader = GetEventHeader({ Tracking: cTracking });
-      Bootstrap.CacheControl.Manager.Cache.push({
+      lProducts.push({
         type: `Feature`,
-        geometry: {},
+        geometry: null,
         properties: {
           event: cVTEC.Name ?? null,
           parent: cVTEC.Name ?? null,
@@ -24068,10 +24108,10 @@ var IngestProduct4 = async (Stanza) => {
           issued: new Date(cIssuance).toISOString() ?? null,
           expires: new Date(cVTEC.Expires).toISOString() ?? null,
           theme: GetEventTheme({ Event: cVTEC.Name }),
-          source: `ValidTimeProduct`,
+          source: ENUM_STRINGS.PRODUCT_TYPES.VTEC,
           ...cProperties,
           components: {
-            vtec: cVTEC.Raw ?? null,
+            vtec: cVTEC ?? null,
             ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
             tracking: cTracking ?? null,
             header: cHeader ?? null
@@ -24083,27 +24123,515 @@ var IngestProduct4 = async (Stanza) => {
       });
     }
   }
+  return lProducts;
+};
+
+// src/components/events/managers/FilterStanza.ts
+var FilterStanza = ({ StanzaProduct, StanzaID }) => {
+  const dbgTickA = performance.now();
+  const { IgnoredLegacyAWIPS, IgnoredLegacyProducts, ListeningLegacyAWIPS, ListeningLegacyProducts } = Bootstrap.Settings.GlobalSettings.StanzaFiltering;
+  const cWildcardRules = {
+    IGNORED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: IgnoredLegacyProducts, Reference: StanzaProduct, FailValue: true },
+    IGNORED_STANZA_AWIPS: { MinCount: 1, Wildcard: IgnoredLegacyAWIPS, Reference: StanzaID, FailValue: true },
+    ACCEPTED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: ListeningLegacyProducts, Reference: StanzaProduct, FailValue: false },
+    ACCEPTED_STANZA_AWIPS: { MinCount: 1, Wildcard: ListeningLegacyAWIPS, Reference: StanzaID, FailValue: false }
+  };
+  for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
+    if (Wildcard.length < MinCount) continue;
+    const cResult = GetWildcardSet({ Wildcards: Wildcard, Reference });
+    if (cResult === FailValue) {
+      SetLog({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
+      SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+      return true;
+    }
+  }
+  SetLog({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` });
+  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+  return false;
+};
+
+// src/enums/events/StatusCorrelations.ts
+var ENUM_STATUS_CORRELATIONS = [
+  { Type: "Statement", Name: "Statement", Cancel: false, Update: false, Issued: true, Statement: true },
+  { Type: "Update", Name: "Updated", Cancel: false, Update: true, Issued: false, Statement: false },
+  { Type: "Cancel", Name: "Cancelled", Cancel: true, Update: false, Issued: false, Statement: false },
+  { Type: "Alert", Name: "Issued", Cancel: false, Update: false, Issued: true, Statement: false },
+  { Type: "Updated", Name: "Updated", Cancel: false, Update: true, Issued: false, Statement: false },
+  { Type: "Expired", Name: "Expired", Cancel: true, Update: false, Issued: false, Statement: false },
+  { Type: "Issued", Name: "Issued", Cancel: false, Update: false, Issued: true, Statement: false },
+  { Type: "Extended", Name: "Extended", Cancel: false, Update: true, Issued: false, Statement: false },
+  { Type: "Correction", Name: "Correction", Cancel: false, Update: true, Issued: false, Statement: false },
+  { Type: "Upgraded", Name: "Upgraded", Cancel: false, Update: true, Issued: false, Statement: false },
+  { Type: "Cancelled", Name: "Cancelled", Cancel: true, Update: false, Issued: false, Statement: false },
+  { Type: "Routine", Name: "Routine", Cancel: false, Update: true, Issued: false, Statement: false }
+];
+
+// src/enums/events/CancellationMessages.ts
+var ENUM_CANCELLATION_MESSAGES = [
+  "has been cancelled",
+  "subsided sufficiently for the advisory to be cancelled",
+  "has been cancelled",
+  "no tsunami threat from a nearby earthquake",
+  "will be allowed to expire",
+  "has diminished",
+  "and no longer",
+  "has been replaced",
+  "The threat has ended",
+  "has weakened below severe"
+];
+
+// src/enums/events/TestMessages.ts
+var ENUM_TEST_MESSAGES = [
+  `This is a test message`,
+  `Monitoring message only.`,
+  `THIS_MESSAGE_IS_FOR_TEST_PURPOSES_ONLY`,
+  "TEST MESSAGE"
+];
+
+// src/enums/properties/Hail.ts
+var ENUM_HAIL = {
+  "0.25": "Pea",
+  ".25": "Pea",
+  "0.50": "Penny",
+  ".50": "Penny",
+  ".75": "Penny",
+  "Up to .75": "Penny",
+  "0.75": "Penny",
+  ".88": "Nickel",
+  "0.88": "Nickel",
+  "1.00": "Quarter",
+  "1.25": "Half Dollar",
+  "1.50": "Ping Pong Ball",
+  "1.75": "Golf Ball",
+  "2.00": "Hen Egg",
+  "2.50": "Tennis Ball",
+  "2.75": "Baseball",
+  "4.00": "CD/DVD"
+};
+
+// src/components/events/building/GetEventSignature.ts
+var GetEventSignature = ({ Product }) => {
+  const { properties } = Product;
+  const { description, status, expires, parameters, components } = properties;
+  const { hail_size } = parameters;
+  const { vtec } = components;
+  const cTestProduct = ENUM_VTEC_TYPES[vtec?.Product] === `Test Product`;
+  const cStatus = ENUM_STATUS_CORRELATIONS.find((lColumn) => lColumn.Type === status);
+  const cCancellation = ENUM_CANCELLATION_MESSAGES.find((lColumn) => description?.toLowerCase().includes(lColumn));
+  const cTesting = ENUM_TEST_MESSAGES.some(
+    (lColumn) => properties.description?.toLowerCase().includes(lColumn.toLowerCase()) ?? properties?.parameters?.instructions?.toLowerCase().includes(lColumn.toLowerCase())
+  );
+  const statusName = cStatus?.Name ?? status;
+  const isCancelled = Boolean(cCancellation);
+  const isTest = cTestProduct || cTesting;
+  const isExpired = new Date(expires).getTime() < Date.now() || Boolean(cStatus?.Cancel);
+  properties.status = statusName;
+  properties.status_parameters = {
+    ...properties.status_parameters,
+    issued: cStatus?.Issued,
+    updated: cStatus?.Update,
+    statement: cStatus?.Statement,
+    test: isTest,
+    expired: isExpired || isCancelled,
+    ...cStatus?.Cancel && { expired: true }
+  };
+  if (hail_size) {
+    properties.parameters.hail_size += ` (${ENUM_HAIL[hail_size] ?? "--"})`;
+  }
+  return Product;
+};
+
+// src/enums/events/UpgradeEvents.ts
+var ENUM_UPGRADED_EVENTS = {
+  ["Tornado Warning"]: [
+    { Match: /TORNADO\s+EMERGENCY/i, Label: "Tornado Emergency", DamageMatch: `CATASTROPHIC`, TornadoMatch: `OBSERVED` },
+    { Match: /TORNADO\s+EMERGENCY/i, Label: "Radar Confirmed Tornado Emergency", DamageMatch: `CATASTROPHIC`, TornadoMatch: `RADAR INDICATED` },
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Tornado Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "Radar Confirmed PDS Tornado Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `RADAR INDICATED` },
+    { Match: /SOURCE\.\.\.RADAR\s+CONFIRMED\s+TORNADO\./i, Label: "Radar Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
+    { Match: /TORNADO\s+WARNING/i, Label: "Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
+    { Match: /TORNADO\s+WARNING/i, Label: "Radar Indicated Tornado Warning" }
+  ],
+  ["Severe Thunderstorm Warning"]: [
+    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
+    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Tornadic EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
+    { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
+    { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
+    { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
+    { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `POSSIBLE` },
+    { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Severe Thunderstorm Warning", TornadoMatch: `OBSERVED` },
+    { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Tornadic Severe Thunderstorm Warning", TornadoMatch: `POSSIBLE` }
+  ],
+  ["Flash Flood Warning"]: [
+    { Match: /FLASH\s+FLOOD\s+EMERGENCY/i, Label: "Flash Flood Emergency", DamageMatch: `CATASTROPHIC` },
+    { Match: /FLASH\s+FLOOD\s+WARNING/i, Label: "Flash Flood Warning", DamageMatch: `CONSIDERABLE` }
+  ],
+  ["Snow Squall Warning"]: [
+    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Observed Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `OBSERVED` },
+    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Radar Indicated Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `RADAR INDICATED` }
+  ],
+  ["Blizzard Warning"]: [
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Blizzard Warning" }
+  ],
+  ["Ice Storm Warning"]: [
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Ice Storm Warning" }
+  ],
+  ["Fire Weather Warning"]: [
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Fire Weather Warning" }
+  ],
+  ["Special Marine Warning"]: [
+    { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Waterspout Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
+    { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Tornadic Special Marine Warning", TornadoMatch: `POSSIBLE` }
+  ],
+  ["Special Weather Statement"]: [
+    { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement" }
+  ],
+  ["Severe Thunderstorm Watch"]: [
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Severe Thunderstorm Watch" }
+  ],
+  ["Tornado Watch"]: [
+    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Tornado Watch" }
+  ]
+};
+
+// src/components/events/building/GetUpgradedEventName.ts
+var GetUpgradedEventName = ({ Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat }) => {
+  const cHook = ENUM_UPGRADED_EVENTS[Product]?.find((lHook) => {
+    if (DamageThreat && lHook.DamageMatch && !new RegExp(lHook.DamageMatch, "i").test(DamageThreat)) {
+      return false;
+    }
+    if (SnowSquallThreat && lHook.SnowSquallMatch && !new RegExp(lHook.SnowSquallMatch, "i").test(SnowSquallThreat)) {
+      return false;
+    }
+    if (TornadoThreat && lHook.TornadoMatch && !new RegExp(lHook.TornadoMatch, "i").test(TornadoThreat)) {
+      return false;
+    }
+    if (Description && lHook.Match && !new RegExp(lHook.Match, "i").test(Description)) {
+      return false;
+    }
+    return true;
+  });
+  return cHook?.Label ?? Product;
+};
+
+// src/components/events/building/GetEventGeometry.ts
+var GetEventGeometry = ({ Product, Union = false }) => {
+  const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
+  const { properties } = Product;
+  const { polygon_hash, zones } = properties?.geography;
+  let lGeometry = {
+    type: `Polygon`,
+    coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
+  };
+  if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
+    const cGeoParsing = new GeographicalCodeParsing({});
+    const cFallback = cGeoParsing.GetPolygon({ Zones: zones, Union });
+    if (cFallback?.type === `Polygon` || cFallback?.type === `MultiPolygon`) {
+      lGeometry = cFallback;
+    }
+  }
+  return lGeometry;
+};
+
+// src/components/events/building/GetEventPopulation.ts
+var GetEventPopulation = ({ Geometry }) => {
+  const callPoints = (cCoordinates) => {
+    if (!Array.isArray(cCoordinates)) return;
+    if (typeof cCoordinates[0] === `number` && typeof cCoordinates[1] === `number`) {
+      cPoints.push(cCoordinates);
+      return;
+    }
+    cCoordinates.forEach(callPoints);
+  };
+  const cPoints = [];
+  let lMinimumLatitude = Infinity;
+  let lMaximumLatitude = -Infinity;
+  let lMinimumLongitude = Infinity;
+  let lMaximumLongitude = -Infinity;
+  const { CityPopulationAttachments } = Bootstrap.Settings.GlobalSettings;
+  const { coordinates } = Geometry;
+  if (!CityPopulationAttachments || !Array.isArray(coordinates) || coordinates.length === 0) {
+    return { population: 0, towns: [] };
+  }
+  callPoints(Geometry.coordinates);
+  for (const [cLongitude, cLatitude] of cPoints) {
+    lMinimumLongitude = Math.min(lMinimumLongitude, cLongitude);
+    lMaximumLongitude = Math.max(lMaximumLongitude, cLongitude);
+    lMinimumLatitude = Math.min(lMinimumLatitude, cLatitude);
+    lMaximumLatitude = Math.max(lMaximumLatitude, cLatitude);
+  }
+  const cQuery = ExecuteQuery({
+    Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP_2,
+    Parameters: [
+      lMinimumLatitude,
+      lMaximumLatitude,
+      lMinimumLongitude,
+      lMaximumLongitude
+    ]
+  });
+  const cPopulation = cQuery.reduce((lAcc, lRow) => {
+    const cCensus = Number(lRow.population);
+    return lAcc + (isNaN(cCensus) ? 0 : cCensus);
+  }, 0);
+  const cCities = cQuery.map((lRow) => ({
+    name: lRow.name,
+    state: lRow.state,
+    county: lRow.county,
+    population: lRow.population
+  }));
+  return { population: cPopulation, towns: cCities };
+};
+
+// src/components/events/building/GetLatestIssuance.ts
+var ENUM_ISSUANCES = [100, 600, 1300, 1630, 2e3];
+var GetLatestIssuance = () => {
+  const cTimestamp = /* @__PURE__ */ new Date();
+  const cCurrent = cTimestamp.getUTCHours() * 100 + cTimestamp.getUTCMinutes();
+  let lLatest = ENUM_ISSUANCES[0];
+  for (const cIssuance of ENUM_ISSUANCES) {
+    if (cCurrent >= cIssuance) {
+      lLatest = cIssuance;
+    }
+  }
+  return lLatest.toString().padStart(4, "0");
+};
+
+// src/components/events/building/GetEventAttachments.ts
+var ENUM_DIRECTIONS = [`Northern`, `Southern`, `Eastern`, `Western`, `Inland`, `Costal`, `County`];
+var ENUM_BROADCASTIFY_TYPES = [`Other`, `Public Safety`];
+var GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }) => {
+  const { Broadcastify } = Bootstrap.Settings.Integrations;
+  const cAttachments = [];
+  const cIssuance = GetLatestIssuance();
+  const cEvents = [
+    { name: `Image: SPC Day 1 Outlook`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1otlk_${cIssuance}.png` },
+    { name: `Image: SPC Day 1 Outlook (Tornado)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_torn.png` },
+    { name: `Image: SPC Day 1 Outlook (Hail)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_hail.png` },
+    { name: `Image: SPC Day 1 Outlook (Wind)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_wind.png` },
+    { name: `Image: SPC Day 2 Outlook`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2otlk.png` },
+    { name: `Image: SPC Day 2 Outlook (Tornado)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_torn.png` },
+    { name: `Image: SPC Day 2 Outlook (Hail)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_hail.png` },
+    { name: `Image: SPC Day 2 Outlook (Wind)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_wind.png` },
+    { name: `Image: SPC Day 3 Outlook`, target: "Storm Prediction Center Day 3 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day3otlk.png` },
+    { name: `Image: Mesoscale Discussion`, target: "Mesoscale Discussion", attachment: `https://www.spc.noaa.gov/products/md/mcd${DiscussionNumber}.png` },
+    { name: `Image: Tornado Watch`, target: "Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+    { name: `Image: PDS Tornado Watch`, target: "PDS Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+    { name: `Image: Severe Thunderstorm Watch`, target: "Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+    { name: `Image: PDS Severe Thunderstorm Watch`, target: "PDS Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` }
+  ];
+  cAttachments.push(...cEvents.filter(({ target }) => target.toLowerCase() === Product.toLowerCase()).map(({ name, attachment }) => ({ name, link: attachment })));
+  if (Broadcastify.Attachments && Locations?.length > 0) {
+    for (const cLocation of Locations) {
+      if (ENUM_REGULAR_EXPRESSIONS.Location.test(cLocation)) {
+        const cCount = cLocation?.split(",")[0]?.trim().replace(new RegExp(`^(${ENUM_DIRECTIONS.join("|")}) `), "");
+        const cState = ENUM_STATES_FULL_NAMES[cLocation?.split(",")[1]?.trim()];
+        const cFeeds = ExecuteQuery({
+          Query: ENUM_STRINGS.DB_STRINGS.QUERIES.BROADCASTIFY_LOOKUP,
+          Parameters: [cState, cCount]
+        });
+        const cTypes = cFeeds.sort((A2, B) => {
+          const indexA = ENUM_BROADCASTIFY_TYPES.indexOf(A2.Type);
+          const indexB = ENUM_BROADCASTIFY_TYPES.indexOf(B.Type);
+          return (indexA === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexA) - (indexB === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexB);
+        });
+        const cFiltered = cTypes.filter((cFeed) => Broadcastify.FilteredTags.includes(cFeed.Type));
+        if (cFiltered.length > 0) {
+          cAttachments.push(...cFiltered.map((cBroadcastify) => ({
+            name: `[${cBroadcastify.Type}] ${cBroadcastify.Feed}`,
+            link: cBroadcastify.Link
+          })));
+        }
+      }
+    }
+  }
+  return cAttachments;
+};
+
+// src/components/classes/QueueManager.ts
+var QueueManager = class {
+  constructor({ Concurrency } = {}) {
+    this.prQueue = [];
+    this.pRunning = 0;
+    this.pDraining = false;
+    this.pConcurrency = Concurrency ?? 1;
+  }
+  Enqueue(task) {
+    this.prQueue.push(task);
+    this.DrainTask();
+  }
+  SetConcurrency(concurrency) {
+    this.pConcurrency = concurrency;
+    this.DrainTask();
+  }
+  DrainTask() {
+    if (this.pDraining) {
+      return;
+    }
+    this.pDraining = true;
+    while (this.pRunning < this.pConcurrency && this.prQueue.length > 0) {
+      const task = this.prQueue.shift();
+      if (!task) {
+        continue;
+      }
+      this.pRunning++;
+      void this.ExecuteTask(task);
+    }
+    this.pDraining = false;
+  }
+  async ExecuteTask(task) {
+    try {
+      await task();
+    } catch (_2) {
+    } finally {
+      this.pRunning--;
+      this.DrainTask();
+    }
+  }
+};
+
+// src/components/events/managers/FilterProducts.ts
+var PRODUCT_QUEUE = new QueueManager({});
+var FilterProducts = ({ Products }) => {
+  let lProducts = [];
+  const { Manual } = Bootstrap.Settings.DeveloperSettings.FilteringConcurrency;
+  const cConcurrency = Number.isFinite(Manual) && Manual >= 1 ? Math.floor(Manual) : 1;
+  if (Products.length === 0) {
+    return;
+  }
+  const cTotalProducts = Products.length;
+  const { GlobalSettings } = Bootstrap.Settings;
+  const { ProductGeometryParsing } = GlobalSettings;
+  const {
+    ListeningProducts,
+    ListeningOffice,
+    ListeningUGC,
+    ListeningStates,
+    IgnoredOffice,
+    IgnoredUGC,
+    IgnoredStates,
+    TestProducts,
+    ExpiredProducts
+  } = GlobalSettings.AlertFiltering;
+  const callProductFiltered = (product) => {
+    const { properties } = product;
+    const { status_parameters, geography, components, source, event, states } = properties;
+    const { office, zones } = geography;
+    const { abbreviation } = office;
+    const { test, expired } = status_parameters;
+    const { vtec, tracking } = components;
+    const { SPC, NHC, Status } = vtec?.Watch ?? {};
+    const cWildcardRules = {
+      ACCEPTED_PRODUCTS: { MinCount: 1, Wildcard: ListeningProducts, Reference: event, FailValue: false },
+      ACCEPTED_OFFICE: { MinCount: 1, Wildcard: ListeningOffice, Reference: abbreviation, FailValue: false },
+      ACCEPTED_UGC: { MinCount: 1, Wildcard: ListeningUGC, Reference: zones?.join(`,`), FailValue: false },
+      ACCEPTED_STATES: { MinCount: 1, Wildcard: ListeningStates, Reference: states?.join(`,`), FailValue: false },
+      IGNORED_OFFICE: { MinCount: 1, Wildcard: IgnoredOffice, Reference: abbreviation, FailValue: true },
+      IGNORED_STATES: { MinCount: 1, Wildcard: IgnoredStates, Reference: states?.join(`,`), FailValue: true },
+      IGNORED_UGC: { MinCount: 1, Wildcard: IgnoredUGC, Reference: zones?.join(`,`), FailValue: true }
+    };
+    if (test) {
+      SetLog({ Hidden: true, Message: product, Event: `onTestProduct` });
+      if (!TestProducts) return true;
+    }
+    if (expired) {
+      SetLog({ Hidden: true, Message: product, Event: `onExpiredProduct` });
+      if (!ExpiredProducts) return true;
+    }
+    if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) {
+      const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`;
+      if (!Status) {
+        const cSplit = tracking.split(`.`)?.[0];
+        components.tracking = tracking.replace(cSplit, cCenter);
+      }
+      SetLog({ Hidden: true, Message: product, Event: `onWatchProduct` });
+    }
+    for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
+      if (Wildcard.length < MinCount) continue;
+      const cResult = GetWildcardSet({ Wildcards: Wildcard, Reference });
+      if (cResult === FailValue) {
+        SetLog({ Hidden: true, Message: product, Event: `onDeniedProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
+        return true;
+      }
+    }
+    SetLog({ Hidden: true, Message: product, Event: `onAcceptedProduct` });
+    return false;
+  };
+  const callIngestFiltered = (cProduct) => {
+    const { description, event, discussion_parameters, watch_parameters, locations } = cProduct?.properties;
+    const { damage_indicator, snow_squall_indicator, tornado_indicator } = cProduct?.properties?.parameters;
+    const cSignature = cProduct = GetEventSignature({ Product: cProduct });
+    const cFilter = callProductFiltered(cSignature);
+    if (!cFilter) {
+      const cGeometry = cSignature.geometry = ProductGeometryParsing ? GetEventGeometry({ Product: cSignature }) : null;
+      cSignature.properties.geography.population = cGeometry ? GetEventPopulation({ Geometry: cGeometry }) : null;
+      cSignature.properties.attachments = GetEventAttachments({ Product: event, DiscussionNumber: discussion_parameters?.number, WatchNumber: watch_parameters?.number, Locations: locations });
+      cSignature.properties.event = GetUpgradedEventName({
+        Product: event,
+        Description: description,
+        DamageThreat: damage_indicator,
+        SnowSquallThreat: snow_squall_indicator,
+        TornadoThreat: tornado_indicator
+      });
+    }
+    return !cFilter;
+  };
+  const callProductBatch = async (cProducts) => {
+    const dbgTickA = performance.now();
+    await Promise.all(cProducts.map((lProduct) => new Promise((resolve6) => {
+      PRODUCT_QUEUE.Enqueue(async () => {
+        const dbgTickB = performance.now();
+        try {
+          await new Promise((resolveYield) => setTimeout(resolveYield, 0));
+          const cFilter = callIngestFiltered(lProduct);
+          if (cFilter) {
+            lProducts.push(lProduct);
+          }
+        } catch (error) {
+          SetLog({
+            Type: `ERROR`,
+            Message: error instanceof Error ? error.message : String(error),
+            Event: `onFilterProductError`
+          });
+        } finally {
+          SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] FilterProducts (Segment)` });
+          resolve6();
+        }
+      });
+    })));
+    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterProducts (Batch) (${lProducts.length}/${cTotalProducts} accepted)` });
+    const cBatch = Products.splice(0, cConcurrency);
+    if (cBatch.length > 0) {
+      await callProductBatch(cBatch);
+    } else {
+    }
+  };
+  PRODUCT_QUEUE.SetConcurrency(cConcurrency);
+  void callProductBatch(Products.splice(0, cConcurrency));
 };
 
 // src/components/events/managers/IngestStanza.ts
 var IngestStanza = async ({ Stanza }) => {
-  const { VTEC, CAP, Wire } = Stanza.Metadata;
-  const cType = VTEC ? `ValidTimeEventCode` : CAP ? `CAP v1.2` : Wire ? `Text` : `GeoJSON`;
-  SetLog({ Type: `DEBUG`, Message: `[Ingestion] ${cType} Product: ${Stanza.Product.Name} (${Stanza.Product.ID})` });
+  let lProducts = [];
+  const { VTEC, CAP, Wire } = Stanza.Metadata ?? {};
+  const { Product, ID } = Stanza.StanzaInformation ?? {};
+  const cFilteredStanza = FilterStanza({ StanzaProduct: Product, StanzaID: ID });
   switch (true) {
+    case cFilteredStanza:
+      break;
     case !Wire:
-      await IngestProduct2(Stanza);
+      lProducts = await IngestProduct2(Stanza);
       break;
     case (Wire && CAP):
-      await IngestProduct(Stanza);
+      lProducts = await IngestProduct(Stanza);
       break;
     case (Wire && VTEC):
-      await IngestProduct4(Stanza);
+      lProducts = await IngestProduct4(Stanza);
       break;
     case Wire:
-      await IngestProduct3(Stanza);
+      lProducts = await IngestProduct3(Stanza);
       break;
   }
+  FilterProducts({ Products: lProducts });
 };
 
 // src/components/database/queries/CreateStanza.ts
@@ -24111,11 +24639,11 @@ var CreateStanza = ({ Stanza }) => {
   const dbgTickA = performance.now();
   const { MaxStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
   const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.STANZA })[0];
-  const { Name } = Stanza.Product;
+  const { Product } = Stanza.StanzaInformation;
   const { issue } = Stanza.Attributes;
   ExecuteQuery({
     Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.STANZA,
-    Parameters: [Name, issue, JSON.stringify(Stanza)]
+    Parameters: [Product, issue, JSON.stringify(Stanza)]
   });
   if (count >= MaxStanzas) {
     ExecuteQuery({
@@ -24123,7 +24651,7 @@ var CreateStanza = ({ Stanza }) => {
       Parameters: [count - MaxStanzas]
     });
   }
-  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanza ${Name} (#${count + 1})` });
+  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanza ${Product} (#${count + 1})` });
 };
 
 // node_modules/.pnpm/@xmpp+xml@0.14.0/node_modules/@xmpp/xml/index.js
@@ -27561,58 +28089,50 @@ var NWSService = class {
       Stanza: {
         Message: Body,
         Attributes: {},
-        Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false },
-        Product: {
-          Raw: Body,
-          Name: `NWS INGESTION SERVICE`,
-          ID: `---`,
-          Discovered: true
-        }
+        Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false }
       }
     });
   }
 };
 
-// src/components/exports/GetArchivedProducts.ts
-var GetArchivedProducts = async ({ PIL, Limit = 1 }) => {
-  const { ARCHIVED_PRODUCTS } = ENUM_STRINGS.API;
-  const cStorage = [];
-  for (const cPil of PIL) {
-    const { Error: Error2, Body } = await CreateFetchRequest({
-      Destination: ARCHIVED_PRODUCTS.replace(/%s/, cPil).replace(/%d/, String(Limit)),
-      Timeout: 5e3
-    });
-    if (!Error2) {
-      const cProducts = Body?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
-      cStorage.push({ TTAAII: cPil, Products: cProducts });
-    }
-  }
-  return cStorage;
+// src/components/utilities/DebugConsole.ts
+var HB = {
+  Start: performance.now(),
+  HBInterval: 100,
+  NextHB: performance.now() + 100,
+  LastHB: performance.now(),
+  HBMissed: 0
 };
-
-// src/components/exports/ConstructProduct.ts
-var ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX` }) => {
-  const cCAP = Message.includes(`<?xml`) && Message.includes(`<areaDesc>`);
-  const cVTEC = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
-  const cUGC = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
-  const [cOffice, cProduct, __, cID] = Tracking.split(`.`);
-  const cAttributes = {
-    xmlns: `manual_product.${cID ?? Math.random().toString(36).substring(2, 10)}`,
-    id: cID ?? Math.random().toString(36).substring(2, 10),
-    issue: (/* @__PURE__ */ new Date()).toISOString(),
-    ttaaii: cOffice ?? `XXXX`,
-    cccc: cProduct ?? `XXXX`,
-    awipsid: PIL
-  };
-  const { Raw, Name, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
-  if (Name == null) return null;
-  const cValidated = {
-    Message,
-    Attributes: cAttributes,
-    Metadata: { CAP: cCAP, VTEC: cVTEC, UGC: cUGC, Wire: true },
-    Product: { Raw, Name, ID, Discovered }
-  };
-  IngestStanza({ Stanza: cValidated });
+var ConstructDebugConsole = () => {
+  const { DebugConsole } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+  const { Version } = Bootstrap;
+  if (!DebugConsole) {
+    return;
+  }
+  const callFormatBytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const callFormatDuration = (duration) => `${(duration / 1e3).toFixed(1)}s`;
+  const callFormatLine = (content) => `\u2502 ${content.padEnd(panelWidth - 4)} \u2502`;
+  const cNow = performance.now();
+  const cMissed = Math.floor(Math.max(0, cNow - HB.NextHB) / HB.HBInterval);
+  const cMillisecondsMissed = cMissed * HB.HBInterval;
+  const cMemory = process.memoryUsage();
+  const cStatus = cMissed > 0 ? `${cMillisecondsMissed.toFixed(0)} ms missed` : "OK";
+  HB.HBMissed += cMillisecondsMissed;
+  HB.LastHB = cNow;
+  HB.NextHB += (cMissed + 1) * HB.HBInterval;
+  const panelWidth = 125;
+  const nextHeartbeatDelay = Math.max(0, HB.NextHB - performance.now());
+  const nextHeartbeat = nextHeartbeatDelay.toFixed(0);
+  console.clear();
+  console.log([
+    `\u250C\u2500 @atmosx/event-product-parser [v${Version}] ${"\u2500".repeat(panelWidth - 14)}\u2510`,
+    callFormatLine(`STATUS  ${cStatus}`),
+    callFormatLine(`UPTIME  ${callFormatDuration(process.uptime() * 1e3)}    ELAPSED  ${(cNow - HB.Start).toFixed(0)} ms`),
+    callFormatLine(`HEAP    ${callFormatBytes(cMemory.heapUsed)} / ${callFormatBytes(cMemory.heapTotal)}    RSS  ${callFormatBytes(cMemory.rss)}`),
+    callFormatLine(`MILLISECONDS MISSED  ${HB.HBMissed.toFixed(0)} ms    NEXT CHECK  ${nextHeartbeat} ms`),
+    `\u2514${"\u2500".repeat(panelWidth - 2)}\u2518`
+  ].join("\n"));
+  setTimeout(ConstructDebugConsole, nextHeartbeatDelay);
 };
 
 // src/components/exports/GetDistanceFrom.ts
@@ -27725,6 +28245,63 @@ var ManageTrackingNode = ({ Identifier, Coordinates, Delete }) => {
       Node: cTrackingNodes.features[cTrackingNodes.features.length - 1]
     }
   });
+};
+
+// src/components/exports/ConstructProduct.ts
+var ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX`, Attributes }) => {
+  const [cOffice, ___, __, cID] = Tracking.split(`.`);
+  const cCAPSignature = Message.includes(`<?xml`) && Message.includes(`<areaDesc>`);
+  const cVTECSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
+  const cUGCSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
+  const cAttributes = Attributes ?? {
+    xmlns: `manual_product.${cID ?? Math.random().toString(36).substring(2, 10)}`,
+    id: cID ?? Math.random().toString(36).substring(2, 10),
+    issue: (/* @__PURE__ */ new Date()).toISOString(),
+    ttaaii: cOffice ?? `ATMSX`,
+    cccc: cOffice ?? `ATMSX`,
+    awipsid: PIL
+  };
+  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
+  if (!Product) return null;
+  IngestStanza({
+    Stanza: {
+      Message,
+      Attributes: cAttributes,
+      Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+      StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
+    }
+  });
+};
+
+// src/components/database/ServeCachedProducts.ts
+var ServeCachedProducts = async () => {
+  const dbgTickA = performance.now();
+  const { Enabled, MaxStartupStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
+  if (!Enabled) return;
+  const cCache = await ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.QUERIES.GET_STANZAS, Parameters: [MaxStartupStanzas] });
+  for (const cStanza of cCache) {
+    const { Stanza } = cStanza;
+    const { Message, Attributes } = JSON.parse(Stanza);
+    ConstructProduct({ Message, Attributes });
+  }
+  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] ServedCachedProducts` });
+};
+
+// src/components/exports/GetArchivedProducts.ts
+var GetArchivedProducts = async ({ PIL, Limit = 1 }) => {
+  const { ARCHIVED_PRODUCTS } = ENUM_STRINGS.API;
+  const cStorage = [];
+  for (const cPil of PIL) {
+    const { Error: Error2, Body } = await CreateFetchRequest({
+      Destination: ARCHIVED_PRODUCTS.replace(/%s/, cPil).replace(/%d/, String(Limit)),
+      Timeout: 5e3
+    });
+    if (!Error2) {
+      const cProducts = Body?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
+      cStorage.push({ TTAAII: cPil, Products: cProducts });
+    }
+  }
+  return cStorage;
 };
 
 // src/enums/AudioGeneration.ts
@@ -28115,7 +28692,7 @@ var Manager = class {
     this.initialize();
   }
   async start() {
-    const { WeatherWireService, WeatherWireServiceSettings, DeveloperSettings } = Bootstrap.Settings;
+    const { WeatherWireService, DeveloperSettings } = Bootstrap.Settings;
     const { DisableEvents } = DeveloperSettings;
     if (Bootstrap.ServiceReady) {
       return SetLog({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
@@ -28123,7 +28700,8 @@ var Manager = class {
     Bootstrap.ServiceReady = true;
     await Promise.all([
       WeatherWireService && !DisableEvents ? new InterfaceService() : null,
-      !WeatherWireService && !DisableEvents ? new NWSService() : null
+      !WeatherWireService && !DisableEvents ? new NWSService() : null,
+      WeatherWireService ? await ServeCachedProducts() : null
     ]);
   }
   async stop() {
@@ -28139,11 +28717,21 @@ var Manager = class {
     SetLog({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
     await Promise.all([
       await InitializeDatabase(),
+      await ConstructDebugConsole(),
       await CreatePopulatedDatabase(),
+      this.setup(),
       Bootstrap.Scheduler = new E(`* * * * * *`, async () => {
       })
       // Event Polygon / Node Updater
     ]);
+  }
+  setup() {
+    const { DefinedNodes } = Bootstrap.Settings.GlobalSettings.Nodes;
+    for (const cNode of DefinedNodes) {
+      const { Name, Coordinates } = cNode;
+      const { Latitude, Longitude } = Coordinates;
+      ManageTrackingNode({ Identifier: Name, Coordinates: { Latitude, Longitude } });
+    }
   }
   on(Event, Callback) {
     Bootstrap.Listener.on(Event, Callback);

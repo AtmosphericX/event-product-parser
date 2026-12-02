@@ -42,9 +42,9 @@ type TYPE_FIELDS = {
 }
 
 export const ConstructWebhook = async ({ Product, Webhook, Attachments }: CONSTRUCT_WEBHOOK_OPTIONS): Promise<void> => {
-    const { properties } = Product ?? {};
-    const { event, status, components, attachments, status_parameters, description } = properties ?? {};
-    const { expired } = status_parameters ?? {}
+    const { properties } = Product;
+    const { event, status, components, attachments, status_parameters, description } = properties;
+    const { expired } = status_parameters
 
     const cTimeout = SetTimeoutAction({ 
         Identifier: `Webhook.${Webhook.URL}`, 

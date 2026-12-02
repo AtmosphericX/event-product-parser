@@ -13,6 +13,7 @@
 
 */
 
+import { Bootstrap } from "@Bootstrap"
 import { SetLog } from "@Components.Utilities/SetLog"
 
 export function ConstructClassTimer<This, Args extends unknown[], Result>(
@@ -24,8 +25,9 @@ export function ConstructClassTimer<This, Args extends unknown[], Result>(
         try {
             return Target.apply(this, args);
         } finally {
-            const cTickC = performance.now() - cStart;
-            SetLog({ Type: `DEBUG`, Message: `[${(Math.round(cTickC * 100) / 100).toFixed(1)}ms] ${String(Context.name)}` });
+            const dbgTickA = performance.now() - cStart;
+            const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings
+            SetLog({ Type: `DEBUG`, Message: `[${(Math.round(dbgTickA * 100) / 100).toFixed(1)}ms] ${String(Context.name)} ${DebugArguments ? `(${JSON.stringify(args)})` : ``}` });
         }
     };
 }

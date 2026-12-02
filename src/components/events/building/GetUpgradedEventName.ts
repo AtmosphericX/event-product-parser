@@ -16,15 +16,15 @@
 import { ENUM_UPGRADED_EVENTS } from "@Enums.Events/UpgradeEvents"
 
 interface GET_UPGRADED_EVENT_NAME_OPTIONS {
-    Name: string
+    Product: string
     Description: string
     DamageThreat?: string
     SnowSquallThreat?: string
     TornadoThreat?: string
 }
     
-export const GetUpgradedEventName = ({Name, Description, DamageThreat, SnowSquallThreat, TornadoThreat}: GET_UPGRADED_EVENT_NAME_OPTIONS): string => {
-    const cHook = ENUM_UPGRADED_EVENTS[Name]?.find((lHook) => {
+export const GetUpgradedEventName = ({Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat}: GET_UPGRADED_EVENT_NAME_OPTIONS): string => {
+    const cHook = ENUM_UPGRADED_EVENTS[Product]?.find((lHook) => {
         if (DamageThreat && lHook.DamageMatch && !new RegExp(lHook.DamageMatch, "i").test(DamageThreat)) {
             return false;
         }
@@ -39,5 +39,5 @@ export const GetUpgradedEventName = ({Name, Description, DamageThreat, SnowSqual
         }
         return true;
     });
-    return cHook?.Label ?? Name;
+    return cHook?.Label ?? Product;
 }

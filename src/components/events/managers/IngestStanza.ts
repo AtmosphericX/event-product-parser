@@ -14,33 +14,42 @@
 */
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
+import { TYPE_EVENT } from "Types.Event/Event"
 import { IngestProduct as CAPProductIngestion } from "@Components.Events.Products/CommonAlertingProtocol"
 import { IngestProduct as GeoJSONProductIngestion } from "@Components.Events.Products/GeoJSON"
 import { IngestProduct as TextProductIngestion } from "@Components.Events.Products/Text"
 import { IngestProduct as ValidTimeProductIngestion } from "@Components.Events.Products/ValidTimeCode"
-import { SetLog } from "@Components.Utilities/SetLog"
+import { FilterStanza } from "@Components.Events.Managers/FilterStanza"
+import { FilterProducts } from "@Components.Events.Managers/FilterProducts"
 
 interface INGEST_STANZA_OPTIONS { 
     Stanza: TYPE_STANZA_COMPILED
 }
 
 export const IngestStanza = async ({ Stanza }: INGEST_STANZA_OPTIONS): Promise<void> => {
-    const { VTEC, CAP, Wire } = Stanza.Metadata;
-    const cType = VTEC ? `ValidTimeEventCode` : CAP ? `CAP v1.2` : Wire ? `Text` : `GeoJSON`;
-    SetLog({ Type: `DEBUG`, Message: `[Ingestion] ${cType} Product: ${Stanza.Product.Name} (${Stanza.Product.ID})` });
+    let lProducts: TYPE_EVENT[] = [];
+    
+    const { VTEC, CAP, Wire } = Stanza.Metadata ?? {};
+    const { Product, ID } = Stanza.StanzaInformation ?? {};
+    const cFilteredStanza = FilterStanza({ StanzaProduct: Product, StanzaID: ID });
+
+
     switch (true) { 
+        case (cFilteredStanza):
+            break;
         case (!Wire):
-            await GeoJSONProductIngestion(Stanza);
+            lProducts = await GeoJSONProductIngestion(Stanza);
             break;
         case (Wire && CAP):
-            await CAPProductIngestion(Stanza);
+            lProducts = await CAPProductIngestion(Stanza);
             break;
         case (Wire && VTEC):
-            await ValidTimeProductIngestion(Stanza);
+            lProducts = await ValidTimeProductIngestion(Stanza);
             break;
         case (Wire):
-            await TextProductIngestion(Stanza);
+            lProducts = await TextProductIngestion(Stanza);
             break;
     }
-    // TODO: FilterEventCaller
+
+    FilterProducts({ Products: lProducts });
 }

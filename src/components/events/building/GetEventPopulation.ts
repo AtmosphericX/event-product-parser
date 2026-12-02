@@ -20,7 +20,7 @@ import { GetNormalizedPolygon } from "@Components.Geometry/GetNormalizedPolygon"
 import { ExecuteQuery } from "@Components.Database/ExecuteQuery"
 
 interface GET_EVENT_POPULATION_OPTIONS {
-    Geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon | null,
+    Geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
 }
 
 interface GET_EVENT_POPULATION_RESPONSE {
@@ -28,7 +28,17 @@ interface GET_EVENT_POPULATION_RESPONSE {
     towns: TYPE_CITIES[]
 }
 
-export const GetEventPopulation = ({ Geometry}: GET_EVENT_POPULATION_OPTIONS): GET_EVENT_POPULATION_RESPONSE => {
+export const GetEventPopulation = ({ Geometry }: GET_EVENT_POPULATION_OPTIONS): GET_EVENT_POPULATION_RESPONSE => {
+    const callPoints = (cCoordinates: unknown): void => {
+        if (!Array.isArray(cCoordinates)) return;
+        if (typeof cCoordinates[0] === `number` && typeof cCoordinates[1] === `number`) {
+            cPoints.push(cCoordinates as number[]);
+            return;
+        }
+        cCoordinates.forEach(callPoints);
+    };
+    
+    const cPoints: number[][] = [];
     let lMinimumLatitude = Infinity;
     let lMaximumLatitude = -Infinity;
     let lMinimumLongitude = Infinity;
@@ -41,14 +51,13 @@ export const GetEventPopulation = ({ Geometry}: GET_EVENT_POPULATION_OPTIONS): G
         return { population: 0, towns: [] };
     }
 
-    const cNormalized = GetNormalizedPolygon({ Geometry: Geometry });
-    const cPoints = cNormalized.type === `Polygon` ? cNormalized.coordinates[0] : cNormalized.coordinates.flatMap(polygon => polygon[0]);
+    callPoints(Geometry.coordinates);
 
     for (const [cLongitude, cLatitude] of cPoints) {
-        lMinimumLatitude = Math.min(lMinimumLatitude, cLatitude);
-        lMaximumLatitude = Math.max(lMaximumLatitude, cLatitude);
         lMinimumLongitude = Math.min(lMinimumLongitude, cLongitude);
         lMaximumLongitude = Math.max(lMaximumLongitude, cLongitude);
+        lMinimumLatitude = Math.min(lMinimumLatitude, cLatitude);
+        lMaximumLatitude = Math.max(lMaximumLatitude, cLatitude);
     }
 
     const cQuery = ExecuteQuery({
@@ -59,12 +68,12 @@ export const GetEventPopulation = ({ Geometry}: GET_EVENT_POPULATION_OPTIONS): G
         ]
     })
 
-    const cPopulation = cQuery.reduce((lAcc: number, lRow: TYPE_CITIES) => {
+    const cPopulation = cQuery.reduce((lAcc: number, lRow: { population: string }) => {
         const cCensus = Number(lRow.population);
         return lAcc + (isNaN(cCensus) ? 0 : cCensus);
     }, 0);
     
-    const cCities = cQuery.map((lRow: TYPE_CITIES) => ({
+    const cCities = cQuery.map((lRow: { name: string; state: string; county: string; population: string }) => ({
         name: lRow.name,
         state: lRow.state,
         county: lRow.county,

@@ -22,5 +22,5 @@ interface GET_EVENT_THEME_OPTIONS {
 
 export const GetEventTheme = ({ Event }: GET_EVENT_THEME_OPTIONS): string => {
     const { Themes } = Bootstrap.Settings.GlobalSettings;
-    return Themes.find(lTheme => GetWildcardSet({Input: [lTheme.Event], Wildcard: Event}))?.RGB ?? `rgb(56, 72, 88)`
+    return Themes.find(lTheme => GetWildcardSet({Wildcards: [lTheme.Event], Reference: Event}))?.RGB ?? `rgb(56, 72, 88)`
 }

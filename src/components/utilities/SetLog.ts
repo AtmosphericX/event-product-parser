@@ -33,7 +33,8 @@ interface SET_LOG_OPTIONS {
 }
 
 export const SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }: SET_LOG_OPTIONS): void => {
-    const { ConsoleMessages, DebugMessages, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings;
+    const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
+    const { DebugMessages, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
     const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
     const cFullMessage = `[${cType.Title}] ${Message}`;
     const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
@@ -56,8 +57,8 @@ export const SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hi
         return 
     }
 
-    Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata ?? {} });
-    Bootstrap.Listener.emit(`*`, { Event: cEvent, Metadata: cCleanMessage, Headers: Metadata ?? {} });
+    Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata });
+    Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata: Metadata });
 
     if (!cType.Debug && ConsoleMessages && !Hidden) { 
         console.log(cFullMessage); 

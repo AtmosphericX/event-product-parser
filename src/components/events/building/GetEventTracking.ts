@@ -16,7 +16,7 @@
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
 import { TYPE_PROPERTIES } from "Types.Event/Properties"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
-import { createHash } from "node:crypto"
+import { GetHash } from "@Components.Utilities/GetHash"
 
 interface GET_EVENT_TRACKING_OPTIONS {
     Type: `CAP` | `VTEC` | `TEXT`
@@ -36,14 +36,14 @@ export const GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }:
         }
         const cOffice = Office?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/);
         const cAbbreviation = cOffice?.[2] ?? `---`;
-        const cHash = createHash(`sha1`).update(JSON.stringify(Stanza ?? Properties ?? {})).digest(`hex`);
+        const cHash = GetHash({ Input: JSON.stringify(Stanza ?? Properties)});
         return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
     }
     if (Type == `TEXT`) { 
-        const { number } = Properties?.watch_parameters ?? {};
-        const { abbreviation } = Properties?.geography?.office ?? {};
-        const { ttaaii, id } = Stanza?.Attributes ?? {};
-        const { ID } = Stanza?.Product ?? {};
+        const { number } = Properties?.watch_parameters;
+        const { abbreviation } = Properties?.geography?.office;
+        const { ttaaii, id } = Stanza?.Attributes;
+        const { ID } = Stanza?.StanzaInformation;
         if (number) { 
             return `${abbreviation}.${ID}.A.${number}`;
         }

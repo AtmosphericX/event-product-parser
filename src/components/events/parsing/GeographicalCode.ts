@@ -163,7 +163,7 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetPolygon({ Zones, Union }: GET_POLYGON_OPTIONS): GET_POLYGON_RESPONSE | null {
+    public GetPolygon({ Zones, Union }: GET_POLYGON_OPTIONS): GeoJSON.Geometry | null {
         const cPolygons: number[][][][] = [];
         const cGeometryHashes: Set<string> = new Set();
         const cUnique = [...new Set(Zones.map(z => z.trim()))]

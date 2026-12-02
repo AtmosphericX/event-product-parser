@@ -23,7 +23,10 @@ import { InitializeDatabase } from "@Components.Database/InitializeDatabase"
 import { CreatePopulatedDatabase } from "@Components.Database/CreatePopulatedDatabase"
 import { InterfaceService } from "@Components.Classes/InterfaceService"
 import { NWSService } from "@Components.Classes/NWSService"
+import { ConstructDebugConsole } from "@Components.Utilities/DebugConsole"
 import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
+import { ManageTrackingNode } from "@Components.Exports/ManageTrackingNode"
+import { ServeCachedProducts } from "@Components.Database/ServeCachedProducts"
 import { Cron } from "croner"
 
 export class Manager { 
@@ -35,8 +38,8 @@ export class Manager {
 
     @ConstructClassTimer
     public async start(): Promise<void> { 
-        const { WeatherWireService, WeatherWireServiceSettings, DeveloperSettings} = Bootstrap.Settings;
-        const { DisableEvents } = DeveloperSettings;
+        const { WeatherWireService, DeveloperSettings} = Bootstrap.Settings;
+        const { DisableEvents } = DeveloperSettings
         if (Bootstrap.ServiceReady) { 
             return SetLog({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
         }
@@ -44,6 +47,7 @@ export class Manager {
         await Promise.all([
             WeatherWireService && !DisableEvents ? new InterfaceService() : null,
             !WeatherWireService && !DisableEvents ? new NWSService() : null,
+            WeatherWireService ? await ServeCachedProducts() : null,
         ])
     }
 
@@ -63,9 +67,20 @@ export class Manager {
         SetLog({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
         await Promise.all([
             await InitializeDatabase(),
+            await ConstructDebugConsole(),
             await CreatePopulatedDatabase(),
+            this.setup(),
             Bootstrap.Scheduler = new Cron(`* * * * * *`, async () => {}) // Event Polygon / Node Updater
         ])
+    }
+
+    public setup(): void { 
+        const { DefinedNodes } = Bootstrap.Settings.GlobalSettings.Nodes;
+        for (const cNode of DefinedNodes) {
+            const { Name, Coordinates } = cNode;
+            const { Latitude, Longitude } = Coordinates;
+            ManageTrackingNode({ Identifier: Name, Coordinates: { Latitude, Longitude } });
+        }
     }
 
     public on(Event: string, Callback: () => void) {

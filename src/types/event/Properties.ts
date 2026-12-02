@@ -49,6 +49,7 @@ export type TYPE_PROPERTIES = {
         snow_squall_indicator?: string
         tornado_indicator?: string
         flood_indicator?: string
+        flood_rate?: string
         wind_indicator?: string
         hail_indicator?: string
         storm_motion?: string

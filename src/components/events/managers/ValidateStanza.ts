@@ -16,27 +16,31 @@
 import { TYPE_STANZA } from "Types.Stanza/Stanza"
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
 import { ENUM_REGULAR_EXPRESSIONS } from "@Enums/RegularExpressions"
-import { GetStanzaType } from "@Components.Stanza/GetStanzaType"
+import { Bootstrap } from "@Bootstrap"
+import { GetStanzaType } from "@Components.Events.Managers/GetStanzaType"
+import { FilterProducts } from "@Components.Events.Managers/FilterProducts"
 
 interface VALIDATE_OPTIONS { 
     Stanza: TYPE_STANZA
 }
 
 export const ValidateStanza = ({ Stanza }: VALIDATE_OPTIONS): TYPE_STANZA_COMPILED => {
-    if (!Stanza.is(`message`)) return null;
-    const cb = Stanza?.getChild(`x`) as TYPE_STANZA;
-    if ((!cb || !cb.children) || !cb.attrs?.awipsid || !cb.attrs?.awipsid.length) return null;
-    const cAttributes = cb.attrs;
-    const cMessage = unescape(cb.children?.[0]);
-    const cCAP = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
-    const cVTEC = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
-    const cUGC = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
-    const { Raw, Name, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
-    if (Name == null) return null;
+    const { children, attrs } = Stanza?.getChild(`x`) as TYPE_STANZA ?? {};
+    if (!children || !attrs?.awipsid) return null;
+
+    const cAttributes = attrs;
+    const cMessage = unescape(children?.[0]);
+    const cCAPSignature = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
+    const cVTECSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
+    const cUGCSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
+    const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
+
+    if (!Product) return null;
+
     return { 
         Message: cMessage,
         Attributes: cAttributes,
-        Metadata: { CAP: cCAP, VTEC: cVTEC, UGC: cUGC, Wire: true },
-        Product: { Raw, Name, ID, Discovered: Discovered }
+        Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+        StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
     }
 }

@@ -27,10 +27,10 @@ interface GET_EVENT_SIGNATURE_OPTIONS {
 export const GetEventSignature = ({ Product }: GET_EVENT_SIGNATURE_OPTIONS): TYPE_EVENT => {
     const { properties } = Product;
     const { description, status, expires, parameters, components } = properties;
-    const { hail_size } = parameters ?? {};
+    const { hail_size } = parameters;
     const { vtec } = components;
 
-    const cTestProduct = ENUM_VTEC_TYPES[vtec] === `Test Product`;
+    const cTestProduct = ENUM_VTEC_TYPES[vtec?.Product] === `Test Product`;
     const cStatus = ENUM_STATUS_CORRELATIONS.find((lColumn: { Type: string }) => lColumn.Type === status);
     const cCancellation = ENUM_CANCELLATION_MESSAGES.find(lColumn => description?.toLowerCase().includes(lColumn));
     

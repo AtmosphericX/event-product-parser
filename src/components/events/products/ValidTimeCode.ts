@@ -15,7 +15,8 @@
 
 import { TYPE_STANZA_COMPILED } from "Types.Stanza/StanzaValidated"
 import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
-import { Bootstrap } from "@Bootstrap"
+import { TYPE_EVENT } from "Types.Event/Event"
+import { ENUM_STRINGS } from "@Enums/Strings"
 import { GeographicalCodeParsing } from "@Components.Events.Parsing/GeographicalCode"
 import { ValidTimeEventCodeParsing } from "@Components.Events.Parsing/ValidTimeEventCode"
 import { GetEventProperties } from "@Components.Events.Building/GetEventProperties"
@@ -23,7 +24,9 @@ import { GetEventTheme } from "@Components.Events.Building/GetEventTheme"
 import { GetEventTracking } from "@Components.Events.Building/GetEventTracking"
 import { GetEventHeader } from "@Components.Events.Building/GetEventHeader"
 
-export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void> => {
+export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_EVENT[]> => {
+    let lProducts: TYPE_EVENT[] = [];
+
     const cGeoParser = new GeographicalCodeParsing({ });
     const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
     
@@ -40,14 +43,14 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
         const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage, ReturnOne: false }) as TYPE_VTEC[] | null;
         const cIssuance = new Date(Attributes.issue)
 
-        for (const cVTEC of Object.values(cVTECRefs ?? {})) {
+        for (const cVTEC of Object.values(cVTECRefs)) {
             const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
             const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, ID: cVTEC.Raw });
             const cHeader = GetEventHeader({ Tracking: cTracking });
 
-            Bootstrap.CacheControl.Manager.Cache.push({
+            lProducts.push({
                 type: `Feature`,
-                geometry: {},
+                geometry: null,
                 properties: {
                     event: cVTEC.Name ?? null,
                     parent: cVTEC.Name ?? null,
@@ -55,10 +58,10 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
                     issued: new Date(cIssuance).toISOString() ?? null,
                     expires: new Date(cVTEC.Expires).toISOString() ?? null,
                     theme: GetEventTheme({ Event: cVTEC.Name }),
-                    source: `ValidTimeProduct`,
+                    source: ENUM_STRINGS.PRODUCT_TYPES.VTEC,
                     ...cProperties,
                     components: {
-                        vtec: cVTEC.Raw ?? null,
+                        vtec: cVTEC ?? null,
                         ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
                         tracking: cTracking ?? null,
                         header: cHeader ?? null
@@ -70,4 +73,6 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<void>
             });
         }
     }
+
+    return lProducts;
 }

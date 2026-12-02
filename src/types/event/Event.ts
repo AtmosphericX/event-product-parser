@@ -15,13 +15,11 @@
 
 import { TYPE_PROPERTIES } from "Types.Event/Properties"
 import { TYPE_ATTRIBUTES } from "Types.Stanza/StanzaAttributes"
+import { TYPE_VTEC } from "Types.Components/ValidTimeEventCode"
 
 export type TYPE_EVENT = {
     type?: string
-    geometry?: {
-        type?: "Polygon" | "MultiPolygon"
-        coordinates?: number[][]
-    }
+    geometry?: GeoJSON.Geometry | null
     properties: {
         event?: string
         parent?: string
@@ -39,7 +37,7 @@ export type TYPE_EVENT = {
         }
         components?: {
             attributes?: TYPE_ATTRIBUTES
-            vtec?: string
+            vtec?: TYPE_VTEC
             ugc?: string
             hvtec?: string
             tracking?: string

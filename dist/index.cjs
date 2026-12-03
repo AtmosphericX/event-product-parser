@@ -18942,10 +18942,10 @@ var GetAwipsType = ({ Attributes }) => {
 // src/enums/Matches.ts
 var EnumMatches = {
   FFG: [
-    { match: /RAINFALL/i, label: "Precipitation Mesoscale Discussion", statement: false }
+    { match: /MESOSCALE PRECIPITATION DISCUSSION/i, label: "Precipitation Mesoscale Discussion", statement: false }
   ],
   SWOMCD: [
-    { match: /SEVERE POTENTIAL/i, label: "Mesoscale Discussion", statement: false },
+    { match: /MESOSCALE DISCUSSION/i, label: "Mesoscale Discussion", statement: false },
     { match: /SNOW/i, label: "Winter Discussion", statement: false }
   ],
   SPS: [

@@ -25,10 +25,10 @@ type EnumMatchesType = {
 
 export const EnumMatches: Record<string, EnumMatchesType[]> = {
     FFG: [
-        { match: /RAINFALL/i, label: "Precipitation Mesoscale Discussion", statement: false },
+        { match: /MESOSCALE PRECIPITATION DISCUSSION/i, label: "Precipitation Mesoscale Discussion", statement: false },
     ],
     SWOMCD: [
-        { match: /SEVERE POTENTIAL/i, label: "Mesoscale Discussion", statement: false },
+        { match: /MESOSCALE DISCUSSION/i, label: "Mesoscale Discussion", statement: false },
         { match: /SNOW/i, label: "Winter Discussion", statement: false }
     ],
     SPS: [

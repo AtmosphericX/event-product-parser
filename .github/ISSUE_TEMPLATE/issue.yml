@@ -1,0 +1,73 @@
+name: Bug Report
+description: File a bug report to help us reproduce and fix an issue
+title: "[Bug]: "
+type: Bug
+labels:
+  - bug
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        ### Before submitting
+
+        Before you submit this **issue** report, please make sure you have looked at the
+        [documentation](https://atmosphericx.scriptkitty.cafe). If this issue is part of the core
+        [repository](https://github.com/AtmosphericX/AtmosphericX.git), please submit a report
+        there.
+  - type: input
+    id: package-version
+    attributes:
+      label: Package Version
+      description: What package version are you using?
+      placeholder: e.g (b3.2-P2)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: Reproduction Steps
+      description: Clear steps on how you obtained this issue.
+      placeholder: |-
+        1. Set settings to [x_setting] as a non string
+        2. pnpm run build / start
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      description: Which platform(s) did you observe this on?
+      default: 0
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: log-output
+    attributes:
+      label: Log Output
+      description: If you issue contains a designated stack trace, please copy and paste your error here.
+      placeholder: >-
+        [Error] An uncaught exception occured, please report this issue to the development team via
+        GitHub (https://github.com/AtmosphericX/event-product-parser/issues)
+
+
+        Traces: dist/index.cjs:28659:42, dist/index.cjs:28645:10
+
+
+        ....
+      render: bash
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      description: Confirm before submitting
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate
+          required: true
+        - label: I agree to follow the project's [Code of
+            Conduct](https://github.com/AtmosphericX/event-product-parser/blob/b3.1-P2/.github/CODE_OF_CONDUCT.md)

@@ -4,7 +4,8 @@ title: "[Bug]: "
 type: Bug
 labels:
   - bug
-  - triage
+assignees:
+  - k3yomi
 body:
   - type: markdown
     attributes:

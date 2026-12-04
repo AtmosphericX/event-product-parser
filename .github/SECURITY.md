@@ -5,7 +5,7 @@
              width="800"/>
     </a>
     <p style="font-size: 1.1em; max-width: 700px;">
-        A robust TypeScript/JavaScript library for parsing and ingesting NOAA and NWS Weather Text Products, featuring an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
+        A multi-threaded TypeScript library for parsing and ingesting NOAA and NWS Weather Products and other related data formats including an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
     </p>
     <small style="display: block; margin-top: 10px;">
         Built and maintained with ❤️ by the AtmosphericX team<br>

@@ -13,22 +13,28 @@
 
 */
 
-import { TYPE_SETTINGS } from "Types.Components/Settings"
-import { TYPE_NODE } from "Types.Components/Node"
-import { TYPE_EVENT } from "Types.Event/Event"
-import { ENUM_THEMES } from "@Enums.Properties/Themes"
+import { TYPE_SETTINGS } from "types/settings.type"
+import { TYPE_NODE } from "types/tracking-node.type"
+import { TYPE_EVENT } from "types/product.type"
+import { ENUM_THEMES } from "@enum-post-processing/themes.enum"
 import { client } from "@xmpp/client"
 import { Database } from "better-sqlite3"
 import { EventEmitter } from "node:events"
 import { join } from "node:path"
+import { Piscina } from "piscina"
 
 export const Bootstrap = {
-    Version: `b3.1-0406-c (Phase II)`,
+    Version: `b3.1-0407 (Phase II)`,
     ServiceReady: false,
+    ServiceMigration: true,
     Listener: new EventEmitter(),
     Scheduler: null as unknown,
     Session: null as ReturnType<typeof client> | null,
     Database: null as Database | null,
+    Workers: {
+        IngestStanzaWorker: null as unknown as Piscina,
+        IngestCachedStanzaWorker: null as unknown as Piscina
+    },
     Colors: {
         Red: `\x1b[31m`, Green: `\x1b[32m`, Yellow: `\x1b[33m`,
         Blue: `\x1b[34m`, Magenta: `\x1b[35m`, Cyan: `\x1b[36m`,
@@ -53,20 +59,20 @@ export const Bootstrap = {
         Timezone: `UTC`,
         Database: join(process.cwd(), `database/event-product-parser.db`),
         DeveloperSettings: {
+            EnableWorkers: true,
             ConsoleMessages: true,
             DisableEvents: false,
             DebugSettings: {
                 DebugConsole: false,
                 DebugMessages: false,
+                DebugWorkerThreads: false,
                 DebugArguments: false,
                 DebugMinimumTime: 10.0,
             },
-            FilteringConcurrency: {
-                Manual: 25
-            }
         },
         WeatherWireService: false,
         WeatherWireServiceSettings: {
+            EnableCAP: false,
             Credentials: {
                 Username: null,
                 Password: null,

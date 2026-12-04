@@ -13,48 +13,81 @@
 
 */
 
-import { TYPE_SETTINGS } from "Types.Components/Settings"
-import { ENUM_STRINGS } from "@Enums/Strings"
-import { Bootstrap } from "@Bootstrap"
-import { CreateErrorHandler } from "@Components.Utilities/CreateErrorHandler"
-import { SetLog } from "@Components.Utilities/SetLog"
-import { SetSettings } from "@Components.Utilities/SetSettings"
-import { InitializeDatabase } from "@Components.Database/InitializeDatabase"
-import { CreatePopulatedDatabase } from "@Components.Database/CreatePopulatedDatabase"
-import { InterfaceService } from "@Components.Classes/InterfaceService"
-import { NWSService } from "@Components.Classes/NWSService"
-import { ConstructDebugConsole } from "@Components.Utilities/DebugConsole"
-import { ConstructClassTimer } from "@Components.Utilities/ConstructClassTimer";
-import { ManageTrackingNode } from "@Components.Exports/ManageTrackingNode"
-import { ServeCachedProducts } from "@Components.Database/ServeCachedProducts"
+import type { TYPE_SETTINGS } from "types/settings.type"
+import { ENUM_STRINGS } from "@enums/strings.enum"
+
+import { Bootstrap } from "@bootstrap"
+import { CreateErrorHandler } from "@utilities/create-error-handler"
+import { Logger } from "@utilities/logger"
+import { SetSettings } from "@utilities/set-settings"
+import { InitializeDatabase } from "@database/initialize-database"
+import { CreatePopulatedDatabase } from "@database/create-populated-database"
+import { ConstructDebugConsole } from "@utilities/debug-console"
+import { ConstructClassTimer } from "@utilities/construct-class-timer";
+import { ManageTrackingNode } from "@exports/manage-tracking-node.exports"
+import { GetCachedStanzas } from "@database/queries/get-cached-stanzas"
+import { NWWSOI } from "@classes/nwws-oi-service"
+import { NWSAPI } from "@classes/nws-api-service"
+
 import { Cron } from "croner"
+import { Piscina } from "piscina";
 
 export class Manager { 
     public constructor(settings: TYPE_SETTINGS) { 
         CreateErrorHandler();
         SetSettings(settings);
+        this.CreateWorkers();
         this.initialize();
+    }
+
+    public CreateWorkers(): void {
+        Bootstrap.Workers = {
+            IngestStanzaWorker: new Piscina({
+                filename: require.resolve("@atmosx/event-product-parser/workers/ingest-stanza.worker.cjs"), 
+                workerData: { Settings: Bootstrap.Settings },
+            }),
+            IngestCachedStanzaWorker: new Piscina({
+                filename: require.resolve("@atmosx/event-product-parser/workers/ingest-cached-stanzas.worker.cjs"), 
+                workerData: { Settings: Bootstrap.Settings },
+            })
+        }
+
+        Bootstrap.Workers.IngestStanzaWorker.on(`message`, (message: { type: string; payload: any }) => {
+            if (message?.type === `main:thread:logger`) {
+                const { Type, Message, Event, Metadata, Limited, Hidden } = message.payload;
+                Logger({ Type, Message: `[worker:thread] ${Message}`, Event, Metadata, Limited, Hidden })
+            }
+            if (message?.type === `main:thread:ingestion`) {
+                // TODO: message.payload contains the ingested products.
+            }
+        })
     }
 
     @ConstructClassTimer
     public async start(): Promise<void> { 
         const { WeatherWireService, DeveloperSettings} = Bootstrap.Settings;
         const { DisableEvents } = DeveloperSettings
-        if (Bootstrap.ServiceReady) { 
-            return SetLog({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
+        if (Bootstrap.ServiceReady) {
+            return Logger({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
         }
+
+        while (Bootstrap.ServiceMigration) {
+            await new Promise(resolve => setTimeout(resolve, 1e3));
+        }
+
         Bootstrap.ServiceReady = true;
         await Promise.all([
-            WeatherWireService && !DisableEvents ? new InterfaceService() : null,
-            !WeatherWireService && !DisableEvents ? new NWSService() : null,
-            WeatherWireService ? await ServeCachedProducts() : null,
+            WeatherWireService && !DisableEvents ? await GetCachedStanzas() : null,
+            WeatherWireService && !DisableEvents ? new NWWSOI() : null,
+            !WeatherWireService && !DisableEvents ? new NWSAPI() : null,
         ])
+
     }
 
     @ConstructClassTimer
     public async stop(): Promise<void> {
         if (!Bootstrap.ServiceReady) {
-            return SetLog({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
+            return Logger({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
         }
         Bootstrap.ServiceReady = false;
         if (Bootstrap.Scheduler) { 
@@ -64,12 +97,13 @@ export class Manager {
 
     @ConstructClassTimer
     public async initialize(): Promise<void> {
-        SetLog({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
+        Logger({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
         await Promise.all([
-            await InitializeDatabase(),
             await ConstructDebugConsole(),
+            await InitializeDatabase(),
             await CreatePopulatedDatabase(),
             this.setup(),
+            Bootstrap.ServiceMigration = false,
             Bootstrap.Scheduler = new Cron(`* * * * * *`, async () => {}) // Event Polygon / Node Updater
         ])
     }
@@ -94,6 +128,6 @@ export class Manager {
 }
 
 export default Manager;
-export * from "@Exports"
+export * from "@external"
 
 

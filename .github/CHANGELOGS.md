@@ -5,7 +5,7 @@
              width="800"/>
     </a>
     <p style="font-size: 1.1em; max-width: 700px;">
-        A robust TypeScript/JavaScript library for parsing and ingesting NOAA and NWS Weather Text Products, featuring an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
+        A multi-threaded TypeScript library for parsing and ingesting NOAA and NWS Weather Products and other related data formats including an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
     </p>
     <small style="display: block; margin-top: 10px;">
         Built and maintained with ❤️ by the AtmosphericX team<br>
@@ -22,6 +22,46 @@
 </div>
 
 ## Changelogs (b3.1 - Phase II)
+
+### December 3rd, 2026 - b3.1-0407 (The Multi-Threaded Ingestion Update)
+
+**Refactoring**
+- ref(tsconfig): Refactored entirety of the `paths` to use a more consistent and organized structure.
+- ref(TextToSpeech): `.ps1` and `.sh` text2speech scripts have both been modified to support long text inputs.
+- ref(global): Renamed all `.ts` files with formal to dash-case for better consistency, readability, and maintainability.
+- ref(types): All imported `types` now have a defined `type` for each import to ensure proper type safety.
+- ref(types): All types have been moved to a single directory rather than being scarttered across subdirectories in `/types`
+- ref(enums): All enums have been re-organized and contain a `.enum` suffix.
+- ref(products): Merged `GeoJSON` with `CommonAlertingProtocol` product parsing for simplified ingestion.
+
+**Features**
+- feat(bootstrap): Included `Workers` such as `IngestStanzaWorker` and `IngestCachedStanzaWorker` for multi-threaded ingestion of stanzas and cached stanza retrieval.
+- feat(core): Added `ServiceMigration` check to wait for full database initialization before starting any services.
+- feat(settings): `EnableWorkers`, `DebugWorkerThreads`, and `EnableCAP` have been added to the settings for better control over the newly added worker threads and CAP 1.2 ingestion through NOAA Weather Wire Service. 
+- feat(initialize-database): Added `busy_timeout` to the SQLite3 database initialization to prevent database locking issues during high concurrency.
+- feat(building): Added `workers` building to `/dist/workers`.
+- feat(building): Added `piscina` and `@atmosx/event-product-parser/*` to **--external** for esbuild to prevent bundling of dependencies and allow for proper multi-threaded worker support.
+
+**Bug Fixes**
+- fix(core): `GetCachedStanzas` now requires `WeatherWireService` to be ena
+
+**Deleted**
+- del(FilteringConcurrency): Removed `FilteringConcurrency` as it is no longer needed with the new filtering system.
+
+**Packages**
+- chore(package): Added `exports` and additional `files` in package.json including `scripts` and `workers`
+- chore(package): Changed `publish-b3.1` npm tag to `b3.1-p2`.
+- chore(package): Added `piscina` v5.3.2 for multi-threading and worker support.
+
+**Todo**
+- chore(core): Implement adding of events to the database cache.
+- chore(core): Implement removal of events to the database cache.
+- chore(node): Implement node tracking for products.
+- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
+- chore(polygon): Implement TIM (Threats in Motion).
+- chore(docs): Add documentation via GitHub's wiki for all related functions, classes, and exports.
+
+------------------------------------------------------------------------------------------------------------------------
 
 ### December 1st, 2026 - b3.1-0406-c
 
@@ -61,7 +101,7 @@
 - feat(debug): Added `DebugConsole` and `DebugArguments`, along with a dedicated `DebugSettings` configuration for developer debugging and testing.
 - feat(concurrency): Added the `FilteringConcurrency` setting to allow manual control of concurrency for `FilterProducts.ts`.
 - feat(filtering): Added `StanzaFiltering` and additional filters—such as `IgnoredUGC`, `IgnoredStates`, and `ExpiredProducts`—to enable more consistent filtering of products and stanzas while using NWWS-OI.
-- feat(init): Added `ServeCachedProducts.ts` to serve cached products from the local database and ingest them depending on filters. This requires NOAA Weather Wire Service to be enabled.
+- feat(init): Added `GetCachedStanzas.ts` to retrieve cached stanzas from the local database and ingest them depending on filters. This requires NOAA Weather Wire Service to be enabled.
 - feat(init): Added `ConstructDebugConsole` initialization to allow single-thread debugging.
 - feat(init): Added the `setup()` function to call specific exports (like `ManageTrackingNode`) based on configurations applied at startup.
 - feat(GetEventProperties): Added `flood_rate` to `properties.parameters` for flood events to determine the rate of flooding in inches per hour.
@@ -77,12 +117,6 @@
 
 **Deleted**
 - del(GetEventBuilding): Unused; will be reimplemented in the future with proper functionality.
-
-**Todo**
-- chore(node): Implement node tracking for products.
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(polygon): Implement TIM (Threats in Motion).
-- chore(docs): Add documentation via GitHub's wiki for all related functions, classes, and exports.
 
 ------------------------------------------------------------------------------------------------------------------------
 

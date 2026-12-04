@@ -1,0 +1,72 @@
+/*
+              _                             _               _     __   __
+         /\  | |                           | |             (_)    \ \ / /
+        /  \ | |_ _ __ ___   ___  ___ _ __ | |__   ___ _ __ _  ___ \ V / 
+       / /\ \| __| '_ ` _ \ / _ \/ __| '_ \| '_ \ / _ \ '__| |/ __| > <  
+      / ____ \ |_| | | | | | (_) \__ \ |_) | | | |  __/ |  | | (__ / . \ 
+     /_/    \_\__|_| |_| |_|\___/|___/ .__/|_| |_|\___|_|  |_|\___/_/ \_\
+                                     | |                            
+                                     |_|    
+                                                        
+    Created with ❤️ by the Project AtmosphericX Team (KiyoWx, CJZiegler, StarflightWx)
+    Ko-Fi: https://ko-fi.com/k3yomi
+
+*/
+
+import { ENUM_STRINGS } from "@enums/strings.enum"
+
+import { Bootstrap } from "@bootstrap"
+import { SetTimeoutAction } from "@utilities/set-timeout-action"
+
+import { isMainThread, parentPort } from 'worker_threads';
+
+const ENUM_LOGS_TYPES = {
+    DEBUG: {Title: ENUM_STRINGS.DEBUG_PREFIX, Debug: true},
+    ERROR: {Title: ENUM_STRINGS.ERROR_PREFIX, Debug: false},
+    DEFAULT: {Title: ENUM_STRINGS.DEFAULT_PREFIX, Debug: false}
+}
+
+interface SET_LOG_OPTIONS {
+    Type?: "DEFAULT" | "DEBUG" | "ERROR"
+    Message: string | Record<string, unknown>
+    Metadata?: Record<string, unknown>
+    Limited?: boolean
+    Event?: string
+    Hidden?: boolean
+}
+
+export const Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }: SET_LOG_OPTIONS): void => {
+    const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
+    const { DebugMessages, DebugWorkerThreads, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+    const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
+    const cFullMessage = `[${cType.Title}] ${Message}`;
+    const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
+    const cEvent = Event ?? (cType.Debug ? `debug` : `log`);
+
+    if (Limited) {
+        const cTimeout = SetTimeoutAction({ Identifier: `CE-${Event}`, AddTime: true, Max: 1, Interval: 1 })
+        if (cTimeout) return;
+    }
+
+    if (!isMainThread) {
+        cType.Debug ? parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+        Hidden ? parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+        return;
+    }
+
+    if (DebugMessages && cType.Debug) {
+        const cDebugMatch = cCleanMessage.match(/^\[(\d+(?:\.\d+)?)ms\]/);
+        const cDebugWorkerTrhead = cCleanMessage.match(/^\[worker:thread\]/);
+        if (cDebugWorkerTrhead && !DebugWorkerThreads) { return }
+        if (cDebugMatch && parseFloat(cDebugMatch[1]) <= DebugMinimumTime) { return }
+        console.log(cFullMessage);
+        return 
+    }
+
+    Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata });
+    Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata: Metadata });
+
+    if (!cType.Debug && ConsoleMessages && !Hidden) { 
+        console.log(cFullMessage); 
+    }
+}

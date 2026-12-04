@@ -5,7 +5,7 @@
              width="800"/>
     </a>
     <p style="font-size: 1.1em; max-width: 700px;">
-        A robust TypeScript library for parsing and ingesting NOAA and NWS Weather Products and other related data formats including an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
+        A multi-threaded TypeScript library for parsing and ingesting NOAA and NWS Weather Products and other related data formats including an expanded suite of quality‑of‑life tools for faster, cleaner, and more reliable development.
     </p>
     <small style="display: block; margin-top: 10px;">
         Built and maintained with ❤️ by the AtmosphericX team<br>
@@ -23,8 +23,7 @@
 
 
 ## Introduction
-Formally known as *atmosx-nwws-parser*, **@atmosx/event-product-parser** is a TypeScript library designed to parse and ingest National Oceanic and Atmospheric Administration (NOAA) and National Weather Service (NWS) weather products, as well as other related data formats. The library provides a comprehensive suite of tools for developers to efficiently handle weather data, ensuring faster, cleaner, and more reliable development processes. 
-
+Formerly known as *atmosx-nwws-parser*, **@atmosx/event-product-parser** is a multi-threaded TypeScript library designed to parse and ingest National Oceanic and Atmospheric Administration (NOAA) and National Weather Service (NWS) weather products, along with other related data formats. The library provides a comprehensive suite of tools for developers to efficiently handle real-time weather data, ensuring faster, cleaner, and more reliable development.
 
 ### Package Installation
 
@@ -74,8 +73,12 @@ $ pnpm run testing:get-distance
 ### Warning
 This project uses `powershell` and `bash` scripts for cross-platform audio generation. These scripts are located under `dist/scripts/` and are **ONLY** used for generating audio files from text. The scripts are not intended for any other purpose and should not be modified or used in any other context. You can verify the integrity of the scripts by checking their SHA256 hashes below:
 
-- 5b0e607857fe0630dee3f9cd4dd107693972eb91f0eb381aeeb02228a6593a7e
-- 8343c67e52192cf407109cb3fb5e685c618cd8313a81d52d1e974356b5d7afe0
+- 1A5EA5CE9FD626D79B6C40033EC847918B702B8D35E7EB852F69972FF890F0D7
+- 518C7235C12E9B2E69198FB0278F06306DA53657964DDD0288437381B313CFC5
+
+
+### Font Usage (Graphic Generation)
+Please keep in mind, if you are using the graphic generation task, you must have `Arial` and `sans-serif` fonts installed on your system. These fonts are required for proper rendering of text in the generated graphics. If these fonts are not available, the graphics may not display correctly or may use fallback fonts that could alter the intended appearance.
 
 ### Dependencies
 - [xml2js](https://www.npmjs.com/package/xml2js) (v0.6.2)
@@ -91,6 +94,8 @@ This project uses `powershell` and `bash` scripts for cross-platform audio gener
 - [ws](https://www.npmjs.com/package/ws) (v8.22.0)
 - [topojson-client](https://www.npmjs.com/package/topojson-client) (v3.1.0)
 - [typescript](https://www.npmjs.com/package/typescript) (v5.9.3)
+- [piscina](https://www.npmjs.com/package/piscina) (v5.3.2)
+
 
 ### Disclaimer (Versions >= b3.1-P2)
 

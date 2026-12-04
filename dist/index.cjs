@@ -21392,7 +21392,7 @@ __export(index_exports, {
 });
 module.exports = __toCommonJS(index_exports);
 
-// src/enums/properties/Themes.ts
+// src/enums/ingestion/post-processing/themes.enum.ts
 var ENUM_THEMES = [
   { Event: `*Tornado Emergency*`, RGB: `rgb(166, 0, 255)` },
   { Event: `Flash Flood Emergency`, RGB: `rgb(21, 216, 37)` },
@@ -21446,12 +21446,17 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0406-c (Phase II)`,
+  Version: `b3.1-0407 (Phase II)`,
   ServiceReady: false,
+  ServiceMigration: true,
   Listener: new import_node_events.EventEmitter(),
   Scheduler: null,
   Session: null,
   Database: null,
+  Workers: {
+    IngestStanzaWorker: null,
+    IngestCachedStanzaWorker: null
+  },
   Colors: {
     Red: `\x1B[31m`,
     Green: `\x1B[32m`,
@@ -21484,20 +21489,20 @@ var Bootstrap = {
     Timezone: `UTC`,
     Database: (0, import_node_path.join)(process.cwd(), `database/event-product-parser.db`),
     DeveloperSettings: {
+      EnableWorkers: true,
       ConsoleMessages: true,
       DisableEvents: false,
       DebugSettings: {
         DebugConsole: false,
         DebugMessages: false,
+        DebugWorkerThreads: false,
         DebugArguments: false,
         DebugMinimumTime: 10
-      },
-      FilteringConcurrency: {
-        Manual: 25
       }
     },
     WeatherWireService: false,
     WeatherWireServiceSettings: {
+      EnableCAP: false,
       Credentials: {
         Username: null,
         Password: null,
@@ -21584,7 +21589,7 @@ var Bootstrap = {
   }
 };
 
-// src/enums/Strings.ts
+// src/enums/strings.enum.ts
 var ENUM_STRINGS = {
   DEFAULT_PREFIX: `${Bootstrap.Colors.Yellow}@atmosx/event-product-parser-${Bootstrap.Version}${Bootstrap.Colors.Reset}`,
   DEBUG_PREFIX: `${Bootstrap.Colors.Cyan}Debug${Bootstrap.Colors.Reset}`,
@@ -21629,11 +21634,12 @@ var ENUM_STRINGS = {
   SERVICE: {
     ERROR_OCCURED: `An uncaught exception occured, please report this issue to the development team via GitHub (https://github.com/AtmosphericX/event-product-parser/issues)`,
     ALREADY_STARTED: `The service has already been started, Please stop the service before attempting to start it again. (See documentation)`,
-    CONNECTED: `Successfully connected to NOAA Weather Wire Service as '%s'`,
-    DISCONNECTED: `Server not reachable, incorrect credentials, or networking error from NOAA Weather Wire Service, reconnecting in 5 seconds.`,
+    CONNECTED: `Successfully connected to NOAA Weather Wire Service Open-Interface as '%s'`,
+    DISCONNECTED: `Incorrrect credentials or the server is not reachable for NOAA Weather Wire Service Open-Interface. (Attempts: %d)`,
     OCCUPANT: `Occupant '%s' has %d the room`,
     RECONNECTING: `Attempting to reconnect (Reconnect attempts: %s)`,
     RECONNECT_INTERVAL_SMALL: `The reconnection interval is set to %s seconds, which is below the recommended minimum of 15 seconds. Please increase the reconnection interval to avoid potential issues.`,
+    FALLBACK: `The service has failed to connect to the NOAA Weather Wire Service Open-Interface. The parser will now fallback to using the National Weather Service API for the next 15 seconds.`,
     NOT_STARTED: `The service has not been started, Please start the service before attempting to stop it. (See documentation)`,
     HTTP_NWS_API_FAILED: `HTTP request to the National Weather Service API failed with status code %d. Please check your network connection and try again.`
   },
@@ -21686,7 +21692,7 @@ var ENUM_STRINGS = {
   }
 };
 
-// src/components/utilities/SetTimeoutAction.ts
+// src/components/utilities/set-timeout-action.ts
 var SetTimeoutAction = ({ Identifier, AddTime, Max, Interval, Expire }) => {
   const { CacheControl } = Bootstrap;
   let lTarget = Bootstrap.CacheControl.Limits?.[Identifier];
@@ -21712,32 +21718,35 @@ var SetTimeoutAction = ({ Identifier, AddTime, Max, Interval, Expire }) => {
   return false;
 };
 
-// src/components/utilities/SetLog.ts
+// src/components/utilities/logger.ts
+var import_worker_threads = require("worker_threads");
 var ENUM_LOGS_TYPES = {
   DEBUG: { Title: ENUM_STRINGS.DEBUG_PREFIX, Debug: true },
   ERROR: { Title: ENUM_STRINGS.ERROR_PREFIX, Debug: false },
   DEFAULT: { Title: ENUM_STRINGS.DEFAULT_PREFIX, Debug: false }
 };
-var SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) => {
+var Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) => {
   const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
-  const { DebugMessages, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+  const { DebugMessages, DebugWorkerThreads, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
   const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
   const cFullMessage = `[${cType.Title}] ${Message}`;
   const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
   const cEvent = Event ?? (cType.Debug ? `debug` : `log`);
   if (Limited) {
-    const A2 = SetTimeoutAction({
-      Identifier: `CE-${Event}`,
-      AddTime: true,
-      Max: 1,
-      Interval: 1
-    });
-    if (A2) {
-      return;
-    }
+    const cTimeout = SetTimeoutAction({ Identifier: `CE-${Event}`, AddTime: true, Max: 1, Interval: 1 });
+    if (cTimeout) return;
+  }
+  if (!import_worker_threads.isMainThread) {
+    cType.Debug ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+    Hidden ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+    return;
   }
   if (DebugMessages && cType.Debug) {
     const cDebugMatch = cCleanMessage.match(/^\[(\d+(?:\.\d+)?)ms\]/);
+    const cDebugWorkerTrhead = cCleanMessage.match(/^\[worker:thread\]/);
+    if (cDebugWorkerTrhead && !DebugWorkerThreads) {
+      return;
+    }
     if (cDebugMatch && parseFloat(cDebugMatch[1]) <= DebugMinimumTime) {
       return;
     }
@@ -21751,7 +21760,7 @@ var SetLog = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) =
   }
 };
 
-// src/components/utilities/CreateErrorHandler.ts
+// src/components/utilities/create-error-handler.ts
 var ENUM_IGNORED_ERRORS = [
   "ETIMEDOUT",
   "ECONNRESET",
@@ -21770,11 +21779,11 @@ var CreateErrorHandler = () => {
   process.on("uncaughtException", (error) => {
     const cMessage = error instanceof Error ? error.stack ?? error.message : String(error);
     const cErrorCode = error?.code ?? `UNKNOWN_ERROR`;
-    const cStackTraceLines = cMessage.split("\n").map((lLine) => lLine.replace(/.*(?:dist[\\/]+index\.cjs:)(\d+:\d+)/, "dist/index.cjs:$1")).filter((lLine) => lLine.includes("dist/index.cjs:")).map((lLine) => lLine.replace(/\)?$/, ""));
+    const cStackTraceLines = cMessage.split("\n").map((lLine) => lLine.replace(/.*(?:dist[\\/]+)((?:[^\\/]+[\\/])*[^\\/]+\.cjs):(\d+:\d+)/, (_match, lPath, lLocation) => `dist/${lPath.replace(/[\\/]/g, "/")}:${lLocation}`)).filter((lLine) => lLine.includes("dist/") && /\.cjs:\d+:\d+/.test(lLine)).map((lLine) => lLine.replace(/\)?$/, ""));
     if (ENUM_IGNORED_ERRORS.includes(cErrorCode)) {
       return;
     }
-    SetLog({
+    Logger({
       Type: `ERROR`,
       Message: `${ENUM_STRINGS.SERVICE.ERROR_OCCURED}
 
@@ -21785,13 +21794,13 @@ Traces: ${cStackTraceLines.length > 0 ? cStackTraceLines.join(", ") : "No stack 
   });
 };
 
-// src/components/utilities/SetSettings.ts
+// src/components/utilities/set-settings.ts
 var SetSettings = (settings) => {
   const callAssign = (TargetConfiguration, SourceConfiguration) => {
     for (const cKey in SourceConfiguration) {
       const cSetting = cKey;
       if (!Object.prototype.hasOwnProperty.call(TargetConfiguration, cSetting)) {
-        SetLog({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.SETTINGS_INVALID_KEY.replace(/%s/g, cSetting)}` });
+        Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.SETTINGS_INVALID_KEY.replace(/%s/g, cSetting)}` });
         continue;
       }
       const cNewValue = SourceConfiguration[cKey];
@@ -21809,7 +21818,7 @@ var SetSettings = (settings) => {
   return Bootstrap.Settings;
 };
 
-// src/components/database/InitializeDatabase.ts
+// src/components/database/initialize-database.ts
 var import_node_fs = require("node:fs");
 var import_node_path2 = require("node:path");
 var import_better_sqlite3 = __toESM(require("better-sqlite3"));
@@ -21817,20 +21826,21 @@ var InitializeDatabase = async () => {
   const { Database } = Bootstrap.Settings;
   if (!(0, import_node_fs.existsSync)(Database)) {
     (0, import_node_fs.mkdirSync)((0, import_node_path2.dirname)(Database), { recursive: true });
-    SetLog({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+    Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
   }
   Bootstrap.Database = new import_better_sqlite3.default(Database);
   Bootstrap.Database.pragma("journal_mode = WAL");
   Bootstrap.Database.pragma("synchronous = NORMAL");
   Bootstrap.Database.pragma("cache_size = -20000");
-  SetLog({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
+  Bootstrap.Database.pragma("busy_timeout = 5000");
+  Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
 };
 
-// src/components/database/ExecuteQuery.ts
+// src/components/database/execute-query.ts
 var ExecuteQuery = ({ Query, Parameters }) => {
   try {
     if (!Bootstrap?.Database) {
-      SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
+      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
       return [];
     }
     const cParameters = Array.isArray(Parameters) ? Parameters : [];
@@ -21843,7 +21853,7 @@ Error: ${error}`);
   }
 };
 
-// src/enums/Shapefiles.ts
+// src/enums/maps/online-shapefiles.enum.ts
 var ENUM_SHAPEFILES = [
   { Name: "us_counties", Type: "C", Link: "https://www.weather.gov/source/gis/Shapefiles/County/c_16ap26.zip" },
   { Name: "us_states_territories", Type: "Z", Link: "https://www.weather.gov/source/gis/Shapefiles/County/s_16ap26.zip" },
@@ -21856,12 +21866,12 @@ var ENUM_SHAPEFILES = [
   { Name: "high_seas_marine_zones", Type: "Z", Link: "https://www.weather.gov/source/gis/Shapefiles/WSOM/hz17fe26.zip" }
 ];
 
-// src/components/database/building/BuildShapefiles.ts
+// src/components/database/building/build-shapefile-table.ts
 var import_node_fs2 = require("node:fs");
 var import_node_path3 = require("node:path");
 var import_jszip = __toESM(require_lib3());
 var import_shapefile = __toESM(require_shapefile_node());
-var BuildShapefiles = async () => {
+var BuildShapefilesTable = async () => {
   const dbgTickA = performance.now();
   const { Database } = Bootstrap;
   const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.SHAPEFILE })[0];
@@ -21872,7 +21882,7 @@ var BuildShapefiles = async () => {
       const cResponse = await fetch(cShapefile.Link);
       const cBuffer = await cResponse.arrayBuffer();
       const cArchive = await (0, import_jszip.loadAsync)(cBuffer);
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] Downloaded shapefile ${cShapefile.Name}` });
+      Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] Downloaded shapefile ${cShapefile.Name}` });
       if (!(0, import_node_fs2.existsSync)(cDirectory)) {
         (0, import_node_fs2.mkdirSync)(cDirectory, { recursive: true });
       }
@@ -21885,7 +21895,7 @@ var BuildShapefiles = async () => {
       }
       const cFilePath = (0, import_node_path3.resolve)(cDirectory, `${cShapefile.Name}_${cShapefile.Type}`);
       const { features } = await (0, import_shapefile.read)(cFilePath, cFilePath);
-      SetLog({
+      Logger({
         Message: ENUM_STRINGS.DATABASE.SHAPEFILE_BUILD.replace(/%s/g, String(cShapefile.Name)).replace(/%d/g, String(features.length))
       });
       const dbgTickC = performance.now();
@@ -21930,15 +21940,15 @@ var BuildShapefiles = async () => {
       (0, import_node_fs2.unlinkSync)(`${cFilePath}.shp`);
       (0, import_node_fs2.unlinkSync)(`${cFilePath}.dbf`);
       callTransaction(features);
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickC) * 100) / 100).toFixed(1)}ms] Shapefile ${cShapefile.Name} population` });
+      Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickC) * 100) / 100).toFixed(1)}ms] Shapefile ${cShapefile.Name} population` });
     }
     (0, import_node_fs2.rm)(cDirectory, { recursive: true, force: true }, (err) => {
     });
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildShapefiles` });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildShapefilesTable` });
   }
 };
 
-// src/enums/geographic/StateAbreviations.ts
+// src/enums/maps/us-states.enum.ts
 var ENUM_STATES_FULL_NAMES = {
   "AL": "Alabama",
   "AK": "Alaska",
@@ -21993,7 +22003,7 @@ var ENUM_STATES_FULL_NAMES = {
   "DC": "District of Columbia"
 };
 
-// src/components/utilities/GetBase64.ts
+// src/components/utilities/get-base64.ts
 var GetBase64 = ({ Input, Encoded = true }) => {
   if (Encoded) {
     return Buffer.from(Input).toString("base64");
@@ -22001,7 +22011,7 @@ var GetBase64 = ({ Input, Encoded = true }) => {
   return Buffer.from(Input, "base64").toString("utf-8");
 };
 
-// src/components/utilities/CreateFetchRequest.ts
+// src/components/utilities/create-fetch-request.ts
 var CreateFetchRequest = async ({ Destination, Headers, Timeout, Authentication, Method, Body, Form }) => {
   const dbgTickA = performance.now();
   const cOptions = {
@@ -22031,7 +22041,7 @@ var CreateFetchRequest = async ({ Destination, Headers, Timeout, Authentication,
   try {
     const cResponse = await fetch(Destination, cOptions);
     const cBodyText = await cResponse.text();
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateFetchRequest ${Destination} (${cResponse.status})` });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateFetchRequest ${Destination} (${cResponse.status})` });
     if (!cResponse.ok) {
       return { Error: true, StatusCode: cResponse.status, Body: cBodyText };
     }
@@ -22041,8 +22051,8 @@ var CreateFetchRequest = async ({ Destination, Headers, Timeout, Authentication,
   }
 };
 
-// src/components/database/building/BuildPopulation.ts
-var BuildPopulation = async () => {
+// src/components/database/building/build-population-table.ts
+var BuildPopulationTable = async () => {
   const dbgTickA = performance.now();
   const { Database, Settings } = Bootstrap;
   const { GIS } = Settings.Integrations;
@@ -22053,14 +22063,14 @@ var BuildPopulation = async () => {
       Timeout: 5e3
     });
     if (cResponse.Error) {
-      return SetLog({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for population download (Status: ${cResponse.StatusCode})` });
+      return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for population download (Status: ${cResponse.StatusCode})` });
     }
     const cCityRows = [];
     const cDatabase = JSON.parse(cResponse.Body);
     const cStateCodes = Object.fromEntries(
       Object.entries(ENUM_STATES_FULL_NAMES).map(([code, name]) => [name, code])
     );
-    SetLog({ Message: ENUM_STRINGS.DATABASE.POPULATION_BUILD.replace(/%s/g, String(cDatabase.length)) });
+    Logger({ Message: ENUM_STRINGS.DATABASE.POPULATION_BUILD.replace(/%s/g, String(cDatabase.length)) });
     for (const cCity of cDatabase) {
       if (cCity.country != `US`) continue;
       cCityRows.push({
@@ -22082,11 +22092,11 @@ var BuildPopulation = async () => {
       }
     });
     callTransaction(cCityRows);
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildPopulation` });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildPopulationTable` });
   }
 };
 
-// src/enums/geographic/FIPCodes.ts
+// src/enums/maps/fips-codes.enum.ts
 var ENUM_STATE_FIPS = {
   "01": "AL",
   "02": "AK",
@@ -22141,9 +22151,9 @@ var ENUM_STATE_FIPS = {
   "56": "WY"
 };
 
-// src/components/database/building/BuildConus.ts
+// src/components/database/building/build-conus-table.ts
 var import_topojson_client = __toESM(require_topojson_client());
-var BuildConus = async () => {
+var BuildConusTable = async () => {
   const dbgTickA = performance.now();
   const { Database, Settings } = Bootstrap;
   const { GIS } = Settings.Integrations;
@@ -22154,7 +22164,7 @@ var BuildConus = async () => {
       Timeout: 5e3
     });
     if (cResponse.Error) {
-      return SetLog({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for conus download (Status: ${cResponse.StatusCode})` });
+      return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for conus download (Status: ${cResponse.StatusCode})` });
     }
     const cDatabase = JSON.parse(cResponse.Body);
     const cStates = (0, import_topojson_client.feature)(cDatabase, cDatabase.objects.states);
@@ -22191,7 +22201,7 @@ var BuildConus = async () => {
         geometry: JSON.stringify(geometry)
       });
     }
-    SetLog({ Message: ENUM_STRINGS.DATABASE.CONUS_BUILD.replace(/%s/g, String(cStateRows.length)).replace(/%d/g, String(cCountyRows.length)) });
+    Logger({ Message: ENUM_STRINGS.DATABASE.CONUS_BUILD.replace(/%s/g, String(cStateRows.length)).replace(/%d/g, String(cCountyRows.length)) });
     const callTransaction = Database.transaction((cEntries) => {
       for (const cEntry of cEntries) {
         ExecuteQuery({
@@ -22201,12 +22211,12 @@ var BuildConus = async () => {
       }
     });
     callTransaction([...cStateRows, ...cCountyRows]);
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildConus` });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildConusTable` });
   }
 };
 
-// src/components/database/building/BuildBroadcastify.ts
-var BuildBroadcastify = async () => {
+// src/components/database/building/build-broadcastify-table.ts
+var BuildBroadcastifyTable = async () => {
   const dbgTickA = performance.now();
   const { Database, Settings } = Bootstrap;
   const { Broadcastify } = Settings.Integrations;
@@ -22217,7 +22227,7 @@ var BuildBroadcastify = async () => {
       Timeout: 5e3
     });
     if (cResponse.Error) {
-      return SetLog({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for broadcastify download (Status: ${cResponse.StatusCode})` });
+      return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for broadcastify download (Status: ${cResponse.StatusCode})` });
     }
     const cBatch = [];
     const cDatabase = JSON.parse(cResponse.Body);
@@ -22232,7 +22242,7 @@ var BuildBroadcastify = async () => {
     });
     for (const cBroadcastify of cDatabase) {
       const { counties, state } = cBroadcastify;
-      SetLog({ Message: ENUM_STRINGS.DATABASE.BROADCASTIFY_BUILD.replace(/%s/g, String(counties.length)).replace(`%d`, String(state)) });
+      Logger({ Message: ENUM_STRINGS.DATABASE.BROADCASTIFY_BUILD.replace(/%s/g, String(counties.length)).replace(`%d`, String(state)) });
       for (const cCounty of counties) {
         const { county, feeds } = cCounty;
         for (const cFeed of feeds) {
@@ -22245,11 +22255,11 @@ var BuildBroadcastify = async () => {
       }
     }
     callTransaction(cBatch);
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildBroadcastify` });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildBroadcastifyTable` });
   }
 };
 
-// src/components/database/CreatePopulatedDatabase.ts
+// src/components/database/create-populated-database.ts
 var CreatePopulatedDatabase = async () => {
   const dbgTickA = performance.now();
   const { DB_STRINGS } = ENUM_STRINGS;
@@ -22264,7 +22274,7 @@ var CreatePopulatedDatabase = async () => {
   const cTables = [stanzas, shapefiles, conus, population, active, feeds];
   const cMissingTables = cTables.some((table) => table.length === 0);
   if (cMissingTables) {
-    SetLog({ Message: ENUM_STRINGS.DATABASE.BUILDING });
+    Logger({ Message: ENUM_STRINGS.DATABASE.BUILDING });
     await Promise.all([
       await ExecuteQuery({ Query: DB_STRINGS.CREATE.STANZA }),
       await ExecuteQuery({ Query: DB_STRINGS.CREATE.SHAPEFILE }),
@@ -22277,434 +22287,184 @@ var CreatePopulatedDatabase = async () => {
     ]);
   }
   await Promise.all([
-    await BuildShapefiles(),
-    await BuildPopulation(),
-    await BuildConus(),
-    await BuildBroadcastify()
+    await BuildShapefilesTable(),
+    await BuildPopulationTable(),
+    await BuildConusTable(),
+    await BuildBroadcastifyTable()
   ]);
   if (cMissingTables) {
-    SetLog({ Message: ENUM_STRINGS.DATABASE.BUILD_COMPLETE });
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreatePopulatedDatabase` });
+    Logger({ Message: ENUM_STRINGS.DATABASE.BUILD_COMPLETE });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreatePopulatedDatabase` });
   }
 };
 
-// src/components/utilities/SetSleep.ts
-var SetSleep = async ({ Timeout }) => {
-  return new Promise((resolve6) => {
-    setTimeout(resolve6, Timeout);
-  });
+// src/components/utilities/debug-console.ts
+var HB = {
+  Start: performance.now(),
+  HBInterval: 100,
+  NextHB: performance.now() + 100,
+  LastHB: performance.now(),
+  HBMissed: 0
 };
-
-// src/enums/RegularExpressions.ts
-var ENUM_REGULAR_EXPRESSIONS = {
-  Location: new RegExp(/^([A-Za-z.\-' ]+),\s*([A-Z]{2})$/),
-  VTEC: new RegExp(`[OTEX].(NEW|CON|EXT|EXA|EXB|UPG|CAN|EXP|COR|ROU).[A-Z]{4}.[A-Z]{2}.[WAYSFON].[0-9]{4}.[0-9]{6}T[0-9]{4}Z-[0-9]{6}T[0-9]{4}Z`, "g"),
-  HVTEC: new RegExp(`[a-zA-Z0-9]{4}.[A-Z0-9].[A-Z]{2}.[0-9]{6}T[0-9]{4}Z.[0-9]{6}T[0-9]{4}Z.[0-9]{6}T[0-9]{4}Z.[A-Z]{2}`, "imu"),
-  OFFICE: new RegExp(`[A-Z0-9]{6}\\s[A-Z]{4}\\s\\d{6}`, "imu"),
-  UGC_PT1: new RegExp(`(\\w{2}[CZ](\\d{3}((-|>)\\s?(\\n\\n)?))+)`, "imu"),
-  UGC_PT2: new RegExp(`(\\d{6}(-|>)\\s?(\\n\\n)?)`, "imu"),
-  UGC_PT3: new RegExp(`\\b(\\d{6})-`, "imu"),
-  HEADLINE_INDEX: new RegExp(`(?:^|\\r?\\n)\\.[A-Z][A-Z .-]*(?:\\r?\\n|$)`, "imu"),
-  UGC_INDEX: new RegExp(`\\r?\\n[A-Z]{2}[CZ]\\d{3}(?:>|-|$)`, "imu"),
-  TEXT_EXPIRY: new RegExp(`\\b\\d{6}Z\\s*-\\s*(\\d{6})Z\\b`, "imu"),
-  POLYGON_INDEX: new RegExp(`LAT\\.{3}LON\\s+([\\s\\S]*?)(?=\\r?\\n\\s*\\r?\\n\\s*[A-Z]|\\r?\\n\\s*\\/\\*|$)`, "imu"),
-  POLYGON_COORDINATES: new RegExp(`(\\d{4,8})`, "g"),
-  DATE: new RegExp(`\\d{3,4}\\s*(AM|PM)?\\s*[A-Z]{2,4}\\s+[A-Z]{3,}\\s+[A-Z]{3,}\\s+\\d{1,2}\\s+\\d{4}`, "gim")
-};
-
-// src/enums/products/LegacyAWIPS.ts
-var ENUM_LEGACY_AWIPS = {
-  ABV: `Rawinsonde Data Above 100 Millibars`,
-  ADA: `Alarm Alert Administrative Message`,
-  ADM: `Alert Administrative Message`,
-  ADR: `NWS Administrative Message`,
-  ADV: `Space Environment Advisory`,
-  AFD: `Area Forecast Discussion`,
-  AFM: `Area Forecast Matrices`,
-  AFP: `Area Forecast Product`,
-  AFW: `Fire Weather Matrix`,
-  AGF: `Agricultural Forecast`,
-  AGO: `Agricultural Observations`,
-  ALT: `Space Environment Alert`,
-  AQA: `Air Quality Alert`,
-  AQI: `Air Quality Index Statement`,
-  ASA: `Air Stagnation Advisory`,
-  AVA: `Avalanche Watch`,
-  AVG: `Avalanche Weather Guidance`,
-  AVW: `Avalanche Warning`,
-  AWO: `Area Weather Outlook`,
-  AWS: `Area Weather Summary`,
-  AWU: `Area Weather Update`,
-  AWW: `Airport Weather Warning`,
-  BLU: `Blue Alert`,
-  BOY: `Buoy Report`,
-  BRG: `Coast Guard Observations`,
-  BRT: `Hourly Roundup for Weather Radio`,
-  CAE: `Child Abduction Emergency`,
-  CCF: `Coded City Forecast`,
-  CDW: `Civil Danger Warning`,
-  CEM: `Civil Emergency Message`,
-  CF6: `Monthly Daily Climate Data`,
-  CFP: `Convective Forecast Product`,
-  CFW: `Coastal Flood Warnings, Watches, and Statements`,
-  CGR: `Coast Guard Surface Report`,
-  CHG: `Computer Hurricane Guidance`,
-  CLA: `Climatological Report Annual`,
-  CLI: `Climatological Report Daily`,
-  CLM: `Climatological Report Monthly`,
-  CLQ: `Climatological Report Quarterly`,
-  CLS: `Climatological Report Seasonal`,
-  CLT: `Climate Report`,
-  TST: `Test Product`,
-  CMM: `Coded Climatological Monthly Means`,
-  COD: `Coded Analysis and Forecasts`,
-  CPF: `Great Lakes Port Forecast`,
-  CUR: `Space Environment Products Routine`,
-  CWA: `Center Weather Advisory`,
-  CWF: `Coastal Waters Forecast`,
-  CWS: `Center Weather Statement`,
-  DAY: `Space Environment Product Daily`,
-  DDO: `Daily Dispersion Outlook`,
-  DGT: `Drought Information Statement`,
-  DMO: `Practice Demo Warning`,
-  DSA: `Unnumbered Depression Advisory`,
-  DSM: `ASOS Daily Summary`,
-  DSW: `Dust Storm Warning`,
-  EFP: `Extended Forecast (3 to 5 Day)`,
-  EOL: `Six to Ten Day Weather Outlook (Local)`,
-  EQI: `Tsunami Bulletin`,
-  EQR: `Earthquake Report`,
-  EQW: `Earthquake Warning`,
-  ESF: `Flood Potential Outlook`,
-  ESG: `Extended Streamflow Guidance`,
-  ESP: `Extended Streamflow Prediction`,
-  ESS: `Water Supply Outlook`,
-  EVI: `Evacuation Immediate`,
-  EWW: `Extreme Wind Warning`,
-  FA0: `Aviation Area Forecast (Pacific)`,
-  FA1: `Aviation Area Forecast (Northeast)`,
-  FA2: `Aviation Area Forecast (Southeast)`,
-  FA3: `Aviation Area Forecast (North Central)`,
-  FA4: `Aviation Area Forecast (South Central)`,
-  FA5: `Aviation Area Forecast (Rocky Mountains)`,
-  FA6: `Aviation Area Forecast (West Coast)`,
-  FA7: `Aviation Area Forecast (Juneau, AK)`,
-  FA8: `Aviation Area Forecast (Anchorage, AK)`,
-  FA9: `Aviation Area Forecast (Fairbanks, AK)`,
-  FD0: `Winds Aloft Forecast (24-Hour High Altitude)`,
-  FD1: `Winds Aloft Forecast (6-Hour)`,
-  FD2: `Winds Aloft Forecast (12-Hour)`,
-  FD3: `Winds Aloft Forecast (24-Hour)`,
-  FD4: `Winds Aloft Forecast`,
-  FD5: `Winds Aloft Forecast`,
-  FD6: `Winds Aloft Forecast`,
-  FD7: `Winds Aloft Forecast`,
-  FD8: `Winds Aloft Forecast (6-Hour High Altitude)`,
-  FD9: `Winds Aloft Forecast (12-Hour High Altitude)`,
-  FDI: `Fire Danger Indices`,
-  FFA: `Flash Flood Watch`,
-  FFG: `Mesoscale Precipitation Discussion`,
-  FFP: `Forecast Product`,
-  FFH: `Headwater Guidance`,
-  FFS: `Flash Flood Statement`,
-  FFW: `Flash Flood Warning`,
-  FLN: `National Flood Summary`,
-  FLS: `Flood Statement`,
-  FLW: `Flood Warning`,
-  FOF: `Upper Wind Fallout Forecast`,
-  FRW: `Fire Warning`,
-  FSH: `Marine Fisheries Service Message`,
-  FTM: `Radar Outage Notification`,
-  FTP: `Temp POP Guidance`,
-  FWA: `Fire Weather Administrative Message`,
-  FWD: `Fire Weather Outlook Discussion`,
-  FWF: `Fire Weather Forecast`,
-  FWL: `Land Management Forecast`,
-  FWM: `Miscellaneous Fire Weather Product`,
-  FWN: `Fire Weather Notification`,
-  FWO: `Fire Weather Observation`,
-  FWS: `Fire Weather Spot Forecast`,
-  FZL: `Freezing Level Data`,
-  GLF: `Great Lakes Forecast`,
-  GLS: `Great Lakes Storm Summary`,
-  GRE: `Green`,
-  HD1: `RFC QPF Data Product`,
-  HD2: `RFC QPF Data Product`,
-  HD3: `RFC QPF Data Product`,
-  HD4: `RFC QPF Data Product`,
-  HD7: `RFC QPF Data Product`,
-  HD8: `RFC QPF Data Product`,
-  HD9: `RFC QPF Data Product`,
-  HLS: `Hurricane Local Statement`,
-  HMD: `Hydrometeorological Discussion`,
-  HML: `AHPS XML Product`,
-  HMW: `Hazardous Materials Warning`,
-  HP1: `RFC QPF Verification Product`,
-  HP2: `RFC QPF Verification Product`,
-  HP3: `RFC QPF Verification Product`,
-  HP4: `RFC QPF Verification Product`,
-  HP5: `RFC QPF Verification Product`,
-  HP6: `RFC QPF Verification Product`,
-  HP7: `RFC QPF Verification Product`,
-  HP8: `RFC QPF Verification Product`,
-  HRR: `Weather Roundup`,
-  HSF: `High Seas Forecast`,
-  HWO: `Hazardous Weather Outlook`,
-  HWR: `Hourly Weather Roundup`,
-  HYD: `Daily Hydrometeorological Products`,
-  HYM: `Monthly Hydrometeorological Product`,
-  ICE: `Ice Forecast`,
-  IDM: `Ice Drift Vectors`,
-  INI: `Administrative Message`,
-  IOB: `Ice Observation`,
-  KPA: `Keep Alive Message`,
-  LAE: `Local Area Emergency`,
-  LCD: `Preliminary Local Climatological Data`,
-  LCO: `Local Cooperative Observation`,
-  LEW: `Law Enforcement Warning`,
-  LFP: `Local Forecast`,
-  LKE: `Lake Stages`,
-  LLS: `Low Level Sounding`,
-  LOW: `Low Temperatures`,
-  LSR: `Local Storm Report`,
-  LTG: `Lightning Data`,
-  MAN: `Rawinsonde Mandatory Levels`,
-  MAP: `Mean Areal Precipitation`,
-  MAW: `Amended Marine Forecast`,
-  MFM: `Marine Forecast Matrix`,
-  MIM: `Marine Interpretation Message`,
-  MIS: `Miscellaneous Local Product`,
-  MOB: `Marine Observations`,
-  MON: `Space Environment Product Monthly`,
-  MRP: `Marine Product Techniques Development`,
-  MSM: `ASOS Monthly Summary Message`,
-  MTR: `METAR Observation`,
-  MTT: `METAR Test Message`,
-  MVF: `Marine Verification Coded Message`,
-  MWS: `Marine Weather Statement`,
-  MWW: `Marine Weather Message`,
-  NOU: `Weather Reconnaissance Flights`,
-  NOW: `Short-Term Forecast`,
-  NOX: `Data Management Message`,
-  NPW: `Non-Precipitation Warning`,
-  NSH: `Nearshore Marine Forecast`,
-  NUW: `Nuclear Power Plant Warning`,
-  NWR: `NOAA Weather Radio Forecast`,
-  OAV: `Other Aviation Products`,
-  OBS: `Observations`,
-  OFA: `Offshore Aviation Forecast`,
-  OFF: `Offshore Forecast`,
-  OMR: `Other Marine Products`,
-  OPU: `Other Public Products`,
-  OSO: `Other Surface Observations`,
-  OSW: `Ocean Surface Winds`,
-  OUA: `Other Upper Air Data`,
-  OZF: `Zone Forecast`,
-  PFM: `Point Forecast Matrices`,
-  PFW: `Fire Weather Point Forecast Matrices`,
-  PLS: `Plain Language Ship Report`,
-  PMD: `Prognostic Meteorological Discussion`,
-  PNS: `Public Information Statement`,
-  POE: `Probability of Exceedance`,
-  PRB: `Heat Index Forecast Tables`,
-  PRC: `Pilot Report Collective`,
-  PRE: `Preliminary Forecasts`,
-  PSH: `Post-Storm Hurricane Report`,
-  PTS: `Probabilistic Outlook Points`,
-  AAG: `Aviation Area Forecast`,
-  PWO: `Public Severe Weather Outlook`,
-  PWS: `Tropical Cyclone Probabilities`,
-  QPF: `Quantitative Precipitation Forecast`,
-  QPS: `Quantitative Precipitation Statement`,
-  RDF: `Revised Digital Forecast`,
-  REC: `Recreational Report`,
-  RER: `Record Report`,
-  RET: `EAS Activation Request`,
-  RFD: `Rangeland Fire Danger Forecast`,
-  RFI: `RFI Observation`,
-  RFR: `Route Forecast`,
-  RFW: `Red Flag Warning`,
-  RHW: `Radiological Hazard Warning`,
-  RMT: `Required Monthly Test`,
-  RNS: `Rain Information Statement`,
-  RR1: `Hydro-Met Data Report Part 1`,
-  RR2: `Hydro-Met Data Report Part 2`,
-  RR3: `Hydro-Met Data Report Part 3`,
-  RR4: `Hydro-Met Data Report Part 4`,
-  RR5: `Hydro-Met Data Report Part 5`,
-  RR6: `Hydro-Met Data Report Part 6`,
-  RR7: `Hydro-Met Data Report Part 7`,
-  RR8: `Hydro-Met Data Report Part 8`,
-  RR9: `Hydro-Met Data Report Part 9`,
-  RRA: `Automated Hydrologic Observation Report`,
-  RRM: `Miscellaneous Hydrologic Data`,
-  RRS: `HADS Data`,
-  RRY: `ASOS Hourly Test Message`,
-  RSD: `Daily SNOTEL Data`,
-  RSM: `Monthly SNOTEL Data`,
-  RTP: `Regional Temperature and Precipitation Table`,
-  RVA: `River Summary`,
-  RVD: `Daily River Forecast`,
-  RVF: `River Forecast`,
-  RVI: `River Ice Statement`,
-  RVM: `Miscellaneous River Product`,
-  RVR: `River Recreation Statement`,
-  RVS: `River Statement`,
-  RWR: `Regional Weather Roundup`,
-  RWS: `Regional Weather Summary`,
-  RWT: `Required Weekly Test`,
-  SAB: `Special Avalanche Bulletin`,
-  SAF: `Agricultural Weather Forecast`,
-  SAG: `Snow Avalanche Guidance`,
-  SAT: `APT Prediction`,
-  SAW: `Preliminary Notice of Watch`,
-  SCC: `Storm Summary`,
-  SCD: `Supplementary Climatological Data`,
-  SCN: `Soil Climate Analysis Network`,
-  SCP: `Satellite Cloud Product`,
-  SCS: `Selected Cities Summary`,
-  SDO: `Supplementary Data Observation`,
-  SDS: `Special Dispersion Statement`,
-  SEL: `Severe Local Storm Watch`,
-  SEV: `SPC Watch Point Information`,
-  SFP: `State Forecast`,
-  SFT: `Tabular State Forecast`,
-  SGL: `Rawinsonde Significant Levels`,
-  SHP: `Surface Ship Report`,
-  SIG: `International SIGMET`,
-  SIM: `Satellite Interpretation Message`,
-  SLS: `Severe Local Storm Outline`,
-  SMF: `Smoke Management Weather Forecast`,
-  SMW: `Special Marine Warning`,
-  SOO: `Science Operations Officer Product`,
-  SPE: `Satellite Precipitation Estimates`,
-  SPF: `Storm Strike Probability Bulletin`,
-  SPS: `Special Weather Statement`,
-  SPW: `Shelter in Place Warning`,
-  SQW: `Snow Squall Warning`,
-  SRD: `Surf Discussion`,
-  SRF: `Surf Forecast`,
-  SRG: `Soaring Guidance`,
-  SSM: `Synoptic Surface Observation`,
-  STA: `Weather Statistical Summary`,
-  STD: `Satellite Tropical Disturbance Summary`,
-  STO: `Road Condition Report`,
-  STP: `State Temperature and Precipitation Table`,
-  STQ: `Spot Forecast Request`,
-  SUM: `Space Weather Message`,
-  SVR: `Severe Thunderstorm Warning`,
-  SVS: `Severe Weather Statement`,
-  SWOMCD: `Mesoscale Discussion`,
-  SWODY1: `Storm Prediction Center Day 1 Outlook`,
-  SWODY2: `Storm Prediction Center Day 2 Outlook`,
-  SWODY3: `Storm Prediction Center Day 3 Outlook`,
-  SWOD48: `Storm Prediction Center Day 4 to 8 Outlook`,
-  SWS: `State Weather Summary`,
-  SYN: `Regional Weather Synopsis`,
-  TAF: `Terminal Aerodrome Forecast`,
-  TAP: `Terminal Alerting Products`,
-  TAV: `Travelers Forecast Table`,
-  TCA: `Tropical Cyclone Advisory`,
-  TCD: `Tropical Cyclone Discussion`,
-  TCE: `Tropical Cyclone Position Estimate`,
-  TCM: `Tropical Cyclone Marine Aviation Advisory`,
-  TCP: `Tropical Cyclone Advisory`,
-  TCS: `Satellite Tropical Cyclone Summary`,
-  TCU: `Tropical Cyclone Update`,
-  TCV: `Tropical Cyclone Break Points`,
-  TIB: `Tsunami Bulletin`,
-  TID: `Tide Report`,
-  TMA: `Tsunami Tide Seismic Acknowledgement`,
-  TOE: `Telephone Outage Emergency`,
-  TOR: `Tornado Warning`,
-  TPT: `Temperature Precipitation Table`,
-  TSU: `Tsunami Information Statement`,
-  TUV: `Ultraviolet Index`,
-  TVL: `Travelers Forecast`,
-  TWB: `Transcribed Weather Broadcast`,
-  TWD: `Tropical Weather Discussion`,
-  TWO: `Tropical Weather Outlook`,
-  TWS: `Tropical Weather Summary`,
-  URN: `Aircraft Reconnaissance`,
-  UVI: `Ultraviolet Index`,
-  VAA: `Volcanic Activity Advisory`,
-  VER: `Forecast Verification Statistics`,
-  VFT: `TAF Verification Product`,
-  VOW: `Volcano Warning`,
-  WA0: `AIRMET Pacific`,
-  WA1: `AIRMET Northeast`,
-  WA2: `AIRMET Southeast`,
-  WA3: `AIRMET North Central`,
-  WA4: `AIRMET South Central`,
-  WA5: `AIRMET Rocky Mountains`,
-  WA6: `AIRMET West Coast`,
-  WA7: `AIRMET Juneau, AK`,
-  WA8: `AIRMET Anchorage, AK`,
-  WA9: `AIRMET Fairbanks, AK`,
-  WAR: `Space Environment Warning`,
-  WAT: `Space Environment Watch`,
-  WCN: `Weather Watch Clearance Notification`,
-  WCR: `Weekly Weather and Crop Report`,
-  WDA: `Weekly Data for Agriculture`,
-  WDU: `Warning Decision Update`,
-  WEK: `Space Environment Product Weekly`,
-  WOU: `Watch Outline Update`,
-  WS1: `SIGMET Northeast`,
-  WS2: `SIGMET Southeast`,
-  WS3: `SIGMET North Central`,
-  WS4: `SIGMET South Central`,
-  WS5: `SIGMET Rocky Mountains`,
-  WS6: `SIGMET West Coast`,
-  WST: `Tropical Cyclone SIGMET`,
-  WSV: `Volcanic Activity SIGMET`,
-  WSW: `Winter Weather Warning`,
-  WWA: `Watch Status Report`,
-  WWP: `Watch Probabilities`,
-  ZFP: `Zone Forecast Product`,
-  FHMSUM: `Meteorological Observations`,
-  FOPNW: `National Flood Outlook`,
-  TSTHEB: `Redundant Test Message`,
-  "3HRCON": `3-Hour Convective Outlook`
-};
-
-// src/components/events/managers/GetStanzaType.ts
-var GetStanzaType = ({ Attributes }) => {
-  if (!Attributes.awipsid) {
-    return {
-      LegacyAWIPS: Attributes.awipsid,
-      ID: Attributes.awipsid,
-      Product: null,
-      Discovered: false
-    };
+var ConstructDebugConsole = () => {
+  const { DebugConsole } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+  const { Version } = Bootstrap;
+  if (!DebugConsole) {
+    return;
   }
-  for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
-    if (Attributes.awipsid.startsWith(cPrefix)) {
-      return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true };
+  const callFormatBytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const callFormatDuration = (duration) => `${(duration / 1e3).toFixed(1)}s`;
+  const callFormatLine = (content) => `\u2502 ${content.padEnd(panelWidth - 4)} \u2502`;
+  const cNow = performance.now();
+  const cMissed = Math.floor(Math.max(0, cNow - HB.NextHB) / HB.HBInterval);
+  const cMillisecondsMissed = cMissed * HB.HBInterval;
+  const cMemory = process.memoryUsage();
+  const cStatus = cMissed > 0 ? `${cMillisecondsMissed.toFixed(0)} ms missed` : "OK";
+  HB.HBMissed += cMillisecondsMissed;
+  HB.LastHB = cNow;
+  HB.NextHB += (cMissed + 1) * HB.HBInterval;
+  const panelWidth = 125;
+  const nextHeartbeatDelay = Math.max(0, HB.NextHB - performance.now());
+  const nextHeartbeat = nextHeartbeatDelay.toFixed(0);
+  console.clear();
+  console.log([
+    `\u250C\u2500 @atmosx/event-product-parser [v${Version}] ${"\u2500".repeat(panelWidth - 14)}\u2510`,
+    callFormatLine(`STATUS  ${cStatus}`),
+    callFormatLine(`UPTIME  ${callFormatDuration(process.uptime() * 1e3)}    ELAPSED  ${(cNow - HB.Start).toFixed(0)} ms`),
+    callFormatLine(`HEAP    ${callFormatBytes(cMemory.heapUsed)} / ${callFormatBytes(cMemory.heapTotal)}    RSS  ${callFormatBytes(cMemory.rss)}`),
+    callFormatLine(`MILLISECONDS MISSED  ${HB.HBMissed.toFixed(0)} ms    NEXT CHECK  ${nextHeartbeat} ms`),
+    `\u2514${"\u2500".repeat(panelWidth - 2)}\u2518`
+  ].join("\n"));
+  setTimeout(ConstructDebugConsole, nextHeartbeatDelay);
+};
+
+// src/components/utilities/construct-class-timer.ts
+function ConstructClassTimer(Target, Context2) {
+  return function(...args) {
+    const cStart = performance.now();
+    try {
+      return Target.apply(this, args);
+    } finally {
+      const dbgTickA = performance.now() - cStart;
+      const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+      Logger({ Type: `DEBUG`, Message: `[${(Math.round(dbgTickA * 100) / 100).toFixed(1)}ms] ${String(Context2.name)} ${DebugArguments ? `(${JSON.stringify(args)})` : ``}` });
     }
-  }
-  return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
+  };
+}
+
+// src/components/exports/get-distance-from.exports.ts
+var GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }) => {
+  const { Latitude: LatA, Longitude: LonA } = CoordinatesA;
+  const { Latitude: LatB, Longitude: LonB } = CoordinatesB;
+  const cRadius = Units === "kilometers" ? 6371 : 3958.8;
+  const cLatDiff = (LatB - LatA) * (Math.PI / 180);
+  const cLonDiff = (LonB - LonA) * (Math.PI / 180);
+  const cHaversineFormula = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) + Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) * Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
+  const cAngle = 2 * Math.atan2(Math.sqrt(cHaversineFormula), Math.sqrt(1 - cHaversineFormula));
+  const cCalculedDistance = cRadius * cAngle;
+  return cCalculedDistance;
 };
 
-// src/components/events/managers/ValidateStanza.ts
-var ValidateStanza = ({ Stanza }) => {
-  const { children: children2, attrs } = Stanza?.getChild(`x`) ?? {};
-  if (!children2 || !attrs?.awipsid) return null;
-  const cAttributes = attrs;
-  const cMessage = unescape(children2?.[0]);
-  const cCAPSignature = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
-  const cVTECSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
-  const cUGCSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
-  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
-  if (!Product) return null;
+// src/components/exports/get-nearest-city.exports.ts
+var GetNearestCity = ({ Coordinates, Radius }) => {
+  const { Latitude, Longitude } = Coordinates;
+  const cScaleLatMildes = Radius / 69;
+  const cScaleLonMoiles = Radius / (69 * Math.cos(Latitude * (Math.PI / 180)));
+  const cQuery = ExecuteQuery({
+    Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP,
+    Parameters: [
+      Latitude - cScaleLatMildes,
+      Latitude + cScaleLatMildes,
+      Longitude - cScaleLonMoiles,
+      Longitude + cScaleLonMoiles,
+      Latitude,
+      Latitude,
+      Longitude,
+      Longitude
+    ]
+  });
+  const cDistanceFrom = GetDistanceFrom({
+    CoordinatesA: { Latitude, Longitude },
+    CoordinatesB: { Latitude: cQuery?.[0]?.Latitude ?? 0, Longitude: cQuery?.[0]?.Longitude ?? 0 },
+    Units: "miles"
+  });
   return {
-    Message: cMessage,
-    Attributes: cAttributes,
-    Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
-    StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
+    Distance: cDistanceFrom ?? null,
+    ...cQuery?.[0] ?? null
   };
 };
 
-// src/enums/properties/CapKeys.ts
+// src/components/exports/manage-tracking-node.exports.ts
+var ManageTrackingNode = ({ Identifier, Coordinates, Delete }) => {
+  const { Latitude, Longitude } = Coordinates;
+  const { Name, State, County, Population } = GetNearestCity({ Coordinates, Radius: 25 });
+  const cTrackingNodes = Bootstrap.CacheControl.Manager.Nodes;
+  const cNode = cTrackingNodes.features.find((lNode) => lNode.properties.identifier === Identifier);
+  const cIndex = cTrackingNodes.features.indexOf(cNode);
+  const cLoationString = `${Name ?? `---`}, ${County ?? `---`}, ${State ?? `---`}, ${Population ?? `---`}`;
+  if (Delete && cNode) {
+    cTrackingNodes.features.splice(cIndex, 1);
+    return Logger({
+      Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_DELETED.replace(/%s/g, Identifier),
+      Event: `onTrackingNodeDeleted`,
+      Metadata: {
+        Action: `Deleted`,
+        Identifier,
+        Node: cNode
+      }
+    });
+  }
+  if (cNode) {
+    cTrackingNodes.features[cIndex] = {
+      ...cNode,
+      geometry: {
+        type: `Point`,
+        coordinates: [Longitude, Latitude]
+      },
+      properties: {
+        ...cNode.properties,
+        city: Name ?? null,
+        state: State ?? null,
+        county: County ?? null,
+        population: Population ?? null
+      }
+    };
+    return Logger({
+      Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_UPDATED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
+      Event: `onTrackingNodeUpdated`,
+      Metadata: {
+        Action: `Updated`,
+        Identifier,
+        Node: cTrackingNodes.features[cIndex]
+      }
+    });
+  }
+  cTrackingNodes.features.push({
+    type: `Feature`,
+    geometry: {
+      type: `Point`,
+      coordinates: [Longitude, Latitude]
+    },
+    properties: {
+      identifier: Identifier,
+      city: Name ?? null,
+      state: State ?? null,
+      county: County ?? null,
+      population: Population ?? null
+    }
+  });
+  return Logger({
+    Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_ADDED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
+    Event: `onTrackingNodeAdded`,
+    Metadata: {
+      Action: `Added`,
+      Identifier,
+      Node: cTrackingNodes.features[cTrackingNodes.features.length - 1]
+    }
+  });
+};
+
+// src/enums/products/cap1.2/keys.enum.ts
 var ENUM_CAP_KEYS = [
   { Keys: ["identifier"], Path: "temp.id" },
   { Keys: ["VTEC"], Path: "temp.vtec" },
@@ -22728,21 +22488,7 @@ var ENUM_CAP_KEYS = [
   { Keys: ["flashflooddetection", "flooddetection"], Path: "properties.parameters.flood_indicator" }
 ];
 
-// src/components/utilities/ConstructClassTimer.ts
-function ConstructClassTimer(Target, Context2) {
-  return function(...args) {
-    const cStart = performance.now();
-    try {
-      return Target.apply(this, args);
-    } finally {
-      const dbgTickA = performance.now() - cStart;
-      const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round(dbgTickA * 100) / 100).toFixed(1)}ms] ${String(Context2.name)} ${DebugArguments ? `(${JSON.stringify(args)})` : ``}` });
-    }
-  };
-}
-
-// src/components/events/parsing/CommonAlertingProtocol.ts
+// src/components/events/parsing/common-alerting-protocol.parsing.ts
 var import_xml2js = __toESM(require_xml2js());
 var _GetPolygonGeojson_dec, _GetPropertyValues_dec, _GetFilteredMessage_dec, _GetXML2JSON_dec, _init;
 _GetXML2JSON_dec = [ConstructClassTimer], _GetFilteredMessage_dec = [ConstructClassTimer], _GetPropertyValues_dec = [ConstructClassTimer], _GetPolygonGeojson_dec = [ConstructClassTimer];
@@ -22838,7 +22584,24 @@ __decorateElement(_init, 1, "GetPropertyValues", _GetPropertyValues_dec, CommonA
 __decorateElement(_init, 1, "GetPolygonGeojson", _GetPolygonGeojson_dec, CommonAlertingProtocolParsing);
 __decoratorMetadata(_init, CommonAlertingProtocolParsing);
 
-// src/enums/products/VTECProducts.ts
+// src/enums/regex.enum.ts
+var ENUM_REGULAR_EXPRESSIONS = {
+  Location: new RegExp(/^([A-Za-z.\-' ]+),\s*([A-Z]{2})$/),
+  VTEC: new RegExp(`[OTEX].(NEW|CON|EXT|EXA|EXB|UPG|CAN|EXP|COR|ROU).[A-Z]{4}.[A-Z]{2}.[WAYSFON].[0-9]{4}.[0-9]{6}T[0-9]{4}Z-[0-9]{6}T[0-9]{4}Z`, "g"),
+  HVTEC: new RegExp(`[a-zA-Z0-9]{4}.[A-Z0-9].[A-Z]{2}.[0-9]{6}T[0-9]{4}Z.[0-9]{6}T[0-9]{4}Z.[0-9]{6}T[0-9]{4}Z.[A-Z]{2}`, "imu"),
+  OFFICE: new RegExp(`[A-Z0-9]{6}\\s[A-Z]{4}\\s\\d{6}`, "imu"),
+  UGC_PT1: new RegExp(`(\\w{2}[CZ](\\d{3}((-|>)\\s?(\\n\\n)?))+)`, "imu"),
+  UGC_PT2: new RegExp(`(\\d{6}(-|>)\\s?(\\n\\n)?)`, "imu"),
+  UGC_PT3: new RegExp(`\\b(\\d{6})-`, "imu"),
+  HEADLINE_INDEX: new RegExp(`(?:^|\\r?\\n)\\.[A-Z][A-Z .-]*(?:\\r?\\n|$)`, "imu"),
+  UGC_INDEX: new RegExp(`\\r?\\n[A-Z]{2}[CZ]\\d{3}(?:>|-|$)`, "imu"),
+  TEXT_EXPIRY: new RegExp(`\\b\\d{6}Z\\s*-\\s*(\\d{6})Z\\b`, "imu"),
+  POLYGON_INDEX: new RegExp(`LAT\\.{3}LON\\s+([\\s\\S]*?)(?=\\r?\\n\\s*\\r?\\n\\s*[A-Z]|\\r?\\n\\s*\\/\\*|$)`, "imu"),
+  POLYGON_COORDINATES: new RegExp(`(\\d{4,8})`, "g"),
+  DATE: new RegExp(`\\d{3,4}\\s*(AM|PM)?\\s*[A-Z]{2,4}\\s+[A-Z]{3,}\\s+[A-Z]{3,}\\s+\\d{1,2}\\s+\\d{4}`, "gim")
+};
+
+// src/enums/products/vtec/products.enum.ts
 var ENUM_VTEC_PRODUCTS = {
   "AF": "Ashfall",
   "AS": "Air Stagnation",
@@ -22903,7 +22666,7 @@ var ENUM_VTEC_PRODUCTS = {
   "ZY": "Freezing Spray"
 };
 
-// src/enums/products/VTECStatus.ts
+// src/enums/products/vtec/status.enum.ts
 var ENUM_VTEC_STATUS = {
   "NEW": "Issued",
   "CON": "Updated",
@@ -22917,7 +22680,7 @@ var ENUM_VTEC_STATUS = {
   "EXP": "Expired"
 };
 
-// src/enums/products/VTECActions.ts
+// src/enums/products/vtec/actions.enum.ts
 var ENUM_VTEC_ACTIONS = {
   "W": "Warning",
   "F": "Forecast",
@@ -22928,7 +22691,7 @@ var ENUM_VTEC_ACTIONS = {
   "S": "Statement"
 };
 
-// src/enums/products/VTECTypes.ts
+// src/enums/products/vtec/types.enum.ts
 var ENUM_VTEC_TYPES = {
   "O": "Operational Product",
   "T": "Test Product",
@@ -22936,7 +22699,7 @@ var ENUM_VTEC_TYPES = {
   "X": "Experimental Product (Non-Operational)"
 };
 
-// src/components/events/parsing/ValidTimeEventCode.ts
+// src/components/events/parsing/valid-time-event.parsing.ts
 var _GetExpiryDate_dec, _GetReferences_dec, _init2;
 _GetReferences_dec = [ConstructClassTimer], _GetExpiryDate_dec = [ConstructClassTimer];
 var ValidTimeEventCodeParsing = class {
@@ -23002,23 +22765,22 @@ __decorateElement(_init2, 1, "GetReferences", _GetReferences_dec, ValidTimeEvent
 __decorateElement(_init2, 1, "GetExpiryDate", _GetExpiryDate_dec, ValidTimeEventCodeParsing);
 __decoratorMetadata(_init2, ValidTimeEventCodeParsing);
 
-// src/components/utilities/GetHash.ts
+// src/components/utilities/get-sha256.ts
 var import_node_crypto = require("node:crypto");
-var GetHash = ({ Input, Salt = "" }) => {
+var GetSha256 = ({ Input, Salt = "" }) => {
   return (0, import_node_crypto.createHash)("sha256").update(Input + Salt).digest("hex");
 };
 
-// src/components/events/building/GetEventTracking.ts
-var GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }) => {
+// src/components/events/building/get-event-tracking.ts
+var GetEventTracking = ({ Type, Stanza, Properties, WMO, VTEC, ID }) => {
+  const cVTEC = Array.isArray(VTEC) ? VTEC?.[0]?.Tracking : VTEC?.Tracking;
+  const cWMO = Array.isArray(WMO) ? WMO?.[0] : WMO;
   if (Type === `CAP`) {
     if (VTEC) {
-      const cArray = Array.isArray(VTEC) ? VTEC[0]?.Raw : VTEC;
-      const cSplit = cArray.split(`.`);
-      return `${cSplit[2]}.${cSplit[3]}.${cSplit[4]}.${cSplit[5]}`;
+      return cVTEC;
     }
-    const cOffice = Office?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/);
-    const cAbbreviation = cOffice?.[2] ?? `---`;
-    const cHash = GetHash({ Input: JSON.stringify(Stanza ?? Properties) });
+    const cAbbreviation = cWMO?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/)?.[2] ?? `---`;
+    const cHash = GetSha256({ Input: JSON.stringify(Stanza ?? Properties) });
     return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
   }
   if (Type == `TEXT`) {
@@ -23032,16 +22794,16 @@ var GetEventTracking = ({ Type, Stanza, Properties, Office, VTEC, ID }) => {
     return `${abbreviation}.${ttaaii}.${id2.slice(-4).replace(`.`, ``) ?? "0"}`;
   }
   if (Type == `VTEC`) {
-    return Array.isArray(VTEC) ? VTEC[0]?.Tracking : null;
+    return cVTEC;
   }
 };
 
-// src/components/events/building/GetEventHeader.ts
+// src/components/events/building/get-event-header.ts
 var GetEventHeader = ({ Tracking }) => {
-  return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetHash({ Input: Tracking })}-ATMSX`.toUpperCase();
+  return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetSha256({ Input: Tracking })}-ATMSX`.toUpperCase();
 };
 
-// src/enums/properties/Offices.ts
+// src/enums/maps/forecast-offices.enum.ts
 var ENUM_FORECAST_OFFICES = {
   "KCYS": "Cheyenne, WY",
   "KJKL": "Jackson, KY",
@@ -23278,13 +23040,13 @@ var ENUM_FORECAST_OFFICES = {
   "PAJK": "Juneau, AK"
 };
 
-// src/enums/events/RegexEvents.ts
+// src/enums/ingestion/post-processing/regex-products.enum.ts
 var ENUM_REGEX_EVENTS = {
   FFG: [
-    { Match: /RAINFALL/i, Label: "Precipitation Mesoscale Discussion", Statement: false }
+    { Match: /MESOSCALE PRECIPITATION DISCUSSION/i, Label: "Precipitation Mesoscale Discussion", Statement: false }
   ],
   SWOMCD: [
-    { Match: /SEVERE\s+POTENTIAL/i, Label: "Mesoscale Discussion", Statement: false },
+    { Match: /MESOSCALE DISCUSSION/i, Label: "Mesoscale Discussion", Statement: false },
     { Match: /SNOW/i, Label: "Winter Discussion", Statement: false }
   ],
   SPS: [
@@ -23332,7 +23094,7 @@ var ENUM_REGEX_EVENTS = {
   ]
 };
 
-// src/components/events/parsing/TextProduct.ts
+// src/components/events/parsing/text-product.parsing.ts
 var _GetTextProductEvent_dec, _GetExpiry_dec, _GetDescription_dec, _GetPolygon_dec, _GetTextReference_dec, _init3;
 _GetTextReference_dec = [ConstructClassTimer], _GetPolygon_dec = [ConstructClassTimer], _GetDescription_dec = [ConstructClassTimer], _GetExpiry_dec = [ConstructClassTimer], _GetTextProductEvent_dec = [ConstructClassTimer];
 var TextProductParsing = class {
@@ -23484,21 +23246,21 @@ __decorateElement(_init3, 1, "GetExpiry", _GetExpiry_dec, TextProductParsing);
 __decorateElement(_init3, 1, "GetTextProductEvent", _GetTextProductEvent_dec, TextProductParsing);
 __decoratorMetadata(_init3, TextProductParsing);
 
-// src/components/geometry/GetUnionedPolygon.ts
+// src/components/geometry/get-unioned-polygon.ts
 var import_polygon_clipping = __toESM(require_polygon_clipping_cjs());
 var GetUnionedPolygon = ({ Polygons }) => {
   const dbgTickA = performance.now();
   if (!Polygons || Polygons.length == 0) return null;
   const cUnionFN = import_polygon_clipping.union;
   const cUnioned = cUnionFN(...Polygons);
-  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] GetUnionedPolygon` });
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] GetUnionedPolygon` });
   return {
     type: `MultiPolygon`,
     coordinates: cUnioned
   };
 };
 
-// src/components/events/parsing/GeographicalCode.ts
+// src/components/events/parsing/univeral-geographical-code.parsing.ts
 var import_node_crypto2 = require("node:crypto");
 var _GetLocationMetadata_dec, _GetPolygon_dec2, _GetExpiry_dec2, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec2, _init4;
 _GetReferences_dec2 = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec2 = [ConstructClassTimer], _GetPolygon_dec2 = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
@@ -23666,7 +23428,7 @@ __decorateElement(_init4, 1, "GetPolygon", _GetPolygon_dec2, GeographicalCodePar
 __decorateElement(_init4, 1, "GetLocationMetadata", _GetLocationMetadata_dec, GeographicalCodeParsing);
 __decoratorMetadata(_init4, GeographicalCodeParsing);
 
-// src/enums/properties/Tags.ts
+// src/enums/ingestion/post-processing/tags.enum.ts
 var ENUM_TAGS = {
   SEVERE_WEATHER: [
     { Match: /A Large And Extremely Dangerous Tornado/i, Label: "Large and Dangerous Tornado" },
@@ -23810,14 +23572,14 @@ var ENUM_TAGS = {
   ]
 };
 
-// src/components/events/building/GetEventTags.ts
+// src/components/events/building/get-event-tags.ts
 var GetEventTags = ({ Message }) => {
   return [...new Set(
     Object.values(ENUM_TAGS).flat().filter(({ Match }) => Match.test(Message)).map(({ Label }) => Label)
   )];
 };
 
-// src/components/events/building/GetStormMotion.ts
+// src/components/events/building/get-storm-motion.ts
 var GetStormMotion = ({ Message }) => {
   const cDirection = Message.replace(/\s+/g, " ").match(/moving\s+(north|south|east|west|northeast|northwest|southeast|southwest)\s+at\s+(\d+)\s+mph/i);
   if (cDirection) {
@@ -23826,14 +23588,14 @@ var GetStormMotion = ({ Message }) => {
   return null;
 };
 
-// src/components/events/building/GetEventOffice.ts
+// src/components/events/building/get-event-office.ts
 var GetEventOffice = ({ Attributes, WMO, VTEC }) => {
   const cOffice = VTEC != null ? VTEC?.Tracking?.split(`.`)[0] : Attributes?.cccc ?? (WMO != null ? Array.isArray(WMO) ? WMO?.[0] : WMO : null);
   const cName = ENUM_FORECAST_OFFICES?.[cOffice] ?? null;
   return { office: cOffice, name: cName };
 };
 
-// src/components/events/building/GetEventProperties.ts
+// src/components/events/building/get-event-properties.ts
 var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyValues }) => {
   const cTextProductParsing = new TextProductParsing({ Message });
   const cGeoParser = new GeographicalCodeParsing({ Message });
@@ -23925,8 +23687,8 @@ var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyVa
   return cProperties;
 };
 
-// src/components/utilities/GetWildcardSet.ts
-var GetWildcardSet = ({ Wildcards, Reference }) => {
+// src/components/utilities/get-wildcard.ts
+var GetWildcard = ({ Wildcards, Reference }) => {
   const cMatched = Wildcards.some((lPattern) => {
     if (!lPattern) return false;
     const cLowerP = lPattern.toLowerCase();
@@ -23941,30 +23703,30 @@ var GetWildcardSet = ({ Wildcards, Reference }) => {
   return cMatched;
 };
 
-// src/components/events/building/GetEventTheme.ts
+// src/components/events/building/get-event-theme.ts
 var GetEventTheme = ({ Event }) => {
   const { Themes } = Bootstrap.Settings.GlobalSettings;
-  return Themes.find((lTheme) => GetWildcardSet({ Wildcards: [lTheme.Event], Reference: Event }))?.RGB ?? `rgb(56, 72, 88)`;
+  return Themes.find((lTheme) => GetWildcard({ Wildcards: [lTheme.Event], Reference: Event }))?.RGB ?? `rgb(56, 72, 88)`;
 };
 
-// src/components/events/products/CommonAlertingProtocol.ts
+// src/components/events/products/common-alerting-protocol.ts
 var IngestProduct = async (Stanza) => {
   let lProducts = [];
   const cParsing = new CommonAlertingProtocolParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
-  const cMessages = Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
+  const cGeoJSON = Stanza.Message?.startsWith(`{`) && Stanza.Message?.endsWith(`}`) && JSON.parse(Stanza.Message)?.type === `FeatureCollection`;
+  const cMessages = !cGeoJSON ? Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25) : Object.values(JSON.parse(Stanza.Message).features);
   if (!cMessages?.length) return;
   for (const cMessage of cMessages) {
-    const cFilter = cParsing.GetFilteredMessage({ Message: cMessage });
-    const cXML2JSON = await cParsing.GetXML2JSON({ Message: cFilter });
+    const cFilter = !cGeoJSON ? cParsing.GetFilteredMessage({ Message: String(cMessage) }) : cMessage;
+    const cXML2JSON = !cGeoJSON ? await cParsing.GetXML2JSON({ Message: String(cFilter) }) : cMessage;
     const cPropertyValues = cParsing.GetPropertyValues({ JSON: cXML2JSON });
     const { temp, properties } = cPropertyValues;
     const { event, status, issued, expires, geography, description } = properties;
     const { zones, wmo } = geography;
     const { id: id2, vtec } = temp;
-    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true });
-    const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
-    const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
+    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: String(vtec), ReturnOne: true });
+    const cTracking = GetEventTracking({ Type: `CAP`, Stanza, ID: String(id2), VTEC: cVTECRefs, WMO: String(wmo) });
     const cHeader = GetEventHeader({ Tracking: cTracking });
     const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
     lProducts.push({
@@ -23978,7 +23740,7 @@ var IngestProduct = async (Stanza) => {
         expires: expires ?? null,
         description: description ?? null,
         theme: GetEventTheme({ Event: event }),
-        source: ENUM_STRINGS.PRODUCT_TYPES.CAP,
+        source: !cGeoJSON ? ENUM_STRINGS.PRODUCT_TYPES.CAP : ENUM_STRINGS.PRODUCT_TYPES.API,
         ...cProperties,
         components: {
           vtec: cVTECRefs ?? null,
@@ -23995,52 +23757,8 @@ var IngestProduct = async (Stanza) => {
   return lProducts;
 };
 
-// src/components/events/products/GeoJSON.ts
+// src/components/events/products/text-product.ts
 var IngestProduct2 = async (Stanza) => {
-  let lProducts = [];
-  const cCapParser = new CommonAlertingProtocolParsing({});
-  const cValidTimeParsing = new ValidTimeEventCodeParsing({});
-  for (const cFeature of Object.values(JSON.parse(Stanza.Message).features)) {
-    const cPropertyValues = cCapParser.GetPropertyValues({ JSON: cFeature });
-    const { temp, properties } = cPropertyValues;
-    const { event, status, issued, expires, geography, description } = properties;
-    const { zones, wmo } = geography;
-    const { id: id2, vtec } = temp;
-    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: vtec?.[0], ReturnOne: true });
-    const cOffice = GetEventOffice({ WMO: wmo?.[0], VTEC: cVTECRefs }).office;
-    const cTracking = cVTECRefs ? cVTECRefs.Tracking : GetEventTracking({ Type: `CAP`, Stanza, ID: id2, Office: cOffice });
-    const cHeader = GetEventHeader({ Tracking: cTracking });
-    const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    lProducts.push({
-      type: `Feature`,
-      geometry: null,
-      properties: {
-        event: event ?? null,
-        parent: event ?? null,
-        status: status ?? null,
-        issued: issued ?? null,
-        expires: expires ?? null,
-        description: description ?? null,
-        theme: GetEventTheme({ Event: event }),
-        source: ENUM_STRINGS.PRODUCT_TYPES.API,
-        ...cProperties,
-        components: {
-          vtec: cVTECRefs ?? null,
-          ugc: zones?.join(`, `) ?? null,
-          tracking: cTracking,
-          header: cHeader
-        },
-        tracking: {},
-        history: [],
-        attachments: []
-      }
-    });
-  }
-  return lProducts;
-};
-
-// src/components/events/products/Text.ts
-var IngestProduct3 = async (Stanza) => {
   let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cTextParser = new TextProductParsing({});
@@ -24082,8 +23800,8 @@ var IngestProduct3 = async (Stanza) => {
   return lProducts;
 };
 
-// src/components/events/products/ValidTimeCode.ts
-var IngestProduct4 = async (Stanza) => {
+// src/components/events/products/valid-time-event.ts
+var IngestProduct3 = async (Stanza) => {
   let lProducts = [];
   const cGeoParser = new GeographicalCodeParsing({});
   const cValidTimeParsing = new ValidTimeEventCodeParsing({});
@@ -24096,7 +23814,7 @@ var IngestProduct4 = async (Stanza) => {
     const cIssuance = new Date(Attributes.issue);
     for (const cVTEC of Object.values(cVTECRefs)) {
       const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
-      const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, ID: cVTEC.Raw });
+      const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, VTEC: cVTEC });
       const cHeader = GetEventHeader({ Tracking: cTracking });
       lProducts.push({
         type: `Feature`,
@@ -24126,9 +23844,10 @@ var IngestProduct4 = async (Stanza) => {
   return lProducts;
 };
 
-// src/components/events/managers/FilterStanza.ts
-var FilterStanza = ({ StanzaProduct, StanzaID }) => {
+// src/components/events/filters/get-filtered-stanza.ts
+var GetFilteredStanza = ({ StanzaProduct, StanzaID, Cap }) => {
   const dbgTickA = performance.now();
+  const { EnableCAP } = Bootstrap.Settings.WeatherWireServiceSettings;
   const { IgnoredLegacyAWIPS, IgnoredLegacyProducts, ListeningLegacyAWIPS, ListeningLegacyProducts } = Bootstrap.Settings.GlobalSettings.StanzaFiltering;
   const cWildcardRules = {
     IGNORED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: IgnoredLegacyProducts, Reference: StanzaProduct, FailValue: true },
@@ -24136,21 +23855,84 @@ var FilterStanza = ({ StanzaProduct, StanzaID }) => {
     ACCEPTED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: ListeningLegacyProducts, Reference: StanzaProduct, FailValue: false },
     ACCEPTED_STANZA_AWIPS: { MinCount: 1, Wildcard: ListeningLegacyAWIPS, Reference: StanzaID, FailValue: false }
   };
+  if (!EnableCAP && Cap) {
+    Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: `CAP_DISABLED`, Reference: StanzaProduct, Wildcard: StanzaID } });
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+    return true;
+  }
   for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
     if (Wildcard.length < MinCount) continue;
-    const cResult = GetWildcardSet({ Wildcards: Wildcard, Reference });
+    const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
     if (cResult === FailValue) {
-      SetLog({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
-      SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+      Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
+      Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
       return true;
     }
   }
-  SetLog({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` });
-  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+  Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` });
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
   return false;
 };
 
-// src/enums/events/StatusCorrelations.ts
+// src/components/events/filters/get-product-wildcard-filtered.ts
+var GetProductWildcardFiltered = ({ Product }) => {
+  const { GlobalSettings } = Bootstrap.Settings;
+  const {
+    ListeningProducts,
+    ListeningOffice,
+    ListeningUGC,
+    ListeningStates,
+    IgnoredOffice,
+    IgnoredUGC,
+    IgnoredStates,
+    TestProducts,
+    ExpiredProducts
+  } = GlobalSettings.AlertFiltering;
+  const { properties } = Product;
+  const { status_parameters, geography, components, source, status, event, states } = properties;
+  const { office, zones } = geography;
+  const { abbreviation } = office;
+  const { test, expired } = status_parameters;
+  const { vtec, tracking } = components;
+  const { SPC, NHC, Status } = vtec?.Watch ?? {};
+  const cWildcardRules = {
+    ACCEPTED_PRODUCTS: { MinCount: 1, Wildcard: ListeningProducts, Reference: event, FailValue: false },
+    ACCEPTED_OFFICE: { MinCount: 1, Wildcard: ListeningOffice, Reference: abbreviation, FailValue: false },
+    ACCEPTED_UGC: { MinCount: 1, Wildcard: ListeningUGC, Reference: zones?.join(`,`), FailValue: false },
+    ACCEPTED_STATES: { MinCount: 1, Wildcard: ListeningStates, Reference: states?.join(`,`), FailValue: false },
+    IGNORED_OFFICE: { MinCount: 1, Wildcard: IgnoredOffice, Reference: abbreviation, FailValue: true },
+    IGNORED_STATES: { MinCount: 1, Wildcard: IgnoredStates, Reference: states?.join(`,`), FailValue: true },
+    IGNORED_UGC: { MinCount: 1, Wildcard: IgnoredUGC, Reference: zones?.join(`,`), FailValue: true }
+  };
+  if (test) {
+    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onTestProduct` });
+    if (!TestProducts) return true;
+  }
+  if (expired) {
+    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onExpiredProduct` });
+    if (!ExpiredProducts) return true;
+  }
+  if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) {
+    const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`;
+    if (!Status) {
+      const cSplit = tracking.split(`.`)?.[0];
+      components.tracking = tracking.replace(cSplit, cCenter);
+    }
+    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onWatchProduct` });
+  }
+  for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
+    if (Wildcard.length < MinCount) continue;
+    const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
+    if (cResult === FailValue) {
+      Logger({ Hidden: true, Message: `${event} (${status}) - denied by ${rule}`, Event: `onDeniedProduct`, Metadata: { Product, Rule: rule, Reference, Wildcard } });
+      return true;
+    }
+  }
+  Logger({ Hidden: true, Message: `${event} (${status}) - accepted`, Event: `onAcceptedProduct`, Metadata: { Product } });
+  return false;
+};
+
+// src/enums/ingestion/parsing/status-types.enum.ts
 var ENUM_STATUS_CORRELATIONS = [
   { Type: "Statement", Name: "Statement", Cancel: false, Update: false, Issued: true, Statement: true },
   { Type: "Update", Name: "Updated", Cancel: false, Update: true, Issued: false, Statement: false },
@@ -24166,8 +23948,8 @@ var ENUM_STATUS_CORRELATIONS = [
   { Type: "Routine", Name: "Routine", Cancel: false, Update: true, Issued: false, Statement: false }
 ];
 
-// src/enums/events/CancellationMessages.ts
-var ENUM_CANCELLATION_MESSAGES = [
+// src/enums/ingestion/status-types/expiry-messages.enum.ts
+var ENUM_PRODUCT_CANCELLATION_STRINGS = [
   "has been cancelled",
   "subsided sufficiently for the advisory to be cancelled",
   "has been cancelled",
@@ -24180,7 +23962,7 @@ var ENUM_CANCELLATION_MESSAGES = [
   "has weakened below severe"
 ];
 
-// src/enums/events/TestMessages.ts
+// src/enums/ingestion/status-types/test-messages.enum.ts
 var ENUM_TEST_MESSAGES = [
   `This is a test message`,
   `Monitoring message only.`,
@@ -24188,7 +23970,7 @@ var ENUM_TEST_MESSAGES = [
   "TEST MESSAGE"
 ];
 
-// src/enums/properties/Hail.ts
+// src/enums/ingestion/parsing/hail-severity-enum.ts
 var ENUM_HAIL = {
   "0.25": "Pea",
   ".25": "Pea",
@@ -24209,7 +23991,7 @@ var ENUM_HAIL = {
   "4.00": "CD/DVD"
 };
 
-// src/components/events/building/GetEventSignature.ts
+// src/components/events/building/get-event-signature.ts
 var GetEventSignature = ({ Product }) => {
   const { properties } = Product;
   const { description, status, expires, parameters, components } = properties;
@@ -24217,7 +23999,7 @@ var GetEventSignature = ({ Product }) => {
   const { vtec } = components;
   const cTestProduct = ENUM_VTEC_TYPES[vtec?.Product] === `Test Product`;
   const cStatus = ENUM_STATUS_CORRELATIONS.find((lColumn) => lColumn.Type === status);
-  const cCancellation = ENUM_CANCELLATION_MESSAGES.find((lColumn) => description?.toLowerCase().includes(lColumn));
+  const cCancellation = ENUM_PRODUCT_CANCELLATION_STRINGS.find((lColumn) => description?.toLowerCase().includes(lColumn));
   const cTesting = ENUM_TEST_MESSAGES.some(
     (lColumn) => properties.description?.toLowerCase().includes(lColumn.toLowerCase()) ?? properties?.parameters?.instructions?.toLowerCase().includes(lColumn.toLowerCase())
   );
@@ -24241,80 +24023,83 @@ var GetEventSignature = ({ Product }) => {
   return Product;
 };
 
-// src/enums/events/UpgradeEvents.ts
-var ENUM_UPGRADED_EVENTS = {
+// src/enums/ingestion/post-processing/better-product-names.enum.ts
+var ENUM_EVENT_TYPES = {
   ["Tornado Warning"]: [
-    { Match: /TORNADO\s+EMERGENCY/i, Label: "Tornado Emergency", DamageMatch: `CATASTROPHIC`, TornadoMatch: `OBSERVED` },
-    { Match: /TORNADO\s+EMERGENCY/i, Label: "Radar Confirmed Tornado Emergency", DamageMatch: `CATASTROPHIC`, TornadoMatch: `RADAR INDICATED` },
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Tornado Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "Radar Confirmed PDS Tornado Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `RADAR INDICATED` },
-    { Match: /SOURCE\.\.\.RADAR\s+CONFIRMED\s+TORNADO\./i, Label: "Radar Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
-    { Match: /TORNADO\s+WARNING/i, Label: "Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
-    { Match: /TORNADO\s+WARNING/i, Label: "Radar Indicated Tornado Warning" }
+    { Label: "Radar Confirmed Tornado Emergency", Match: /SOURCE\.\.\.RADAR\s+CONFIRMED\s+TORNADO\./i, DamageMatch: `CATASTROPHIC` },
+    { Label: "Radar Confirmed PDS Tornado Warning", Match: /SOURCE\.\.\.RADAR\s+CONFIRMED\s+TORNADO\./i, DamageMatch: `CONSIDERABLE` },
+    { Label: "Radar Confirmed Tornado Warning", Match: /SOURCE\.\.\.RADAR\s+CONFIRMED\s+TORNADO\./i },
+    { Label: "Tornado Emergency", DamageMatch: `CATASTROPHIC`, TornadoMatch: `OBSERVED` },
+    { Label: "PDS Tornado Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
+    { Label: "Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
+    { Label: "Radar Indicated Tornado Warning", Default: true }
   ],
   ["Severe Thunderstorm Warning"]: [
-    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
-    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Tornadic EDS Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
-    { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `OBSERVED` },
-    { Match: /DESTRUCTIVE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
-    { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `OBSERVED` },
-    { Match: /CONSIDERABLE\s+SEVERE\s+THUNDERSTORM/i, Label: "Tornadic Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `POSSIBLE` },
-    { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Severe Thunderstorm Warning", TornadoMatch: `OBSERVED` },
-    { Match: /SEVERE\s+THUNDERSTORM\s+WARNING/i, Label: "Tornadic Severe Thunderstorm Warning", TornadoMatch: `POSSIBLE` }
+    { Label: "Tornadic EDS Severe Thunderstorm Warning", Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, TornadoMatch: `POSSIBLE` },
+    { Label: "Tornadic Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE`, TornadoMatch: `POSSIBLE` },
+    { Label: "Tornadic Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE`, TornadoMatch: `POSSIBLE` },
+    { Label: "EDS Severe Thunderstorm Warning", Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i },
+    { Label: "Destructive Severe Thunderstorm Warning", DamageMatch: `DESTRUCTIVE` },
+    { Label: "Considerable Severe Thunderstorm Warning", DamageMatch: `CONSIDERABLE` },
+    { Label: "Tornadic Severe Thunderstorm Warning", TornadoMatch: `POSSIBLE` }
   ],
   ["Flash Flood Warning"]: [
-    { Match: /FLASH\s+FLOOD\s+EMERGENCY/i, Label: "Flash Flood Emergency", DamageMatch: `CATASTROPHIC` },
-    { Match: /FLASH\s+FLOOD\s+WARNING/i, Label: "Flash Flood Warning", DamageMatch: `CONSIDERABLE` }
+    { Label: "Flash Flood Emergency", Match: /FLASH\s+FLOOD\s+EMERGENCY/i },
+    { Label: "Considerable Flash Flood Warning", DamageMatch: `CONSIDERABLE` }
   ],
   ["Snow Squall Warning"]: [
-    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Observed Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `OBSERVED` },
-    { Match: /EXTREMELY\s+DANGEROUS\s+SITUATION/i, Label: "Significant Radar Indicated Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `RADAR INDICATED` }
-  ],
-  ["Blizzard Warning"]: [
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Blizzard Warning" }
-  ],
-  ["Ice Storm Warning"]: [
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Ice Storm Warning" }
-  ],
-  ["Fire Weather Warning"]: [
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Fire Weather Warning" }
+    { Label: "Significant Observed Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `OBSERVED` },
+    { Label: "Significant Radar Indicated Snow Squall Warning", DamageMatch: `SIGNIFICANT`, SnowSquallMatch: `RADAR INDICATED` }
   ],
   ["Special Marine Warning"]: [
-    { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Waterspout Confirmed Tornado Warning", TornadoMatch: `OBSERVED` },
-    { Match: /SPECIAL\s+MARINE\s+WARNING/i, Label: "Tornadic Special Marine Warning", TornadoMatch: `POSSIBLE` }
+    { Label: "Waterspout Confirmed Special Marine Warning", TornadoMatch: `OBSERVED` },
+    { Label: "Waterspout Possible Special Marine Warning", TornadoMatch: `POSSIBLE` }
+  ],
+  ["Blizzard Warning"]: [
+    { Label: "PDS Blizzard Warning", Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i }
+  ],
+  ["Ice Storm Warning"]: [
+    { Label: "PDS Ice Storm Warning", Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i }
+  ],
+  ["Fire Weather Warning"]: [
+    { Label: "PDS Fire Weather Warning", Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i }
   ],
   ["Special Weather Statement"]: [
-    { Match: /STRONG\s+THUNDERSTORM/i, Label: "Convective Special Weather Statement" }
+    { Label: "Convective Special Weather Statement", Match: /STRONG\s+THUNDERSTORM/i }
   ],
   ["Severe Thunderstorm Watch"]: [
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Severe Thunderstorm Watch" }
+    { Label: "PDS Severe Thunderstorm Watch", Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i }
   ],
   ["Tornado Watch"]: [
-    { Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i, Label: "PDS Tornado Watch" }
+    { Label: "PDS Tornado Watch", Match: /PARTICULARLY\s+DANGEROUS\s+SITUATION/i }
   ]
 };
 
-// src/components/events/building/GetUpgradedEventName.ts
-var GetUpgradedEventName = ({ Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat }) => {
-  const cHook = ENUM_UPGRADED_EVENTS[Product]?.find((lHook) => {
-    if (DamageThreat && lHook.DamageMatch && !new RegExp(lHook.DamageMatch, "i").test(DamageThreat)) {
-      return false;
+// src/components/events/building/get-best-event-name.ts
+var GetBestEventName = ({ Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat }) => {
+  const cHooks = ENUM_EVENT_TYPES[Product];
+  if (!cHooks) return Product;
+  let cBestLabel = Product;
+  let cHighestScore = 0;
+  for (const lHook of cHooks) {
+    if (lHook.DamageMatch && (!DamageThreat || !new RegExp(lHook.DamageMatch, "i").test(DamageThreat))) continue;
+    if (lHook.SnowSquallMatch && (!SnowSquallThreat || !new RegExp(lHook.SnowSquallMatch, "i").test(SnowSquallThreat))) continue;
+    if (lHook.TornadoMatch && (!TornadoThreat || !new RegExp(lHook.TornadoMatch, "i").test(TornadoThreat))) continue;
+    if (lHook.Match && (!Description || !lHook.Match.test(Description))) continue;
+    let lScore = lHook.Default ? 1 : 0;
+    if (lHook.DamageMatch) lScore += 2;
+    if (lHook.SnowSquallMatch) lScore += 2;
+    if (lHook.TornadoMatch) lScore += 2;
+    if (lHook.Match) lScore += 3;
+    if (lScore > cHighestScore) {
+      cHighestScore = lScore;
+      cBestLabel = lHook.Label;
     }
-    if (SnowSquallThreat && lHook.SnowSquallMatch && !new RegExp(lHook.SnowSquallMatch, "i").test(SnowSquallThreat)) {
-      return false;
-    }
-    if (TornadoThreat && lHook.TornadoMatch && !new RegExp(lHook.TornadoMatch, "i").test(TornadoThreat)) {
-      return false;
-    }
-    if (Description && lHook.Match && !new RegExp(lHook.Match, "i").test(Description)) {
-      return false;
-    }
-    return true;
-  });
-  return cHook?.Label ?? Product;
+  }
+  return cBestLabel;
 };
 
-// src/components/events/building/GetEventGeometry.ts
+// src/components/events/building/get-event-geometry.ts
 var GetEventGeometry = ({ Product, Union = false }) => {
   const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
   const { properties } = Product;
@@ -24324,16 +24109,15 @@ var GetEventGeometry = ({ Product, Union = false }) => {
     coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
   };
   if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
-    const cGeoParsing = new GeographicalCodeParsing({});
-    const cFallback = cGeoParsing.GetPolygon({ Zones: zones, Union });
-    if (cFallback?.type === `Polygon` || cFallback?.type === `MultiPolygon`) {
-      lGeometry = cFallback;
+    const cGeometry = new GeographicalCodeParsing({}).GetPolygon({ Zones: zones, Union });
+    if (cGeometry?.type === `Polygon` || cGeometry?.type === `MultiPolygon`) {
+      lGeometry = cGeometry;
     }
   }
   return lGeometry;
 };
 
-// src/components/events/building/GetEventPopulation.ts
+// src/components/events/building/get-event-population.ts
 var GetEventPopulation = ({ Geometry }) => {
   const callPoints = (cCoordinates) => {
     if (!Array.isArray(cCoordinates)) return;
@@ -24382,13 +24166,13 @@ var GetEventPopulation = ({ Geometry }) => {
   return { population: cPopulation, towns: cCities };
 };
 
-// src/components/events/building/GetLatestIssuance.ts
-var ENUM_ISSUANCES = [100, 600, 1300, 1630, 2e3];
+// src/components/events/building/get-latest-issuance.ts
 var GetLatestIssuance = () => {
   const cTimestamp = /* @__PURE__ */ new Date();
   const cCurrent = cTimestamp.getUTCHours() * 100 + cTimestamp.getUTCMinutes();
-  let lLatest = ENUM_ISSUANCES[0];
-  for (const cIssuance of ENUM_ISSUANCES) {
+  const cEnums = [100, 600, 1300, 1630, 2e3];
+  let lLatest = cEnums[0];
+  for (const cIssuance of cEnums) {
     if (cCurrent >= cIssuance) {
       lLatest = cIssuance;
     }
@@ -24396,7 +24180,7 @@ var GetLatestIssuance = () => {
   return lLatest.toString().padStart(4, "0");
 };
 
-// src/components/events/building/GetEventAttachments.ts
+// src/components/events/building/get-event-attachments.ts
 var ENUM_DIRECTIONS = [`Northern`, `Southern`, `Eastern`, `Western`, `Inland`, `Costal`, `County`];
 var ENUM_BROADCASTIFY_TYPES = [`Other`, `Public Safety`];
 var GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }) => {
@@ -24447,195 +24231,487 @@ var GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }
   return cAttachments;
 };
 
-// src/components/classes/QueueManager.ts
-var QueueManager = class {
-  constructor({ Concurrency } = {}) {
-    this.prQueue = [];
-    this.pRunning = 0;
-    this.pDraining = false;
-    this.pConcurrency = Concurrency ?? 1;
-  }
-  Enqueue(task) {
-    this.prQueue.push(task);
-    this.DrainTask();
-  }
-  SetConcurrency(concurrency) {
-    this.pConcurrency = concurrency;
-    this.DrainTask();
-  }
-  DrainTask() {
-    if (this.pDraining) {
-      return;
-    }
-    this.pDraining = true;
-    while (this.pRunning < this.pConcurrency && this.prQueue.length > 0) {
-      const task = this.prQueue.shift();
-      if (!task) {
-        continue;
-      }
-      this.pRunning++;
-      void this.ExecuteTask(task);
-    }
-    this.pDraining = false;
-  }
-  async ExecuteTask(task) {
-    try {
-      await task();
-    } catch (_2) {
-    } finally {
-      this.pRunning--;
-      this.DrainTask();
-    }
-  }
-};
-
-// src/components/events/managers/FilterProducts.ts
-var PRODUCT_QUEUE = new QueueManager({});
-var FilterProducts = ({ Products }) => {
-  let lProducts = [];
-  const { Manual } = Bootstrap.Settings.DeveloperSettings.FilteringConcurrency;
-  const cConcurrency = Number.isFinite(Manual) && Manual >= 1 ? Math.floor(Manual) : 1;
-  if (Products.length === 0) {
-    return;
-  }
-  const cTotalProducts = Products.length;
+// src/components/events/filters/get-product-filtered.ts
+var GetProductFiltered = ({ Product }) => {
+  const dbgTickA = performance.now();
   const { GlobalSettings } = Bootstrap.Settings;
   const { ProductGeometryParsing } = GlobalSettings;
-  const {
-    ListeningProducts,
-    ListeningOffice,
-    ListeningUGC,
-    ListeningStates,
-    IgnoredOffice,
-    IgnoredUGC,
-    IgnoredStates,
-    TestProducts,
-    ExpiredProducts
-  } = GlobalSettings.AlertFiltering;
-  const callProductFiltered = (product) => {
-    const { properties } = product;
-    const { status_parameters, geography, components, source, event, states } = properties;
-    const { office, zones } = geography;
-    const { abbreviation } = office;
-    const { test, expired } = status_parameters;
-    const { vtec, tracking } = components;
-    const { SPC, NHC, Status } = vtec?.Watch ?? {};
-    const cWildcardRules = {
-      ACCEPTED_PRODUCTS: { MinCount: 1, Wildcard: ListeningProducts, Reference: event, FailValue: false },
-      ACCEPTED_OFFICE: { MinCount: 1, Wildcard: ListeningOffice, Reference: abbreviation, FailValue: false },
-      ACCEPTED_UGC: { MinCount: 1, Wildcard: ListeningUGC, Reference: zones?.join(`,`), FailValue: false },
-      ACCEPTED_STATES: { MinCount: 1, Wildcard: ListeningStates, Reference: states?.join(`,`), FailValue: false },
-      IGNORED_OFFICE: { MinCount: 1, Wildcard: IgnoredOffice, Reference: abbreviation, FailValue: true },
-      IGNORED_STATES: { MinCount: 1, Wildcard: IgnoredStates, Reference: states?.join(`,`), FailValue: true },
-      IGNORED_UGC: { MinCount: 1, Wildcard: IgnoredUGC, Reference: zones?.join(`,`), FailValue: true }
-    };
-    if (test) {
-      SetLog({ Hidden: true, Message: product, Event: `onTestProduct` });
-      if (!TestProducts) return true;
-    }
-    if (expired) {
-      SetLog({ Hidden: true, Message: product, Event: `onExpiredProduct` });
-      if (!ExpiredProducts) return true;
-    }
-    if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) {
-      const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`;
-      if (!Status) {
-        const cSplit = tracking.split(`.`)?.[0];
-        components.tracking = tracking.replace(cSplit, cCenter);
-      }
-      SetLog({ Hidden: true, Message: product, Event: `onWatchProduct` });
-    }
-    for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
-      if (Wildcard.length < MinCount) continue;
-      const cResult = GetWildcardSet({ Wildcards: Wildcard, Reference });
-      if (cResult === FailValue) {
-        SetLog({ Hidden: true, Message: product, Event: `onDeniedProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
-        return true;
-      }
-    }
-    SetLog({ Hidden: true, Message: product, Event: `onAcceptedProduct` });
-    return false;
-  };
-  const callIngestFiltered = (cProduct) => {
-    const { description, event, discussion_parameters, watch_parameters, locations } = cProduct?.properties;
-    const { damage_indicator, snow_squall_indicator, tornado_indicator } = cProduct?.properties?.parameters;
-    const cSignature = cProduct = GetEventSignature({ Product: cProduct });
-    const cFilter = callProductFiltered(cSignature);
-    if (!cFilter) {
-      const cGeometry = cSignature.geometry = ProductGeometryParsing ? GetEventGeometry({ Product: cSignature }) : null;
-      cSignature.properties.geography.population = cGeometry ? GetEventPopulation({ Geometry: cGeometry }) : null;
-      cSignature.properties.attachments = GetEventAttachments({ Product: event, DiscussionNumber: discussion_parameters?.number, WatchNumber: watch_parameters?.number, Locations: locations });
-      cSignature.properties.event = GetUpgradedEventName({
-        Product: event,
-        Description: description,
-        DamageThreat: damage_indicator,
-        SnowSquallThreat: snow_squall_indicator,
-        TornadoThreat: tornado_indicator
-      });
-    }
-    return !cFilter;
-  };
-  const callProductBatch = async (cProducts) => {
-    const dbgTickA = performance.now();
-    await Promise.all(cProducts.map((lProduct) => new Promise((resolve6) => {
-      PRODUCT_QUEUE.Enqueue(async () => {
-        const dbgTickB = performance.now();
-        try {
-          await new Promise((resolveYield) => setTimeout(resolveYield, 0));
-          const cFilter = callIngestFiltered(lProduct);
-          if (cFilter) {
-            lProducts.push(lProduct);
-          }
-        } catch (error) {
-          SetLog({
-            Type: `ERROR`,
-            Message: error instanceof Error ? error.message : String(error),
-            Event: `onFilterProductError`
-          });
-        } finally {
-          SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] FilterProducts (Segment)` });
-          resolve6();
-        }
-      });
-    })));
-    SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterProducts (Batch) (${lProducts.length}/${cTotalProducts} accepted)` });
-    const cBatch = Products.splice(0, cConcurrency);
-    if (cBatch.length > 0) {
-      await callProductBatch(cBatch);
-    } else {
-    }
-  };
-  PRODUCT_QUEUE.SetConcurrency(cConcurrency);
-  void callProductBatch(Products.splice(0, cConcurrency));
-};
-
-// src/components/events/managers/IngestStanza.ts
-var IngestStanza = async ({ Stanza }) => {
-  let lProducts = [];
-  const { VTEC, CAP, Wire } = Stanza.Metadata ?? {};
-  const { Product, ID } = Stanza.StanzaInformation ?? {};
-  const cFilteredStanza = FilterStanza({ StanzaProduct: Product, StanzaID: ID });
-  switch (true) {
-    case cFilteredStanza:
-      break;
-    case !Wire:
-      lProducts = await IngestProduct2(Stanza);
-      break;
-    case (Wire && CAP):
-      lProducts = await IngestProduct(Stanza);
-      break;
-    case (Wire && VTEC):
-      lProducts = await IngestProduct4(Stanza);
-      break;
-    case Wire:
-      lProducts = await IngestProduct3(Stanza);
-      break;
+  const { description, event, discussion_parameters, watch_parameters, locations } = Product?.properties;
+  const { damage_indicator, snow_squall_indicator, tornado_indicator } = Product?.properties?.parameters;
+  const cSignature = Product = GetEventSignature({ Product });
+  const cFilter = GetProductWildcardFiltered({ Product: cSignature });
+  if (!cFilter) {
+    const cGeometry = cSignature.geometry = ProductGeometryParsing ? GetEventGeometry({ Product: cSignature }) : null;
+    cSignature.properties.geography.population = cGeometry ? GetEventPopulation({ Geometry: cGeometry }) : null;
+    cSignature.properties.attachments = GetEventAttachments({ Product: event, DiscussionNumber: discussion_parameters?.number, WatchNumber: watch_parameters?.number, Locations: locations });
+    cSignature.properties.event = GetBestEventName({
+      Product: event,
+      Description: description,
+      DamageThreat: damage_indicator,
+      SnowSquallThreat: snow_squall_indicator,
+      TornadoThreat: tornado_indicator
+    });
+    cSignature.properties.components.event_hash = GetSha256({ Input: JSON.stringify(cSignature.properties) });
   }
-  FilterProducts({ Products: lProducts });
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] Product Filtering: ${cSignature.properties.event} (${cSignature.properties.status}) - ${cSignature.properties.components.tracking} | Filtered: ${cFilter}` });
+  return !cFilter;
 };
 
-// src/components/database/queries/CreateStanza.ts
-var CreateStanza = ({ Stanza }) => {
+// src/components/events/managers/execute-product-ingestion.ts
+var import_worker_threads2 = require("worker_threads");
+var ExecuteProductIngestion = async ({ Products = Bootstrap.CacheControl.Manager.Cache }) => {
+  const dbgTickA = performance.now();
+  const cIngestedProducts = [];
+  const cAwaitingIngestion = Products;
+  if (cAwaitingIngestion?.length === 0) return;
+  for (const Product of cAwaitingIngestion) {
+    const dbgTickB = performance.now();
+    const cProductFiltered = GetProductFiltered({ Product });
+    if (cProductFiltered) cIngestedProducts.push(Product);
+    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] (${cIngestedProducts.length}/${cAwaitingIngestion.length}) Products Ingested (Ongoing)` });
+  }
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] (${cIngestedProducts.length}/${cAwaitingIngestion.length}) Products Ingested (Finalized)` });
+  return !import_worker_threads2.isMainThread ? import_worker_threads2.parentPort?.postMessage({ type: `main:thread:ingestion`, payload: cIngestedProducts }) : cIngestedProducts;
+};
+
+// src/components/events/managers/ingest-stanza.ts
+var IngestStanza = async ({ Stanza }) => {
+  const cIsArray = Array.isArray(Stanza);
+  const cStanzas = cIsArray ? Stanza : [Stanza];
+  for (const cStanza of cStanzas) {
+    let lProducts = [];
+    const { VTEC, CAP, Wire } = cStanza.Metadata ?? {};
+    const { Product, ID } = cStanza.StanzaInformation ?? {};
+    const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, Cap: CAP });
+    switch (true) {
+      case cFilteredStanza:
+        break;
+      case (!Wire || CAP):
+        lProducts = await IngestProduct(cStanza);
+        break;
+      case (Wire && VTEC):
+        lProducts = await IngestProduct3(cStanza);
+        break;
+      case Wire:
+        lProducts = await IngestProduct2(cStanza);
+        break;
+    }
+    ExecuteProductIngestion({ Products: lProducts });
+  }
+};
+
+// src/components/database/queries/get-cached-stanzas.ts
+var GetCachedStanzas = async () => {
+  const dbgTickA = performance.now();
+  const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
+  const { Enabled, MaxStartupStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
+  if (!Enabled) return;
+  const cStanzas = await Bootstrap.Workers.IngestCachedStanzaWorker.run({ MaxStartupStanzas });
+  EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run(cStanzas) : IngestStanza({ Stanza: cStanzas });
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] ServedCachedProducts` });
+};
+
+// src/components/utilities/set-sleep.ts
+var SetSleep = async ({ Timeout }) => {
+  return new Promise((resolve6) => {
+    setTimeout(resolve6, Timeout);
+  });
+};
+
+// src/enums/ingestion/parsing/legacy-awips.enum.ts
+var ENUM_LEGACY_AWIPS = {
+  ABV: `Rawinsonde Data Above 100 Millibars`,
+  ADA: `Alarm Alert Administrative Message`,
+  ADM: `Alert Administrative Message`,
+  ADR: `NWS Administrative Message`,
+  ADV: `Space Environment Advisory`,
+  AFD: `Area Forecast Discussion`,
+  AFM: `Area Forecast Matrices`,
+  AFP: `Area Forecast Product`,
+  AFW: `Fire Weather Matrix`,
+  AGF: `Agricultural Forecast`,
+  AGO: `Agricultural Observations`,
+  ALT: `Space Environment Alert`,
+  AQA: `Air Quality Alert`,
+  AQI: `Air Quality Index Statement`,
+  ASA: `Air Stagnation Advisory`,
+  AVA: `Avalanche Watch`,
+  AVG: `Avalanche Weather Guidance`,
+  AVW: `Avalanche Warning`,
+  AWO: `Area Weather Outlook`,
+  AWS: `Area Weather Summary`,
+  AWU: `Area Weather Update`,
+  AWW: `Airport Weather Warning`,
+  BLU: `Blue Alert`,
+  BOY: `Buoy Report`,
+  BRG: `Coast Guard Observations`,
+  BRT: `Hourly Roundup for Weather Radio`,
+  CAE: `Child Abduction Emergency`,
+  CCF: `Coded City Forecast`,
+  CDW: `Civil Danger Warning`,
+  CEM: `Civil Emergency Message`,
+  CF6: `Monthly Daily Climate Data`,
+  CFP: `Convective Forecast Product`,
+  CFW: `Coastal Flood Warnings, Watches, and Statements`,
+  CGR: `Coast Guard Surface Report`,
+  CHG: `Computer Hurricane Guidance`,
+  CLA: `Climatological Report Annual`,
+  CLI: `Climatological Report Daily`,
+  CLM: `Climatological Report Monthly`,
+  CLQ: `Climatological Report Quarterly`,
+  CLS: `Climatological Report Seasonal`,
+  CLT: `Climate Report`,
+  TST: `Test Product`,
+  CMM: `Coded Climatological Monthly Means`,
+  COD: `Coded Analysis and Forecasts`,
+  CPF: `Great Lakes Port Forecast`,
+  CUR: `Space Environment Products Routine`,
+  CWA: `Center Weather Advisory`,
+  CWF: `Coastal Waters Forecast`,
+  CWS: `Center Weather Statement`,
+  DAY: `Space Environment Product Daily`,
+  DDO: `Daily Dispersion Outlook`,
+  DGT: `Drought Information Statement`,
+  DMO: `Practice Demo Warning`,
+  DSA: `Unnumbered Depression Advisory`,
+  DSM: `ASOS Daily Summary`,
+  DSW: `Dust Storm Warning`,
+  EFP: `Extended Forecast (3 to 5 Day)`,
+  EOL: `Six to Ten Day Weather Outlook (Local)`,
+  EQI: `Tsunami Bulletin`,
+  EQR: `Earthquake Report`,
+  EQW: `Earthquake Warning`,
+  ESF: `Flood Potential Outlook`,
+  ESG: `Extended Streamflow Guidance`,
+  ESP: `Extended Streamflow Prediction`,
+  ESS: `Water Supply Outlook`,
+  EVI: `Evacuation Immediate`,
+  EWW: `Extreme Wind Warning`,
+  FA0: `Aviation Area Forecast (Pacific)`,
+  FA1: `Aviation Area Forecast (Northeast)`,
+  FA2: `Aviation Area Forecast (Southeast)`,
+  FA3: `Aviation Area Forecast (North Central)`,
+  FA4: `Aviation Area Forecast (South Central)`,
+  FA5: `Aviation Area Forecast (Rocky Mountains)`,
+  FA6: `Aviation Area Forecast (West Coast)`,
+  FA7: `Aviation Area Forecast (Juneau, AK)`,
+  FA8: `Aviation Area Forecast (Anchorage, AK)`,
+  FA9: `Aviation Area Forecast (Fairbanks, AK)`,
+  FD0: `Winds Aloft Forecast (24-Hour High Altitude)`,
+  FD1: `Winds Aloft Forecast (6-Hour)`,
+  FD2: `Winds Aloft Forecast (12-Hour)`,
+  FD3: `Winds Aloft Forecast (24-Hour)`,
+  FD4: `Winds Aloft Forecast`,
+  FD5: `Winds Aloft Forecast`,
+  FD6: `Winds Aloft Forecast`,
+  FD7: `Winds Aloft Forecast`,
+  FD8: `Winds Aloft Forecast (6-Hour High Altitude)`,
+  FD9: `Winds Aloft Forecast (12-Hour High Altitude)`,
+  FDI: `Fire Danger Indices`,
+  FFA: `Flash Flood Watch`,
+  FFG: `Mesoscale Precipitation Discussion`,
+  FFP: `Forecast Product`,
+  FFH: `Headwater Guidance`,
+  FFS: `Flash Flood Statement`,
+  FFW: `Flash Flood Warning`,
+  FLN: `National Flood Summary`,
+  FLS: `Flood Statement`,
+  FLW: `Flood Warning`,
+  FOF: `Upper Wind Fallout Forecast`,
+  FRW: `Fire Warning`,
+  FSH: `Marine Fisheries Service Message`,
+  FTM: `Radar Outage Notification`,
+  FTP: `Temp POP Guidance`,
+  FWA: `Fire Weather Administrative Message`,
+  FWD: `Fire Weather Outlook Discussion`,
+  FWF: `Fire Weather Forecast`,
+  FWL: `Land Management Forecast`,
+  FWM: `Miscellaneous Fire Weather Product`,
+  FWN: `Fire Weather Notification`,
+  FWO: `Fire Weather Observation`,
+  FWS: `Fire Weather Spot Forecast`,
+  FZL: `Freezing Level Data`,
+  GLF: `Great Lakes Forecast`,
+  GLS: `Great Lakes Storm Summary`,
+  GRE: `Green`,
+  HD1: `RFC QPF Data Product`,
+  HD2: `RFC QPF Data Product`,
+  HD3: `RFC QPF Data Product`,
+  HD4: `RFC QPF Data Product`,
+  HD7: `RFC QPF Data Product`,
+  HD8: `RFC QPF Data Product`,
+  HD9: `RFC QPF Data Product`,
+  HLS: `Hurricane Local Statement`,
+  HMD: `Hydrometeorological Discussion`,
+  HML: `River Gauge Data`,
+  HMW: `Hazardous Materials Warning`,
+  HP1: `RFC QPF Verification Product`,
+  HP2: `RFC QPF Verification Product`,
+  HP3: `RFC QPF Verification Product`,
+  HP4: `RFC QPF Verification Product`,
+  HP5: `RFC QPF Verification Product`,
+  HP6: `RFC QPF Verification Product`,
+  HP7: `RFC QPF Verification Product`,
+  HP8: `RFC QPF Verification Product`,
+  HRR: `Weather Roundup`,
+  HSF: `High Seas Forecast`,
+  HWO: `Hazardous Weather Outlook`,
+  HWR: `Hourly Weather Roundup`,
+  HYD: `Daily Hydrometeorological Products`,
+  HYM: `Monthly Hydrometeorological Product`,
+  ICE: `Ice Forecast`,
+  IDM: `Ice Drift Vectors`,
+  INI: `Administrative Message`,
+  IOB: `Ice Observation`,
+  KPA: `Keep Alive Message`,
+  LAE: `Local Area Emergency`,
+  LCD: `Preliminary Local Climatological Data`,
+  LCO: `Local Cooperative Observation`,
+  LEW: `Law Enforcement Warning`,
+  LFP: `Local Forecast`,
+  LKE: `Lake Stages`,
+  LLS: `Low Level Sounding`,
+  LOW: `Low Temperatures`,
+  LSR: `Local Storm Report`,
+  LTG: `Lightning Data`,
+  MAN: `Rawinsonde Mandatory Levels`,
+  MAP: `Mean Areal Precipitation`,
+  MAW: `Amended Marine Forecast`,
+  MFM: `Marine Forecast Matrix`,
+  MIM: `Marine Interpretation Message`,
+  MIS: `Miscellaneous Local Product`,
+  MOB: `Marine Observations`,
+  MON: `Space Environment Product Monthly`,
+  MRP: `Marine Product Techniques Development`,
+  MSM: `ASOS Monthly Summary Message`,
+  MTR: `METAR Observation`,
+  MTT: `METAR Test Message`,
+  MVF: `Marine Verification Coded Message`,
+  MWS: `Marine Weather Statement`,
+  MWW: `Marine Weather Message`,
+  NOU: `Weather Reconnaissance Flights`,
+  NOW: `Short-Term Forecast`,
+  NOX: `Data Management Message`,
+  NPW: `Non-Precipitation Warning`,
+  NSH: `Nearshore Marine Forecast`,
+  NUW: `Nuclear Power Plant Warning`,
+  NWR: `NOAA Weather Radio Forecast`,
+  OAV: `Other Aviation Products`,
+  OBS: `Observations`,
+  OFA: `Offshore Aviation Forecast`,
+  OFF: `Offshore Forecast`,
+  OMR: `Other Marine Products`,
+  OPU: `Other Public Products`,
+  OSO: `Other Surface Observations`,
+  OSW: `Ocean Surface Winds`,
+  OUA: `Other Upper Air Data`,
+  OZF: `Zone Forecast`,
+  PFM: `Point Forecast Matrices`,
+  PFW: `Fire Weather Point Forecast Matrices`,
+  PLS: `Plain Language Ship Report`,
+  PMD: `Prognostic Meteorological Discussion`,
+  PNS: `Public Information Statement`,
+  POE: `Probability of Exceedance`,
+  PRB: `Heat Index Forecast Tables`,
+  PRC: `Pilot Report Collective`,
+  PRE: `Preliminary Forecasts`,
+  PSH: `Post-Storm Hurricane Report`,
+  PTS: `Probabilistic Outlook Points`,
+  AAG: `Aviation Area Forecast`,
+  PWO: `Public Severe Weather Outlook`,
+  PWS: `Tropical Cyclone Probabilities`,
+  QPF: `Quantitative Precipitation Forecast`,
+  QPS: `Quantitative Precipitation Statement`,
+  RDF: `Revised Digital Forecast`,
+  REC: `Recreational Report`,
+  RER: `Record Report`,
+  RET: `EAS Activation Request`,
+  RFD: `Rangeland Fire Danger Forecast`,
+  RFI: `RFI Observation`,
+  RFR: `Route Forecast`,
+  RFW: `Red Flag Warning`,
+  RHW: `Radiological Hazard Warning`,
+  RMT: `Required Monthly Test`,
+  RNS: `Rain Information Statement`,
+  RR1: `Hydro-Met Data Report Part 1`,
+  RR2: `Hydro-Met Data Report Part 2`,
+  RR3: `Hydro-Met Data Report Part 3`,
+  RR4: `Hydro-Met Data Report Part 4`,
+  RR5: `Hydro-Met Data Report Part 5`,
+  RR6: `Hydro-Met Data Report Part 6`,
+  RR7: `Hydro-Met Data Report Part 7`,
+  RR8: `Hydro-Met Data Report Part 8`,
+  RR9: `Hydro-Met Data Report Part 9`,
+  RRA: `Automated Hydrologic Observation Report`,
+  RRM: `Miscellaneous Hydrologic Data`,
+  RRS: `HADS Data`,
+  RRY: `ASOS Hourly Test Message`,
+  RSD: `Daily SNOTEL Data`,
+  RSM: `Monthly SNOTEL Data`,
+  RTP: `Regional Temperature and Precipitation Table`,
+  RVA: `River Summary`,
+  RVD: `Daily River Forecast`,
+  RVF: `River Forecast`,
+  RVI: `River Ice Statement`,
+  RVM: `Miscellaneous River Product`,
+  RVR: `River Recreation Statement`,
+  RVS: `River Statement`,
+  RWR: `Regional Weather Roundup`,
+  RWS: `Regional Weather Summary`,
+  RWT: `Required Weekly Test`,
+  SAB: `Special Avalanche Bulletin`,
+  SAF: `Agricultural Weather Forecast`,
+  SAG: `Snow Avalanche Guidance`,
+  SAT: `APT Prediction`,
+  SAW: `Preliminary Notice of Watch`,
+  SCC: `Storm Summary`,
+  SCD: `Supplementary Climatological Data`,
+  SCN: `Soil Climate Analysis Network`,
+  SCP: `Satellite Cloud Product`,
+  SCS: `Selected Cities Summary`,
+  SDO: `Supplementary Data Observation`,
+  SDS: `Special Dispersion Statement`,
+  SEL: `Severe Local Storm Watch`,
+  SEV: `SPC Watch Point Information`,
+  SFP: `State Forecast`,
+  SFT: `Tabular State Forecast`,
+  SGL: `Rawinsonde Significant Levels`,
+  SHP: `Surface Ship Report`,
+  SIG: `International SIGMET`,
+  SIM: `Satellite Interpretation Message`,
+  SLS: `Severe Local Storm Outline`,
+  SMF: `Smoke Management Weather Forecast`,
+  SMW: `Special Marine Warning`,
+  SOO: `Science Operations Officer Product`,
+  SPE: `Satellite Precipitation Estimates`,
+  SPF: `Storm Strike Probability Bulletin`,
+  SPS: `Special Weather Statement`,
+  SPW: `Shelter in Place Warning`,
+  SQW: `Snow Squall Warning`,
+  SRD: `Surf Discussion`,
+  SRF: `Surf Forecast`,
+  SRG: `Soaring Guidance`,
+  SSM: `Synoptic Surface Observation`,
+  STA: `Weather Statistical Summary`,
+  STD: `Satellite Tropical Disturbance Summary`,
+  STO: `Road Condition Report`,
+  STP: `State Temperature and Precipitation Table`,
+  STQ: `Spot Forecast Request`,
+  SUM: `Space Weather Message`,
+  SVR: `Severe Thunderstorm Warning`,
+  SVS: `Severe Weather Statement`,
+  SWOMCD: `Mesoscale Discussion`,
+  SWODY1: `Storm Prediction Center Day 1 Outlook`,
+  SWODY2: `Storm Prediction Center Day 2 Outlook`,
+  SWODY3: `Storm Prediction Center Day 3 Outlook`,
+  SWOD48: `Storm Prediction Center Day 4 to 8 Outlook`,
+  SWS: `State Weather Summary`,
+  SYN: `Regional Weather Synopsis`,
+  TAF: `Terminal Aerodrome Forecast`,
+  TAP: `Terminal Alerting Products`,
+  TAV: `Travelers Forecast Table`,
+  TCA: `Tropical Cyclone Advisory`,
+  TCD: `Tropical Cyclone Discussion`,
+  TCE: `Tropical Cyclone Position Estimate`,
+  TCM: `Tropical Cyclone Marine Aviation Advisory`,
+  TCP: `Tropical Cyclone Advisory`,
+  TCS: `Satellite Tropical Cyclone Summary`,
+  TCU: `Tropical Cyclone Update`,
+  TCV: `Tropical Cyclone Break Points`,
+  TIB: `Tsunami Bulletin`,
+  TID: `Tide Report`,
+  TMA: `Tsunami Tide Seismic Acknowledgement`,
+  TOE: `Telephone Outage Emergency`,
+  TOR: `Tornado Warning`,
+  TPT: `Temperature Precipitation Table`,
+  TSU: `Tsunami Information Statement`,
+  TUV: `Ultraviolet Index`,
+  TVL: `Travelers Forecast`,
+  TWB: `Transcribed Weather Broadcast`,
+  TWD: `Tropical Weather Discussion`,
+  TWO: `Tropical Weather Outlook`,
+  TWS: `Tropical Weather Summary`,
+  URN: `Aircraft Reconnaissance`,
+  UVI: `Ultraviolet Index`,
+  VAA: `Volcanic Activity Advisory`,
+  VER: `Forecast Verification Statistics`,
+  VFT: `TAF Verification Product`,
+  VOW: `Volcano Warning`,
+  WA0: `AIRMET Pacific`,
+  WA1: `AIRMET Northeast`,
+  WA2: `AIRMET Southeast`,
+  WA3: `AIRMET North Central`,
+  WA4: `AIRMET South Central`,
+  WA5: `AIRMET Rocky Mountains`,
+  WA6: `AIRMET West Coast`,
+  WA7: `AIRMET Juneau, AK`,
+  WA8: `AIRMET Anchorage, AK`,
+  WA9: `AIRMET Fairbanks, AK`,
+  WAR: `Space Environment Warning`,
+  WAT: `Space Environment Watch`,
+  WCN: `Weather Watch Clearance Notification`,
+  WCR: `Weekly Weather and Crop Report`,
+  WDA: `Weekly Data for Agriculture`,
+  WDU: `Warning Decision Update`,
+  WEK: `Space Environment Product Weekly`,
+  WOU: `Watch Outline Update`,
+  WS1: `SIGMET Northeast`,
+  WS2: `SIGMET Southeast`,
+  WS3: `SIGMET North Central`,
+  WS4: `SIGMET South Central`,
+  WS5: `SIGMET Rocky Mountains`,
+  WS6: `SIGMET West Coast`,
+  WST: `Tropical Cyclone SIGMET`,
+  WSV: `Volcanic Activity SIGMET`,
+  WSW: `Winter Weather Warning`,
+  WWA: `Watch Status Report`,
+  WWP: `Watch Probabilities`,
+  ZFP: `Zone Forecast Product`,
+  FHMSUM: `Meteorological Observations`,
+  FOPNW: `National Flood Outlook`,
+  TSTHEB: `Redundant Test Message`,
+  "3HRCON": `3-Hour Convective Outlook`
+};
+
+// src/components/events/building/get-stanza-type.ts
+var GetStanzaType = ({ Attributes }) => {
+  if (!Attributes.awipsid) {
+    return {
+      LegacyAWIPS: Attributes.awipsid,
+      ID: Attributes.awipsid,
+      Product: null,
+      Discovered: false
+    };
+  }
+  for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
+    if (Attributes.awipsid.startsWith(cPrefix)) {
+      return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true };
+    }
+  }
+  return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
+};
+
+// src/components/events/managers/execute-stanza-ingestion.ts
+var ExecuteStanzaIngestion = ({ Stanza }) => {
+  const { children: children2, attrs } = Stanza?.getChild(`x`) ?? {};
+  if (!children2 || !attrs?.awipsid) return null;
+  const cAttributes = attrs;
+  const cMessage = unescape(children2?.[0]);
+  const cCAPSignature = cMessage.includes(`<?xml`) && cMessage.includes(`<areaDesc>`);
+  const cVTECSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
+  const cUGCSignature = cMessage.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
+  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
+  if (!Product) return null;
+  return {
+    Message: cMessage,
+    Attributes: cAttributes,
+    Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+    StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
+  };
+};
+
+// src/components/database/queries/create-stanza-row.ts
+var CreateStanzaRow = ({ Stanza }) => {
   const dbgTickA = performance.now();
   const { MaxStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
   const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.STANZA })[0];
@@ -24651,7 +24727,695 @@ var CreateStanza = ({ Stanza }) => {
       Parameters: [count - MaxStanzas]
     });
   }
-  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanza ${Product} (#${count + 1})` });
+  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanzaRow ${Product} (#${count + 1})` });
+};
+
+// node_modules/.pnpm/croner@10.0.1/node_modules/croner/dist/croner.js
+function T(s2) {
+  return Date.UTC(s2.y, s2.m - 1, s2.d, s2.h, s2.i, s2.s);
+}
+function D(s2, e) {
+  return s2.y === e.y && s2.m === e.m && s2.d === e.d && s2.h === e.h && s2.i === e.i && s2.s === e.s;
+}
+function A(s2, e) {
+  let t = new Date(Date.parse(s2));
+  if (isNaN(t)) throw new Error("Invalid ISO8601 passed to timezone parser.");
+  let r = s2.substring(9);
+  return r.includes("Z") || r.includes("+") || r.includes("-") ? b(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds(), "Etc/UTC") : b(t.getFullYear(), t.getMonth() + 1, t.getDate(), t.getHours(), t.getMinutes(), t.getSeconds(), e);
+}
+function v(s2, e, t) {
+  return k(A(s2, e), t);
+}
+function k(s2, e) {
+  let t = new Date(T(s2)), r = g(t, s2.tz), n = T(s2), i = T(r), a = n - i, o = new Date(t.getTime() + a), h = g(o, s2.tz);
+  if (D(h, s2)) {
+    let u = new Date(o.getTime() - 36e5), d = g(u, s2.tz);
+    return D(d, s2) ? u : o;
+  }
+  let l = new Date(o.getTime() + T(s2) - T(h)), y = g(l, s2.tz);
+  if (D(y, s2)) return l;
+  if (e) throw new Error("Invalid date passed to fromTZ()");
+  return o.getTime() > l.getTime() ? o : l;
+}
+function g(s2, e) {
+  let t, r;
+  try {
+    t = new Intl.DateTimeFormat("en-US", { timeZone: e, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hour12: false }), r = t.formatToParts(s2);
+  } catch (i) {
+    let a = i instanceof Error ? i.message : String(i);
+    throw new RangeError(`toTZ: Invalid timezone '${e}' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: ${a}`);
+  }
+  let n = { year: 0, month: 0, day: 0, hour: 0, minute: 0, second: 0 };
+  for (let i of r) (i.type === "year" || i.type === "month" || i.type === "day" || i.type === "hour" || i.type === "minute" || i.type === "second") && (n[i.type] = parseInt(i.value, 10));
+  if (isNaN(n.year) || isNaN(n.month) || isNaN(n.day) || isNaN(n.hour) || isNaN(n.minute) || isNaN(n.second)) throw new Error(`toTZ: Failed to parse all date components from timezone '${e}'. This may indicate an invalid date or timezone configuration. Parsed components: ${JSON.stringify(n)}`);
+  return n.hour === 24 && (n.hour = 0), { y: n.year, m: n.month, d: n.day, h: n.hour, i: n.minute, s: n.second, tz: e };
+}
+function b(s2, e, t, r, n, i, a) {
+  return { y: s2, m: e, d: t, h: r, i: n, s: i, tz: a };
+}
+var O = [1, 2, 4, 8, 16];
+var C = class {
+  pattern;
+  timezone;
+  mode;
+  alternativeWeekdays;
+  sloppyRanges;
+  second;
+  minute;
+  hour;
+  day;
+  month;
+  dayOfWeek;
+  year;
+  lastDayOfMonth;
+  lastWeekday;
+  nearestWeekdays;
+  starDOM;
+  starDOW;
+  starYear;
+  useAndLogic;
+  constructor(e, t, r) {
+    this.pattern = e, this.timezone = t, this.mode = r?.mode ?? "auto", this.alternativeWeekdays = r?.alternativeWeekdays ?? false, this.sloppyRanges = r?.sloppyRanges ?? false, this.second = Array(60).fill(0), this.minute = Array(60).fill(0), this.hour = Array(24).fill(0), this.day = Array(31).fill(0), this.month = Array(12).fill(0), this.dayOfWeek = Array(7).fill(0), this.year = Array(1e4).fill(0), this.lastDayOfMonth = false, this.lastWeekday = false, this.nearestWeekdays = Array(31).fill(0), this.starDOM = false, this.starDOW = false, this.starYear = false, this.useAndLogic = false, this.parse();
+  }
+  parse() {
+    if (!(typeof this.pattern == "string" || this.pattern instanceof String)) throw new TypeError("CronPattern: Pattern has to be of type string.");
+    this.pattern.indexOf("@") >= 0 && (this.pattern = this.handleNicknames(this.pattern).trim());
+    let e = this.pattern.match(/\S+/g) || [""], t = e.length;
+    if (e.length < 5 || e.length > 7) throw new TypeError("CronPattern: invalid configuration format ('" + this.pattern + "'), exactly five, six, or seven space separated parts are required.");
+    if (this.mode !== "auto") {
+      let n;
+      switch (this.mode) {
+        case "5-part":
+          n = 5;
+          break;
+        case "6-part":
+          n = 6;
+          break;
+        case "7-part":
+          n = 7;
+          break;
+        case "5-or-6-parts":
+          n = [5, 6];
+          break;
+        case "6-or-7-parts":
+          n = [6, 7];
+          break;
+        default:
+          n = 0;
+      }
+      if (!(Array.isArray(n) ? n.includes(t) : t === n)) {
+        let a = Array.isArray(n) ? n.join(" or ") : n.toString();
+        throw new TypeError(`CronPattern: mode '${this.mode}' requires exactly ${a} parts, but pattern '${this.pattern}' has ${t} parts.`);
+      }
+    }
+    if (e.length === 5 && e.unshift("0"), e.length === 6 && e.push("*"), e[3].toUpperCase() === "LW" ? (this.lastWeekday = true, e[3] = "") : e[3].toUpperCase().indexOf("L") >= 0 && (e[3] = e[3].replace(/L/gi, ""), this.lastDayOfMonth = true), e[3] == "*" && (this.starDOM = true), e[6] == "*" && (this.starYear = true), e[4].length >= 3 && (e[4] = this.replaceAlphaMonths(e[4])), e[5].length >= 3 && (e[5] = this.alternativeWeekdays ? this.replaceAlphaDaysQuartz(e[5]) : this.replaceAlphaDays(e[5])), e[5].startsWith("+") && (this.useAndLogic = true, e[5] = e[5].substring(1), e[5] === "")) throw new TypeError("CronPattern: Day-of-week field cannot be empty after '+' modifier.");
+    switch (e[5] == "*" && (this.starDOW = true), this.pattern.indexOf("?") >= 0 && (e[0] = e[0].replace(/\?/g, "*"), e[1] = e[1].replace(/\?/g, "*"), e[2] = e[2].replace(/\?/g, "*"), e[3] = e[3].replace(/\?/g, "*"), e[4] = e[4].replace(/\?/g, "*"), e[5] = e[5].replace(/\?/g, "*"), e[6] && (e[6] = e[6].replace(/\?/g, "*"))), this.mode) {
+      case "5-part":
+        e[0] = "0", e[6] = "*";
+        break;
+      case "6-part":
+        e[6] = "*";
+        break;
+      case "5-or-6-parts":
+        e[6] = "*";
+        break;
+      case "6-or-7-parts":
+        break;
+      case "7-part":
+      case "auto":
+        break;
+    }
+    this.throwAtIllegalCharacters(e), this.partToArray("second", e[0], 0, 1), this.partToArray("minute", e[1], 0, 1), this.partToArray("hour", e[2], 0, 1), this.partToArray("day", e[3], -1, 1), this.partToArray("month", e[4], -1, 1);
+    let r = this.alternativeWeekdays ? -1 : 0;
+    this.partToArray("dayOfWeek", e[5], r, 63), this.partToArray("year", e[6], 0, 1), !this.alternativeWeekdays && this.dayOfWeek[7] && (this.dayOfWeek[0] = this.dayOfWeek[7]);
+  }
+  partToArray(e, t, r, n) {
+    let i = this[e], a = e === "day" && this.lastDayOfMonth, o = e === "day" && this.lastWeekday;
+    if (t === "" && !a && !o) throw new TypeError("CronPattern: configuration entry " + e + " (" + t + ") is empty, check for trailing spaces.");
+    if (t === "*") return i.fill(n);
+    let h = t.split(",");
+    if (h.length > 1) for (let l = 0; l < h.length; l++) this.partToArray(e, h[l], r, n);
+    else t.indexOf("-") !== -1 && t.indexOf("/") !== -1 ? this.handleRangeWithStepping(t, e, r, n) : t.indexOf("-") !== -1 ? this.handleRange(t, e, r, n) : t.indexOf("/") !== -1 ? this.handleStepping(t, e, r, n) : t !== "" && this.handleNumber(t, e, r, n);
+  }
+  throwAtIllegalCharacters(e) {
+    for (let t = 0; t < e.length; t++) if ((t === 3 ? /[^/*0-9,\-WwLl]+/ : t === 5 ? /[^/*0-9,\-#Ll]+/ : /[^/*0-9,\-]+/).test(e[t])) throw new TypeError("CronPattern: configuration entry " + t + " (" + e[t] + ") contains illegal characters.");
+  }
+  handleNumber(e, t, r, n) {
+    let i = this.extractNth(e, t), a = e.toUpperCase().includes("W");
+    if (t !== "day" && a) throw new TypeError("CronPattern: Nearest weekday modifier (W) only allowed in day-of-month.");
+    a && (t = "nearestWeekdays");
+    let o = parseInt(i[0], 10) + r;
+    if (isNaN(o)) throw new TypeError("CronPattern: " + t + " is not a number: '" + e + "'");
+    this.setPart(t, o, i[1] || n);
+  }
+  setPart(e, t, r) {
+    if (!Object.prototype.hasOwnProperty.call(this, e)) throw new TypeError("CronPattern: Invalid part specified: " + e);
+    if (e === "dayOfWeek") {
+      if (t === 7 && (t = 0), t < 0 || t > 6) throw new RangeError("CronPattern: Invalid value for dayOfWeek: " + t);
+      this.setNthWeekdayOfMonth(t, r);
+      return;
+    }
+    if (e === "second" || e === "minute") {
+      if (t < 0 || t >= 60) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
+    } else if (e === "hour") {
+      if (t < 0 || t >= 24) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
+    } else if (e === "day" || e === "nearestWeekdays") {
+      if (t < 0 || t >= 31) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
+    } else if (e === "month") {
+      if (t < 0 || t >= 12) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
+    } else if (e === "year" && (t < 1 || t >= 1e4)) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t + " (supported range: 1-9999)");
+    this[e][t] = r;
+  }
+  validateNotNaN(e, t) {
+    if (isNaN(e)) throw new TypeError(t);
+  }
+  validateRange(e, t, r, n, i) {
+    if (e > t) throw new TypeError("CronPattern: From value is larger than to value: '" + i + "'");
+    if (r !== void 0) {
+      if (r === 0) throw new TypeError("CronPattern: Syntax error, illegal stepping: 0");
+      if (r > this[n].length) throw new TypeError("CronPattern: Syntax error, steps cannot be greater than maximum value of part (" + this[n].length + ")");
+    }
+  }
+  handleRangeWithStepping(e, t, r, n) {
+    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in ranges with stepping.");
+    let i = this.extractNth(e, t), a = i[0].match(/^(\d+)-(\d+)\/(\d+)$/);
+    if (a === null) throw new TypeError("CronPattern: Syntax error, illegal range with stepping: '" + e + "'");
+    let [, o, h, l] = a, y = parseInt(o, 10) + r, u = parseInt(h, 10) + r, d = parseInt(l, 10);
+    this.validateNotNaN(y, "CronPattern: Syntax error, illegal lower range (NaN)"), this.validateNotNaN(u, "CronPattern: Syntax error, illegal upper range (NaN)"), this.validateNotNaN(d, "CronPattern: Syntax error, illegal stepping: (NaN)"), this.validateRange(y, u, d, t, e);
+    for (let c = y; c <= u; c += d) this.setPart(t, c, i[1] || n);
+  }
+  extractNth(e, t) {
+    let r = e, n;
+    if (r.includes("#")) {
+      if (t !== "dayOfWeek") throw new Error("CronPattern: nth (#) only allowed in day-of-week field");
+      n = r.split("#")[1], r = r.split("#")[0];
+    } else if (r.toUpperCase().endsWith("L")) {
+      if (t !== "dayOfWeek") throw new Error("CronPattern: L modifier only allowed in day-of-week field (use L alone for day-of-month)");
+      n = "L", r = r.slice(0, -1);
+    }
+    return [r, n];
+  }
+  handleRange(e, t, r, n) {
+    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in a range.");
+    let i = this.extractNth(e, t), a = i[0].split("-");
+    if (a.length !== 2) throw new TypeError("CronPattern: Syntax error, illegal range: '" + e + "'");
+    let o = parseInt(a[0], 10) + r, h = parseInt(a[1], 10) + r;
+    this.validateNotNaN(o, "CronPattern: Syntax error, illegal lower range (NaN)"), this.validateNotNaN(h, "CronPattern: Syntax error, illegal upper range (NaN)"), this.validateRange(o, h, void 0, t, e);
+    for (let l = o; l <= h; l++) this.setPart(t, l, i[1] || n);
+  }
+  handleStepping(e, t, r, n) {
+    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in parts with stepping.");
+    let i = this.extractNth(e, t), a = i[0].split("/");
+    if (a.length !== 2) throw new TypeError("CronPattern: Syntax error, illegal stepping: '" + e + "'");
+    if (this.sloppyRanges) a[0] === "" && (a[0] = "*");
+    else {
+      if (a[0] === "") throw new TypeError("CronPattern: Syntax error, stepping with missing prefix ('" + e + "') is not allowed. Use wildcard (*/step) or range (min-max/step) instead.");
+      if (a[0] !== "*") throw new TypeError("CronPattern: Syntax error, stepping with numeric prefix ('" + e + "') is not allowed. Use wildcard (*/step) or range (min-max/step) instead.");
+    }
+    let o = 0;
+    a[0] !== "*" && (o = parseInt(a[0], 10) + r);
+    let h = parseInt(a[1], 10);
+    this.validateNotNaN(h, "CronPattern: Syntax error, illegal stepping: (NaN)"), this.validateRange(0, this[t].length - 1, h, t, e);
+    for (let l = o; l < this[t].length; l += h) this.setPart(t, l, i[1] || n);
+  }
+  replaceAlphaDays(e) {
+    return e.replace(/-sun/gi, "-7").replace(/sun/gi, "0").replace(/mon/gi, "1").replace(/tue/gi, "2").replace(/wed/gi, "3").replace(/thu/gi, "4").replace(/fri/gi, "5").replace(/sat/gi, "6");
+  }
+  replaceAlphaDaysQuartz(e) {
+    return e.replace(/sun/gi, "1").replace(/mon/gi, "2").replace(/tue/gi, "3").replace(/wed/gi, "4").replace(/thu/gi, "5").replace(/fri/gi, "6").replace(/sat/gi, "7");
+  }
+  replaceAlphaMonths(e) {
+    return e.replace(/jan/gi, "1").replace(/feb/gi, "2").replace(/mar/gi, "3").replace(/apr/gi, "4").replace(/may/gi, "5").replace(/jun/gi, "6").replace(/jul/gi, "7").replace(/aug/gi, "8").replace(/sep/gi, "9").replace(/oct/gi, "10").replace(/nov/gi, "11").replace(/dec/gi, "12");
+  }
+  handleNicknames(e) {
+    let t = e.trim().toLowerCase();
+    if (t === "@yearly" || t === "@annually") return "0 0 1 1 *";
+    if (t === "@monthly") return "0 0 1 * *";
+    if (t === "@weekly") return "0 0 * * 0";
+    if (t === "@daily" || t === "@midnight") return "0 0 * * *";
+    if (t === "@hourly") return "0 * * * *";
+    if (t === "@reboot") throw new TypeError("CronPattern: @reboot is not supported in this environment. This is an event-based trigger that requires system startup detection.");
+    return e;
+  }
+  setNthWeekdayOfMonth(e, t) {
+    if (typeof t != "number" && t.toUpperCase() === "L") this.dayOfWeek[e] = this.dayOfWeek[e] | 32;
+    else if (t === 63) this.dayOfWeek[e] = 63;
+    else if (t < 6 && t > 0) this.dayOfWeek[e] = this.dayOfWeek[e] | O[t - 1];
+    else throw new TypeError(`CronPattern: nth weekday out of range, should be 1-5 or L. Value: ${t}, Type: ${typeof t}`);
+  }
+};
+var P = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var f = [["month", "year", 0], ["day", "month", -1], ["hour", "day", 0], ["minute", "hour", 0], ["second", "minute", 0]];
+var m = class s {
+  tz;
+  ms;
+  second;
+  minute;
+  hour;
+  day;
+  month;
+  year;
+  constructor(e, t) {
+    if (this.tz = t, e && e instanceof Date) if (!isNaN(e)) this.fromDate(e);
+    else throw new TypeError("CronDate: Invalid date passed to CronDate constructor");
+    else if (e == null) this.fromDate(/* @__PURE__ */ new Date());
+    else if (e && typeof e == "string") this.fromString(e);
+    else if (e instanceof s) this.fromCronDate(e);
+    else throw new TypeError("CronDate: Invalid type (" + typeof e + ") passed to CronDate constructor");
+  }
+  getLastDayOfMonth(e, t) {
+    return t !== 1 ? P[t] : new Date(Date.UTC(e, t + 1, 0)).getUTCDate();
+  }
+  getLastWeekday(e, t) {
+    let r = this.getLastDayOfMonth(e, t), i = new Date(Date.UTC(e, t, r)).getUTCDay();
+    return i === 0 ? r - 2 : i === 6 ? r - 1 : r;
+  }
+  getNearestWeekday(e, t, r) {
+    let n = this.getLastDayOfMonth(e, t);
+    if (r > n) return -1;
+    let a = new Date(Date.UTC(e, t, r)).getUTCDay();
+    return a === 0 ? r === n ? r - 2 : r + 1 : a === 6 ? r === 1 ? r + 2 : r - 1 : r;
+  }
+  isNthWeekdayOfMonth(e, t, r, n) {
+    let a = new Date(Date.UTC(e, t, r)).getUTCDay(), o = 0;
+    for (let h = 1; h <= r; h++) new Date(Date.UTC(e, t, h)).getUTCDay() === a && o++;
+    if (n & 63 && O[o - 1] & n) return true;
+    if (n & 32) {
+      let h = this.getLastDayOfMonth(e, t);
+      for (let l = r + 1; l <= h; l++) if (new Date(Date.UTC(e, t, l)).getUTCDay() === a) return false;
+      return true;
+    }
+    return false;
+  }
+  fromDate(e) {
+    if (this.tz !== void 0) if (typeof this.tz == "number") this.ms = e.getUTCMilliseconds(), this.second = e.getUTCSeconds(), this.minute = e.getUTCMinutes() + this.tz, this.hour = e.getUTCHours(), this.day = e.getUTCDate(), this.month = e.getUTCMonth(), this.year = e.getUTCFullYear(), this.apply();
+    else try {
+      let t = g(e, this.tz);
+      this.ms = e.getMilliseconds(), this.second = t.s, this.minute = t.i, this.hour = t.h, this.day = t.d, this.month = t.m - 1, this.year = t.y;
+    } catch (t) {
+      let r = t instanceof Error ? t.message : String(t);
+      throw new TypeError(`CronDate: Failed to convert date to timezone '${this.tz}'. This may happen with invalid timezone names or dates. Original error: ${r}`);
+    }
+    else this.ms = e.getMilliseconds(), this.second = e.getSeconds(), this.minute = e.getMinutes(), this.hour = e.getHours(), this.day = e.getDate(), this.month = e.getMonth(), this.year = e.getFullYear();
+  }
+  fromCronDate(e) {
+    this.tz = e.tz, this.year = e.year, this.month = e.month, this.day = e.day, this.hour = e.hour, this.minute = e.minute, this.second = e.second, this.ms = e.ms;
+  }
+  apply() {
+    if (this.month > 11 || this.month < 0 || this.day > P[this.month] || this.day < 1 || this.hour > 59 || this.minute > 59 || this.second > 59 || this.hour < 0 || this.minute < 0 || this.second < 0) {
+      let e = new Date(Date.UTC(this.year, this.month, this.day, this.hour, this.minute, this.second, this.ms));
+      return this.ms = e.getUTCMilliseconds(), this.second = e.getUTCSeconds(), this.minute = e.getUTCMinutes(), this.hour = e.getUTCHours(), this.day = e.getUTCDate(), this.month = e.getUTCMonth(), this.year = e.getUTCFullYear(), true;
+    } else return false;
+  }
+  fromString(e) {
+    if (typeof this.tz == "number") {
+      let t = v(e);
+      this.ms = t.getUTCMilliseconds(), this.second = t.getUTCSeconds(), this.minute = t.getUTCMinutes(), this.hour = t.getUTCHours(), this.day = t.getUTCDate(), this.month = t.getUTCMonth(), this.year = t.getUTCFullYear(), this.apply();
+    } else return this.fromDate(v(e, this.tz));
+  }
+  findNext(e, t, r, n) {
+    return this._findMatch(e, t, r, n, 1);
+  }
+  _findMatch(e, t, r, n, i) {
+    let a = this[t], o;
+    r.lastDayOfMonth && (o = this.getLastDayOfMonth(this.year, this.month));
+    let h = !r.starDOW && t == "day" ? new Date(Date.UTC(this.year, this.month, 1, 0, 0, 0, 0)).getUTCDay() : void 0, l = this[t] + n, y = i === 1 ? (u) => u < r[t].length : (u) => u >= 0;
+    for (let u = l; y(u); u += i) {
+      let d = r[t][u];
+      if (t === "day" && !d) {
+        for (let c = 0; c < r.nearestWeekdays.length; c++) if (r.nearestWeekdays[c]) {
+          let M = this.getNearestWeekday(this.year, this.month, c - n);
+          if (M === -1) continue;
+          if (M === u - n) {
+            d = 1;
+            break;
+          }
+        }
+      }
+      if (t === "day" && r.lastWeekday) {
+        let c = this.getLastWeekday(this.year, this.month);
+        u - n === c && (d = 1);
+      }
+      if (t === "day" && r.lastDayOfMonth && u - n == o && (d = 1), t === "day" && !r.starDOW) {
+        let c = r.dayOfWeek[(h + (u - n - 1)) % 7];
+        if (c && c & 63) c = this.isNthWeekdayOfMonth(this.year, this.month, u - n, c) ? 1 : 0;
+        else if (c) throw new Error(`CronDate: Invalid value for dayOfWeek encountered. ${c}`);
+        r.useAndLogic ? d = d && c : !e.domAndDow && !r.starDOM ? d = d || c : d = d && c;
+      }
+      if (d) return this[t] = u - n, a !== this[t] ? 2 : 1;
+    }
+    return 3;
+  }
+  recurse(e, t, r) {
+    if (r === 0 && !e.starYear) {
+      if (this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0) {
+        let i = -1;
+        for (let a = this.year + 1; a < e.year.length && a < 1e4; a++) if (e.year[a] === 1) {
+          i = a;
+          break;
+        }
+        if (i === -1) return null;
+        this.year = i, this.month = 0, this.day = 1, this.hour = 0, this.minute = 0, this.second = 0, this.ms = 0;
+      }
+      if (this.year >= 1e4) return null;
+    }
+    let n = this.findNext(t, f[r][0], e, f[r][2]);
+    if (n > 1) {
+      let i = r + 1;
+      for (; i < f.length; ) this[f[i][0]] = -f[i][2], i++;
+      if (n === 3) {
+        if (this[f[r][1]]++, this[f[r][0]] = -f[r][2], this.apply(), r === 0 && !e.starYear) {
+          for (; this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0 && this.year < 1e4; ) this.year++;
+          if (this.year >= 1e4 || this.year >= e.year.length) return null;
+        }
+        return this.recurse(e, t, 0);
+      } else if (this.apply()) return this.recurse(e, t, r - 1);
+    }
+    return r += 1, r >= f.length ? this : (e.starYear ? this.year >= 3e3 : this.year >= 1e4) ? null : this.recurse(e, t, r);
+  }
+  increment(e, t, r) {
+    return this.second += t.interval !== void 0 && t.interval > 1 && r ? t.interval : 1, this.ms = 0, this.apply(), this.recurse(e, t, 0);
+  }
+  decrement(e, t) {
+    return this.second -= t.interval !== void 0 && t.interval > 1 ? t.interval : 1, this.ms = 0, this.apply(), this.recurseBackward(e, t, 0, 0);
+  }
+  recurseBackward(e, t, r, n = 0) {
+    if (n > 1e4) return null;
+    if (r === 0 && !e.starYear) {
+      if (this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0) {
+        let a = -1;
+        for (let o = this.year - 1; o >= 0; o--) if (e.year[o] === 1) {
+          a = o;
+          break;
+        }
+        if (a === -1) return null;
+        this.year = a, this.month = 11, this.day = 31, this.hour = 23, this.minute = 59, this.second = 59, this.ms = 0;
+      }
+      if (this.year < 0) return null;
+    }
+    let i = this.findPrevious(t, f[r][0], e, f[r][2]);
+    if (i > 1) {
+      let a = r + 1;
+      for (; a < f.length; ) {
+        let o = f[a][0], h = f[a][2], l = this.getMaxPatternValue(o, e, h);
+        this[o] = l, a++;
+      }
+      if (i === 3) {
+        if (this[f[r][1]]--, r === 0) {
+          let y = this.getLastDayOfMonth(this.year, this.month);
+          this.day > y && (this.day = y);
+        }
+        if (r === 1) if (this.day <= 0) this.day = 1;
+        else {
+          let y = this.year, u = this.month;
+          for (; u < 0; ) u += 12, y--;
+          for (; u > 11; ) u -= 12, y++;
+          let d = u !== 1 ? P[u] : new Date(Date.UTC(y, u + 1, 0)).getUTCDate();
+          this.day > d && (this.day = d);
+        }
+        this.apply();
+        let o = f[r][0], h = f[r][2], l = this.getMaxPatternValue(o, e, h);
+        if (o === "day") {
+          let y = this.getLastDayOfMonth(this.year, this.month);
+          this[o] = Math.min(l, y);
+        } else this[o] = l;
+        if (this.apply(), r === 0) {
+          let y = f[1][2], u = this.getMaxPatternValue("day", e, y), d = this.getLastDayOfMonth(this.year, this.month), c = Math.min(u, d);
+          c !== this.day && (this.day = c, this.hour = this.getMaxPatternValue("hour", e, f[2][2]), this.minute = this.getMaxPatternValue("minute", e, f[3][2]), this.second = this.getMaxPatternValue("second", e, f[4][2]));
+        }
+        if (r === 0 && !e.starYear) {
+          for (; this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0; ) this.year--;
+          if (this.year < 0) return null;
+        }
+        return this.recurseBackward(e, t, 0, n + 1);
+      } else if (this.apply()) return this.recurseBackward(e, t, r - 1, n + 1);
+    }
+    return r += 1, r >= f.length ? this : this.year < 0 ? null : this.recurseBackward(e, t, r, n + 1);
+  }
+  getMaxPatternValue(e, t, r) {
+    if (e === "day" && t.lastDayOfMonth) return this.getLastDayOfMonth(this.year, this.month);
+    if (e === "day" && !t.starDOW) return this.getLastDayOfMonth(this.year, this.month);
+    for (let n = t[e].length - 1; n >= 0; n--) if (t[e][n]) return n - r;
+    return t[e].length - 1 - r;
+  }
+  findPrevious(e, t, r, n) {
+    return this._findMatch(e, t, r, n, -1);
+  }
+  getDate(e) {
+    return e || this.tz === void 0 ? new Date(this.year, this.month, this.day, this.hour, this.minute, this.second, this.ms) : typeof this.tz == "number" ? new Date(Date.UTC(this.year, this.month, this.day, this.hour, this.minute - this.tz, this.second, this.ms)) : k(b(this.year, this.month + 1, this.day, this.hour, this.minute, this.second, this.tz), false);
+  }
+  getTime() {
+    return this.getDate(false).getTime();
+  }
+  match(e, t) {
+    if (!e.starYear && (this.year < 0 || this.year >= e.year.length || e.year[this.year] === 0)) return false;
+    for (let r = 0; r < f.length; r++) {
+      let n = f[r][0], i = f[r][2], a = this[n];
+      if (a + i < 0 || a + i >= e[n].length) return false;
+      let o = e[n][a + i];
+      if (n === "day") {
+        if (!o) {
+          for (let h = 0; h < e.nearestWeekdays.length; h++) if (e.nearestWeekdays[h]) {
+            let l = this.getNearestWeekday(this.year, this.month, h - i);
+            if (l !== -1 && l === a) {
+              o = 1;
+              break;
+            }
+          }
+        }
+        if (e.lastWeekday) {
+          let h = this.getLastWeekday(this.year, this.month);
+          a === h && (o = 1);
+        }
+        if (e.lastDayOfMonth) {
+          let h = this.getLastDayOfMonth(this.year, this.month);
+          a === h && (o = 1);
+        }
+        if (!e.starDOW) {
+          let h = new Date(Date.UTC(this.year, this.month, 1, 0, 0, 0, 0)).getUTCDay(), l = e.dayOfWeek[(h + (a - 1)) % 7];
+          l && l & 63 && (l = this.isNthWeekdayOfMonth(this.year, this.month, a, l) ? 1 : 0), e.useAndLogic ? o = o && l : !t.domAndDow && !e.starDOM ? o = o || l : o = o && l;
+        }
+      }
+      if (!o) return false;
+    }
+    return true;
+  }
+};
+function R(s2) {
+  if (s2 === void 0 && (s2 = {}), delete s2.name, s2.legacyMode !== void 0 && s2.domAndDow === void 0 ? s2.domAndDow = !s2.legacyMode : s2.domAndDow === void 0 && (s2.domAndDow = false), s2.legacyMode = !s2.domAndDow, s2.paused = s2.paused === void 0 ? false : s2.paused, s2.maxRuns = s2.maxRuns === void 0 ? 1 / 0 : s2.maxRuns, s2.catch = s2.catch === void 0 ? false : s2.catch, s2.interval = s2.interval === void 0 ? 0 : parseInt(s2.interval.toString(), 10), s2.utcOffset = s2.utcOffset === void 0 ? void 0 : parseInt(s2.utcOffset.toString(), 10), s2.dayOffset = s2.dayOffset === void 0 ? 0 : parseInt(s2.dayOffset.toString(), 10), s2.unref = s2.unref === void 0 ? false : s2.unref, s2.mode = s2.mode === void 0 ? "auto" : s2.mode, s2.alternativeWeekdays = s2.alternativeWeekdays === void 0 ? false : s2.alternativeWeekdays, s2.sloppyRanges = s2.sloppyRanges === void 0 ? false : s2.sloppyRanges, !["auto", "5-part", "6-part", "7-part", "5-or-6-parts", "6-or-7-parts"].includes(s2.mode)) throw new Error("CronOptions: mode must be one of 'auto', '5-part', '6-part', '7-part', '5-or-6-parts', or '6-or-7-parts'.");
+  if (s2.startAt && (s2.startAt = new m(s2.startAt, s2.timezone)), s2.stopAt && (s2.stopAt = new m(s2.stopAt, s2.timezone)), s2.interval !== null) {
+    if (isNaN(s2.interval)) throw new Error("CronOptions: Supplied value for interval is not a number");
+    if (s2.interval < 0) throw new Error("CronOptions: Supplied value for interval can not be negative");
+  }
+  if (s2.utcOffset !== void 0) {
+    if (isNaN(s2.utcOffset)) throw new Error("CronOptions: Invalid value passed for utcOffset, should be number representing minutes offset from UTC.");
+    if (s2.utcOffset < -870 || s2.utcOffset > 870) throw new Error("CronOptions: utcOffset out of bounds.");
+    if (s2.utcOffset !== void 0 && s2.timezone) throw new Error("CronOptions: Combining 'utcOffset' with 'timezone' is not allowed.");
+  }
+  if (s2.unref !== true && s2.unref !== false) throw new Error("CronOptions: Unref should be either true, false or undefined(false).");
+  if (s2.dayOffset !== void 0 && s2.dayOffset !== 0 && isNaN(s2.dayOffset)) throw new Error("CronOptions: Invalid value passed for dayOffset, should be a number representing days to offset.");
+  return s2;
+}
+function p(s2) {
+  return Object.prototype.toString.call(s2) === "[object Function]" || typeof s2 == "function" || s2 instanceof Function;
+}
+function _(s2) {
+  return p(s2);
+}
+function x(s2) {
+  typeof Deno < "u" && typeof Deno.unrefTimer < "u" ? Deno.unrefTimer(s2) : s2 && typeof s2.unref < "u" && s2.unref();
+}
+var W = 30 * 1e3;
+var w = [];
+var E = class {
+  name;
+  options;
+  _states;
+  fn;
+  getTz() {
+    return this.options.timezone || this.options.utcOffset;
+  }
+  applyDayOffset(e) {
+    if (this.options.dayOffset !== void 0 && this.options.dayOffset !== 0) {
+      let t = this.options.dayOffset * 24 * 60 * 60 * 1e3;
+      return new Date(e.getTime() + t);
+    }
+    return e;
+  }
+  constructor(e, t, r) {
+    let n, i;
+    if (p(t)) i = t;
+    else if (typeof t == "object") n = t;
+    else if (t !== void 0) throw new Error("Cron: Invalid argument passed for optionsIn. Should be one of function, or object (options).");
+    if (p(r)) i = r;
+    else if (typeof r == "object") n = r;
+    else if (r !== void 0) throw new Error("Cron: Invalid argument passed for funcIn. Should be one of function, or object (options).");
+    if (this.name = n?.name, this.options = R(n), this._states = { kill: false, blocking: false, previousRun: void 0, currentRun: void 0, once: void 0, currentTimeout: void 0, maxRuns: n ? n.maxRuns : void 0, paused: n ? n.paused : false, pattern: new C("* * * * *", void 0, { mode: "auto" }) }, e && (e instanceof Date || typeof e == "string" && e.indexOf(":") > 0) ? this._states.once = new m(e, this.getTz()) : this._states.pattern = new C(e, this.options.timezone, { mode: this.options.mode, alternativeWeekdays: this.options.alternativeWeekdays, sloppyRanges: this.options.sloppyRanges }), this.name) {
+      if (w.find((o) => o.name === this.name)) throw new Error("Cron: Tried to initialize new named job '" + this.name + "', but name already taken.");
+      w.push(this);
+    }
+    return i !== void 0 && _(i) && (this.fn = i, this.schedule()), this;
+  }
+  nextRun(e) {
+    let t = this._next(e);
+    return t ? this.applyDayOffset(t.getDate(false)) : null;
+  }
+  nextRuns(e, t) {
+    this._states.maxRuns !== void 0 && e > this._states.maxRuns && (e = this._states.maxRuns);
+    let r = t || this._states.currentRun || void 0;
+    return this._enumerateRuns(e, r, "next");
+  }
+  previousRuns(e, t) {
+    return this._enumerateRuns(e, t || void 0, "previous");
+  }
+  _enumerateRuns(e, t, r) {
+    let n = [], i = t ? new m(t, this.getTz()) : null, a = r === "next" ? this._next : this._previous;
+    for (; e--; ) {
+      let o = a.call(this, i);
+      if (!o) break;
+      let h = o.getDate(false);
+      n.push(this.applyDayOffset(h)), i = o;
+    }
+    return n;
+  }
+  match(e) {
+    if (this._states.once) {
+      let r = new m(e, this.getTz());
+      r.ms = 0;
+      let n = new m(this._states.once, this.getTz());
+      return n.ms = 0, r.getTime() === n.getTime();
+    }
+    let t = new m(e, this.getTz());
+    return t.ms = 0, t.match(this._states.pattern, this.options);
+  }
+  getPattern() {
+    if (!this._states.once) return this._states.pattern ? this._states.pattern.pattern : void 0;
+  }
+  getOnce() {
+    return this._states.once ? this._states.once.getDate() : null;
+  }
+  isRunning() {
+    let e = this.nextRun(this._states.currentRun), t = !this._states.paused, r = this.fn !== void 0, n = !this._states.kill;
+    return t && r && n && e !== null;
+  }
+  isStopped() {
+    return this._states.kill;
+  }
+  isBusy() {
+    return this._states.blocking;
+  }
+  currentRun() {
+    return this._states.currentRun ? this._states.currentRun.getDate() : null;
+  }
+  previousRun() {
+    return this._states.previousRun ? this._states.previousRun.getDate() : null;
+  }
+  msToNext(e) {
+    let t = this._next(e);
+    return t ? e instanceof m || e instanceof Date ? t.getTime() - e.getTime() : t.getTime() - new m(e).getTime() : null;
+  }
+  stop() {
+    this._states.kill = true, this._states.currentTimeout && clearTimeout(this._states.currentTimeout);
+    let e = w.indexOf(this);
+    e >= 0 && w.splice(e, 1);
+  }
+  pause() {
+    return this._states.paused = true, !this._states.kill;
+  }
+  resume() {
+    return this._states.paused = false, !this._states.kill;
+  }
+  schedule(e) {
+    if (e && this.fn) throw new Error("Cron: It is not allowed to schedule two functions using the same Croner instance.");
+    e && (this.fn = e);
+    let t = this.msToNext(), r = this.nextRun(this._states.currentRun);
+    return t == null || isNaN(t) || r === null ? this : (t > W && (t = W), this._states.currentTimeout = setTimeout(() => this._checkTrigger(r), t), this._states.currentTimeout && this.options.unref && x(this._states.currentTimeout), this);
+  }
+  async _trigger(e) {
+    this._states.blocking = true, this._states.currentRun = new m(void 0, this.getTz());
+    try {
+      if (this.options.catch) try {
+        this.fn !== void 0 && await this.fn(this, this.options.context);
+      } catch (t) {
+        if (p(this.options.catch)) try {
+          this.options.catch(t, this);
+        } catch {
+        }
+      }
+      else this.fn !== void 0 && await this.fn(this, this.options.context);
+    } finally {
+      this._states.previousRun = new m(e, this.getTz()), this._states.blocking = false;
+    }
+  }
+  async trigger() {
+    await this._trigger();
+  }
+  runsLeft() {
+    return this._states.maxRuns;
+  }
+  _checkTrigger(e) {
+    let t = /* @__PURE__ */ new Date(), r = !this._states.paused && t.getTime() >= e.getTime(), n = this._states.blocking && this.options.protect;
+    r && !n ? (this._states.maxRuns !== void 0 && this._states.maxRuns--, this._trigger()) : r && n && p(this.options.protect) && setTimeout(() => this.options.protect(this), 0), this.schedule();
+  }
+  _next(e) {
+    let t = !!(e || this._states.currentRun), r = false;
+    !e && this.options.startAt && this.options.interval && ([e, t] = this._calculatePreviousRun(e, t), r = !e), e = new m(e, this.getTz()), this.options.startAt && e && e.getTime() < this.options.startAt.getTime() && (e = this.options.startAt);
+    let n = this._states.once || new m(e, this.getTz());
+    return !r && n !== this._states.once && (n = n.increment(this._states.pattern, this.options, t)), this._states.once && this._states.once.getTime() <= e.getTime() || n === null || this._states.maxRuns !== void 0 && this._states.maxRuns <= 0 || this._states.kill || this.options.stopAt && n.getTime() >= this.options.stopAt.getTime() ? null : n;
+  }
+  _previous(e) {
+    let t = new m(e, this.getTz());
+    this.options.stopAt && t.getTime() > this.options.stopAt.getTime() && (t = this.options.stopAt);
+    let r = new m(t, this.getTz());
+    return this._states.once ? this._states.once.getTime() < t.getTime() ? this._states.once : null : (r = r.decrement(this._states.pattern, this.options), r === null || this.options.startAt && r.getTime() < this.options.startAt.getTime() ? null : r);
+  }
+  _calculatePreviousRun(e, t) {
+    let r = new m(void 0, this.getTz()), n = e;
+    if (this.options.startAt.getTime() <= r.getTime()) {
+      n = this.options.startAt;
+      let i = n.getTime() + this.options.interval * 1e3;
+      for (; i <= r.getTime(); ) n = new m(n, this.getTz()).increment(this._states.pattern, this.options, true), i = n.getTime() + this.options.interval * 1e3;
+      t = true;
+    }
+    return n === null && (n = void 0), [n, t];
+  }
+};
+
+// src/components/classes/nws-api-service.ts
+var NWSAPI = class {
+  constructor() {
+    this.pService = `https://api.weather.gov/alerts/active`;
+    this.RequestGeoJSON();
+    new E(`30 * * * * *`, async () => this.RequestGeoJSON());
+  }
+  async RequestGeoJSON() {
+    const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
+    const cTimeout = SetTimeoutAction({ Identifier: `HTTP-NWS-API`, AddTime: true, Max: 1, Interval: 30 });
+    if (cTimeout) return;
+    const { Error: Error2, StatusCode, Body } = await CreateFetchRequest({
+      Destination: this.pService,
+      Timeout: 5e3,
+      Headers: {
+        "Accept": "application/geo+json",
+        "User-Agent": `@atmosx/evvent-product-parser-${Bootstrap.Version} (https://github.com/atmosphericx/event-product-parser)`
+      }
+    });
+    if (Error2) {
+      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.SERVICE.HTTP_NWS_API_FAILED.replace(/%d/g, String(StatusCode)) });
+      return;
+    }
+    EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run({
+      Message: Body,
+      Attributes: {},
+      Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false }
+    }) : IngestStanza({
+      Stanza: {
+        Message: Body,
+        Attributes: {},
+        Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false }
+      }
+    });
+  }
 };
 
 // node_modules/.pnpm/@xmpp+xml@0.14.0/node_modules/@xmpp/xml/index.js
@@ -27284,662 +28048,14 @@ function setupIfAvailable(module2, ...args) {
   return module2(...args);
 }
 
-// node_modules/.pnpm/croner@10.0.1/node_modules/croner/dist/croner.js
-function T(s2) {
-  return Date.UTC(s2.y, s2.m - 1, s2.d, s2.h, s2.i, s2.s);
-}
-function D(s2, e) {
-  return s2.y === e.y && s2.m === e.m && s2.d === e.d && s2.h === e.h && s2.i === e.i && s2.s === e.s;
-}
-function A(s2, e) {
-  let t = new Date(Date.parse(s2));
-  if (isNaN(t)) throw new Error("Invalid ISO8601 passed to timezone parser.");
-  let r = s2.substring(9);
-  return r.includes("Z") || r.includes("+") || r.includes("-") ? b(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds(), "Etc/UTC") : b(t.getFullYear(), t.getMonth() + 1, t.getDate(), t.getHours(), t.getMinutes(), t.getSeconds(), e);
-}
-function v(s2, e, t) {
-  return k(A(s2, e), t);
-}
-function k(s2, e) {
-  let t = new Date(T(s2)), r = g(t, s2.tz), n = T(s2), i = T(r), a = n - i, o = new Date(t.getTime() + a), h = g(o, s2.tz);
-  if (D(h, s2)) {
-    let u = new Date(o.getTime() - 36e5), d = g(u, s2.tz);
-    return D(d, s2) ? u : o;
-  }
-  let l = new Date(o.getTime() + T(s2) - T(h)), y = g(l, s2.tz);
-  if (D(y, s2)) return l;
-  if (e) throw new Error("Invalid date passed to fromTZ()");
-  return o.getTime() > l.getTime() ? o : l;
-}
-function g(s2, e) {
-  let t, r;
-  try {
-    t = new Intl.DateTimeFormat("en-US", { timeZone: e, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hour12: false }), r = t.formatToParts(s2);
-  } catch (i) {
-    let a = i instanceof Error ? i.message : String(i);
-    throw new RangeError(`toTZ: Invalid timezone '${e}' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: ${a}`);
-  }
-  let n = { year: 0, month: 0, day: 0, hour: 0, minute: 0, second: 0 };
-  for (let i of r) (i.type === "year" || i.type === "month" || i.type === "day" || i.type === "hour" || i.type === "minute" || i.type === "second") && (n[i.type] = parseInt(i.value, 10));
-  if (isNaN(n.year) || isNaN(n.month) || isNaN(n.day) || isNaN(n.hour) || isNaN(n.minute) || isNaN(n.second)) throw new Error(`toTZ: Failed to parse all date components from timezone '${e}'. This may indicate an invalid date or timezone configuration. Parsed components: ${JSON.stringify(n)}`);
-  return n.hour === 24 && (n.hour = 0), { y: n.year, m: n.month, d: n.day, h: n.hour, i: n.minute, s: n.second, tz: e };
-}
-function b(s2, e, t, r, n, i, a) {
-  return { y: s2, m: e, d: t, h: r, i: n, s: i, tz: a };
-}
-var O = [1, 2, 4, 8, 16];
-var C = class {
-  pattern;
-  timezone;
-  mode;
-  alternativeWeekdays;
-  sloppyRanges;
-  second;
-  minute;
-  hour;
-  day;
-  month;
-  dayOfWeek;
-  year;
-  lastDayOfMonth;
-  lastWeekday;
-  nearestWeekdays;
-  starDOM;
-  starDOW;
-  starYear;
-  useAndLogic;
-  constructor(e, t, r) {
-    this.pattern = e, this.timezone = t, this.mode = r?.mode ?? "auto", this.alternativeWeekdays = r?.alternativeWeekdays ?? false, this.sloppyRanges = r?.sloppyRanges ?? false, this.second = Array(60).fill(0), this.minute = Array(60).fill(0), this.hour = Array(24).fill(0), this.day = Array(31).fill(0), this.month = Array(12).fill(0), this.dayOfWeek = Array(7).fill(0), this.year = Array(1e4).fill(0), this.lastDayOfMonth = false, this.lastWeekday = false, this.nearestWeekdays = Array(31).fill(0), this.starDOM = false, this.starDOW = false, this.starYear = false, this.useAndLogic = false, this.parse();
-  }
-  parse() {
-    if (!(typeof this.pattern == "string" || this.pattern instanceof String)) throw new TypeError("CronPattern: Pattern has to be of type string.");
-    this.pattern.indexOf("@") >= 0 && (this.pattern = this.handleNicknames(this.pattern).trim());
-    let e = this.pattern.match(/\S+/g) || [""], t = e.length;
-    if (e.length < 5 || e.length > 7) throw new TypeError("CronPattern: invalid configuration format ('" + this.pattern + "'), exactly five, six, or seven space separated parts are required.");
-    if (this.mode !== "auto") {
-      let n;
-      switch (this.mode) {
-        case "5-part":
-          n = 5;
-          break;
-        case "6-part":
-          n = 6;
-          break;
-        case "7-part":
-          n = 7;
-          break;
-        case "5-or-6-parts":
-          n = [5, 6];
-          break;
-        case "6-or-7-parts":
-          n = [6, 7];
-          break;
-        default:
-          n = 0;
-      }
-      if (!(Array.isArray(n) ? n.includes(t) : t === n)) {
-        let a = Array.isArray(n) ? n.join(" or ") : n.toString();
-        throw new TypeError(`CronPattern: mode '${this.mode}' requires exactly ${a} parts, but pattern '${this.pattern}' has ${t} parts.`);
-      }
-    }
-    if (e.length === 5 && e.unshift("0"), e.length === 6 && e.push("*"), e[3].toUpperCase() === "LW" ? (this.lastWeekday = true, e[3] = "") : e[3].toUpperCase().indexOf("L") >= 0 && (e[3] = e[3].replace(/L/gi, ""), this.lastDayOfMonth = true), e[3] == "*" && (this.starDOM = true), e[6] == "*" && (this.starYear = true), e[4].length >= 3 && (e[4] = this.replaceAlphaMonths(e[4])), e[5].length >= 3 && (e[5] = this.alternativeWeekdays ? this.replaceAlphaDaysQuartz(e[5]) : this.replaceAlphaDays(e[5])), e[5].startsWith("+") && (this.useAndLogic = true, e[5] = e[5].substring(1), e[5] === "")) throw new TypeError("CronPattern: Day-of-week field cannot be empty after '+' modifier.");
-    switch (e[5] == "*" && (this.starDOW = true), this.pattern.indexOf("?") >= 0 && (e[0] = e[0].replace(/\?/g, "*"), e[1] = e[1].replace(/\?/g, "*"), e[2] = e[2].replace(/\?/g, "*"), e[3] = e[3].replace(/\?/g, "*"), e[4] = e[4].replace(/\?/g, "*"), e[5] = e[5].replace(/\?/g, "*"), e[6] && (e[6] = e[6].replace(/\?/g, "*"))), this.mode) {
-      case "5-part":
-        e[0] = "0", e[6] = "*";
-        break;
-      case "6-part":
-        e[6] = "*";
-        break;
-      case "5-or-6-parts":
-        e[6] = "*";
-        break;
-      case "6-or-7-parts":
-        break;
-      case "7-part":
-      case "auto":
-        break;
-    }
-    this.throwAtIllegalCharacters(e), this.partToArray("second", e[0], 0, 1), this.partToArray("minute", e[1], 0, 1), this.partToArray("hour", e[2], 0, 1), this.partToArray("day", e[3], -1, 1), this.partToArray("month", e[4], -1, 1);
-    let r = this.alternativeWeekdays ? -1 : 0;
-    this.partToArray("dayOfWeek", e[5], r, 63), this.partToArray("year", e[6], 0, 1), !this.alternativeWeekdays && this.dayOfWeek[7] && (this.dayOfWeek[0] = this.dayOfWeek[7]);
-  }
-  partToArray(e, t, r, n) {
-    let i = this[e], a = e === "day" && this.lastDayOfMonth, o = e === "day" && this.lastWeekday;
-    if (t === "" && !a && !o) throw new TypeError("CronPattern: configuration entry " + e + " (" + t + ") is empty, check for trailing spaces.");
-    if (t === "*") return i.fill(n);
-    let h = t.split(",");
-    if (h.length > 1) for (let l = 0; l < h.length; l++) this.partToArray(e, h[l], r, n);
-    else t.indexOf("-") !== -1 && t.indexOf("/") !== -1 ? this.handleRangeWithStepping(t, e, r, n) : t.indexOf("-") !== -1 ? this.handleRange(t, e, r, n) : t.indexOf("/") !== -1 ? this.handleStepping(t, e, r, n) : t !== "" && this.handleNumber(t, e, r, n);
-  }
-  throwAtIllegalCharacters(e) {
-    for (let t = 0; t < e.length; t++) if ((t === 3 ? /[^/*0-9,\-WwLl]+/ : t === 5 ? /[^/*0-9,\-#Ll]+/ : /[^/*0-9,\-]+/).test(e[t])) throw new TypeError("CronPattern: configuration entry " + t + " (" + e[t] + ") contains illegal characters.");
-  }
-  handleNumber(e, t, r, n) {
-    let i = this.extractNth(e, t), a = e.toUpperCase().includes("W");
-    if (t !== "day" && a) throw new TypeError("CronPattern: Nearest weekday modifier (W) only allowed in day-of-month.");
-    a && (t = "nearestWeekdays");
-    let o = parseInt(i[0], 10) + r;
-    if (isNaN(o)) throw new TypeError("CronPattern: " + t + " is not a number: '" + e + "'");
-    this.setPart(t, o, i[1] || n);
-  }
-  setPart(e, t, r) {
-    if (!Object.prototype.hasOwnProperty.call(this, e)) throw new TypeError("CronPattern: Invalid part specified: " + e);
-    if (e === "dayOfWeek") {
-      if (t === 7 && (t = 0), t < 0 || t > 6) throw new RangeError("CronPattern: Invalid value for dayOfWeek: " + t);
-      this.setNthWeekdayOfMonth(t, r);
-      return;
-    }
-    if (e === "second" || e === "minute") {
-      if (t < 0 || t >= 60) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
-    } else if (e === "hour") {
-      if (t < 0 || t >= 24) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
-    } else if (e === "day" || e === "nearestWeekdays") {
-      if (t < 0 || t >= 31) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
-    } else if (e === "month") {
-      if (t < 0 || t >= 12) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t);
-    } else if (e === "year" && (t < 1 || t >= 1e4)) throw new RangeError("CronPattern: Invalid value for " + e + ": " + t + " (supported range: 1-9999)");
-    this[e][t] = r;
-  }
-  validateNotNaN(e, t) {
-    if (isNaN(e)) throw new TypeError(t);
-  }
-  validateRange(e, t, r, n, i) {
-    if (e > t) throw new TypeError("CronPattern: From value is larger than to value: '" + i + "'");
-    if (r !== void 0) {
-      if (r === 0) throw new TypeError("CronPattern: Syntax error, illegal stepping: 0");
-      if (r > this[n].length) throw new TypeError("CronPattern: Syntax error, steps cannot be greater than maximum value of part (" + this[n].length + ")");
-    }
-  }
-  handleRangeWithStepping(e, t, r, n) {
-    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in ranges with stepping.");
-    let i = this.extractNth(e, t), a = i[0].match(/^(\d+)-(\d+)\/(\d+)$/);
-    if (a === null) throw new TypeError("CronPattern: Syntax error, illegal range with stepping: '" + e + "'");
-    let [, o, h, l] = a, y = parseInt(o, 10) + r, u = parseInt(h, 10) + r, d = parseInt(l, 10);
-    this.validateNotNaN(y, "CronPattern: Syntax error, illegal lower range (NaN)"), this.validateNotNaN(u, "CronPattern: Syntax error, illegal upper range (NaN)"), this.validateNotNaN(d, "CronPattern: Syntax error, illegal stepping: (NaN)"), this.validateRange(y, u, d, t, e);
-    for (let c = y; c <= u; c += d) this.setPart(t, c, i[1] || n);
-  }
-  extractNth(e, t) {
-    let r = e, n;
-    if (r.includes("#")) {
-      if (t !== "dayOfWeek") throw new Error("CronPattern: nth (#) only allowed in day-of-week field");
-      n = r.split("#")[1], r = r.split("#")[0];
-    } else if (r.toUpperCase().endsWith("L")) {
-      if (t !== "dayOfWeek") throw new Error("CronPattern: L modifier only allowed in day-of-week field (use L alone for day-of-month)");
-      n = "L", r = r.slice(0, -1);
-    }
-    return [r, n];
-  }
-  handleRange(e, t, r, n) {
-    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in a range.");
-    let i = this.extractNth(e, t), a = i[0].split("-");
-    if (a.length !== 2) throw new TypeError("CronPattern: Syntax error, illegal range: '" + e + "'");
-    let o = parseInt(a[0], 10) + r, h = parseInt(a[1], 10) + r;
-    this.validateNotNaN(o, "CronPattern: Syntax error, illegal lower range (NaN)"), this.validateNotNaN(h, "CronPattern: Syntax error, illegal upper range (NaN)"), this.validateRange(o, h, void 0, t, e);
-    for (let l = o; l <= h; l++) this.setPart(t, l, i[1] || n);
-  }
-  handleStepping(e, t, r, n) {
-    if (e.toUpperCase().includes("W")) throw new TypeError("CronPattern: Syntax error, W is not allowed in parts with stepping.");
-    let i = this.extractNth(e, t), a = i[0].split("/");
-    if (a.length !== 2) throw new TypeError("CronPattern: Syntax error, illegal stepping: '" + e + "'");
-    if (this.sloppyRanges) a[0] === "" && (a[0] = "*");
-    else {
-      if (a[0] === "") throw new TypeError("CronPattern: Syntax error, stepping with missing prefix ('" + e + "') is not allowed. Use wildcard (*/step) or range (min-max/step) instead.");
-      if (a[0] !== "*") throw new TypeError("CronPattern: Syntax error, stepping with numeric prefix ('" + e + "') is not allowed. Use wildcard (*/step) or range (min-max/step) instead.");
-    }
-    let o = 0;
-    a[0] !== "*" && (o = parseInt(a[0], 10) + r);
-    let h = parseInt(a[1], 10);
-    this.validateNotNaN(h, "CronPattern: Syntax error, illegal stepping: (NaN)"), this.validateRange(0, this[t].length - 1, h, t, e);
-    for (let l = o; l < this[t].length; l += h) this.setPart(t, l, i[1] || n);
-  }
-  replaceAlphaDays(e) {
-    return e.replace(/-sun/gi, "-7").replace(/sun/gi, "0").replace(/mon/gi, "1").replace(/tue/gi, "2").replace(/wed/gi, "3").replace(/thu/gi, "4").replace(/fri/gi, "5").replace(/sat/gi, "6");
-  }
-  replaceAlphaDaysQuartz(e) {
-    return e.replace(/sun/gi, "1").replace(/mon/gi, "2").replace(/tue/gi, "3").replace(/wed/gi, "4").replace(/thu/gi, "5").replace(/fri/gi, "6").replace(/sat/gi, "7");
-  }
-  replaceAlphaMonths(e) {
-    return e.replace(/jan/gi, "1").replace(/feb/gi, "2").replace(/mar/gi, "3").replace(/apr/gi, "4").replace(/may/gi, "5").replace(/jun/gi, "6").replace(/jul/gi, "7").replace(/aug/gi, "8").replace(/sep/gi, "9").replace(/oct/gi, "10").replace(/nov/gi, "11").replace(/dec/gi, "12");
-  }
-  handleNicknames(e) {
-    let t = e.trim().toLowerCase();
-    if (t === "@yearly" || t === "@annually") return "0 0 1 1 *";
-    if (t === "@monthly") return "0 0 1 * *";
-    if (t === "@weekly") return "0 0 * * 0";
-    if (t === "@daily" || t === "@midnight") return "0 0 * * *";
-    if (t === "@hourly") return "0 * * * *";
-    if (t === "@reboot") throw new TypeError("CronPattern: @reboot is not supported in this environment. This is an event-based trigger that requires system startup detection.");
-    return e;
-  }
-  setNthWeekdayOfMonth(e, t) {
-    if (typeof t != "number" && t.toUpperCase() === "L") this.dayOfWeek[e] = this.dayOfWeek[e] | 32;
-    else if (t === 63) this.dayOfWeek[e] = 63;
-    else if (t < 6 && t > 0) this.dayOfWeek[e] = this.dayOfWeek[e] | O[t - 1];
-    else throw new TypeError(`CronPattern: nth weekday out of range, should be 1-5 or L. Value: ${t}, Type: ${typeof t}`);
-  }
-};
-var P = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-var f = [["month", "year", 0], ["day", "month", -1], ["hour", "day", 0], ["minute", "hour", 0], ["second", "minute", 0]];
-var m = class s {
-  tz;
-  ms;
-  second;
-  minute;
-  hour;
-  day;
-  month;
-  year;
-  constructor(e, t) {
-    if (this.tz = t, e && e instanceof Date) if (!isNaN(e)) this.fromDate(e);
-    else throw new TypeError("CronDate: Invalid date passed to CronDate constructor");
-    else if (e == null) this.fromDate(/* @__PURE__ */ new Date());
-    else if (e && typeof e == "string") this.fromString(e);
-    else if (e instanceof s) this.fromCronDate(e);
-    else throw new TypeError("CronDate: Invalid type (" + typeof e + ") passed to CronDate constructor");
-  }
-  getLastDayOfMonth(e, t) {
-    return t !== 1 ? P[t] : new Date(Date.UTC(e, t + 1, 0)).getUTCDate();
-  }
-  getLastWeekday(e, t) {
-    let r = this.getLastDayOfMonth(e, t), i = new Date(Date.UTC(e, t, r)).getUTCDay();
-    return i === 0 ? r - 2 : i === 6 ? r - 1 : r;
-  }
-  getNearestWeekday(e, t, r) {
-    let n = this.getLastDayOfMonth(e, t);
-    if (r > n) return -1;
-    let a = new Date(Date.UTC(e, t, r)).getUTCDay();
-    return a === 0 ? r === n ? r - 2 : r + 1 : a === 6 ? r === 1 ? r + 2 : r - 1 : r;
-  }
-  isNthWeekdayOfMonth(e, t, r, n) {
-    let a = new Date(Date.UTC(e, t, r)).getUTCDay(), o = 0;
-    for (let h = 1; h <= r; h++) new Date(Date.UTC(e, t, h)).getUTCDay() === a && o++;
-    if (n & 63 && O[o - 1] & n) return true;
-    if (n & 32) {
-      let h = this.getLastDayOfMonth(e, t);
-      for (let l = r + 1; l <= h; l++) if (new Date(Date.UTC(e, t, l)).getUTCDay() === a) return false;
-      return true;
-    }
-    return false;
-  }
-  fromDate(e) {
-    if (this.tz !== void 0) if (typeof this.tz == "number") this.ms = e.getUTCMilliseconds(), this.second = e.getUTCSeconds(), this.minute = e.getUTCMinutes() + this.tz, this.hour = e.getUTCHours(), this.day = e.getUTCDate(), this.month = e.getUTCMonth(), this.year = e.getUTCFullYear(), this.apply();
-    else try {
-      let t = g(e, this.tz);
-      this.ms = e.getMilliseconds(), this.second = t.s, this.minute = t.i, this.hour = t.h, this.day = t.d, this.month = t.m - 1, this.year = t.y;
-    } catch (t) {
-      let r = t instanceof Error ? t.message : String(t);
-      throw new TypeError(`CronDate: Failed to convert date to timezone '${this.tz}'. This may happen with invalid timezone names or dates. Original error: ${r}`);
-    }
-    else this.ms = e.getMilliseconds(), this.second = e.getSeconds(), this.minute = e.getMinutes(), this.hour = e.getHours(), this.day = e.getDate(), this.month = e.getMonth(), this.year = e.getFullYear();
-  }
-  fromCronDate(e) {
-    this.tz = e.tz, this.year = e.year, this.month = e.month, this.day = e.day, this.hour = e.hour, this.minute = e.minute, this.second = e.second, this.ms = e.ms;
-  }
-  apply() {
-    if (this.month > 11 || this.month < 0 || this.day > P[this.month] || this.day < 1 || this.hour > 59 || this.minute > 59 || this.second > 59 || this.hour < 0 || this.minute < 0 || this.second < 0) {
-      let e = new Date(Date.UTC(this.year, this.month, this.day, this.hour, this.minute, this.second, this.ms));
-      return this.ms = e.getUTCMilliseconds(), this.second = e.getUTCSeconds(), this.minute = e.getUTCMinutes(), this.hour = e.getUTCHours(), this.day = e.getUTCDate(), this.month = e.getUTCMonth(), this.year = e.getUTCFullYear(), true;
-    } else return false;
-  }
-  fromString(e) {
-    if (typeof this.tz == "number") {
-      let t = v(e);
-      this.ms = t.getUTCMilliseconds(), this.second = t.getUTCSeconds(), this.minute = t.getUTCMinutes(), this.hour = t.getUTCHours(), this.day = t.getUTCDate(), this.month = t.getUTCMonth(), this.year = t.getUTCFullYear(), this.apply();
-    } else return this.fromDate(v(e, this.tz));
-  }
-  findNext(e, t, r, n) {
-    return this._findMatch(e, t, r, n, 1);
-  }
-  _findMatch(e, t, r, n, i) {
-    let a = this[t], o;
-    r.lastDayOfMonth && (o = this.getLastDayOfMonth(this.year, this.month));
-    let h = !r.starDOW && t == "day" ? new Date(Date.UTC(this.year, this.month, 1, 0, 0, 0, 0)).getUTCDay() : void 0, l = this[t] + n, y = i === 1 ? (u) => u < r[t].length : (u) => u >= 0;
-    for (let u = l; y(u); u += i) {
-      let d = r[t][u];
-      if (t === "day" && !d) {
-        for (let c = 0; c < r.nearestWeekdays.length; c++) if (r.nearestWeekdays[c]) {
-          let M = this.getNearestWeekday(this.year, this.month, c - n);
-          if (M === -1) continue;
-          if (M === u - n) {
-            d = 1;
-            break;
-          }
-        }
-      }
-      if (t === "day" && r.lastWeekday) {
-        let c = this.getLastWeekday(this.year, this.month);
-        u - n === c && (d = 1);
-      }
-      if (t === "day" && r.lastDayOfMonth && u - n == o && (d = 1), t === "day" && !r.starDOW) {
-        let c = r.dayOfWeek[(h + (u - n - 1)) % 7];
-        if (c && c & 63) c = this.isNthWeekdayOfMonth(this.year, this.month, u - n, c) ? 1 : 0;
-        else if (c) throw new Error(`CronDate: Invalid value for dayOfWeek encountered. ${c}`);
-        r.useAndLogic ? d = d && c : !e.domAndDow && !r.starDOM ? d = d || c : d = d && c;
-      }
-      if (d) return this[t] = u - n, a !== this[t] ? 2 : 1;
-    }
-    return 3;
-  }
-  recurse(e, t, r) {
-    if (r === 0 && !e.starYear) {
-      if (this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0) {
-        let i = -1;
-        for (let a = this.year + 1; a < e.year.length && a < 1e4; a++) if (e.year[a] === 1) {
-          i = a;
-          break;
-        }
-        if (i === -1) return null;
-        this.year = i, this.month = 0, this.day = 1, this.hour = 0, this.minute = 0, this.second = 0, this.ms = 0;
-      }
-      if (this.year >= 1e4) return null;
-    }
-    let n = this.findNext(t, f[r][0], e, f[r][2]);
-    if (n > 1) {
-      let i = r + 1;
-      for (; i < f.length; ) this[f[i][0]] = -f[i][2], i++;
-      if (n === 3) {
-        if (this[f[r][1]]++, this[f[r][0]] = -f[r][2], this.apply(), r === 0 && !e.starYear) {
-          for (; this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0 && this.year < 1e4; ) this.year++;
-          if (this.year >= 1e4 || this.year >= e.year.length) return null;
-        }
-        return this.recurse(e, t, 0);
-      } else if (this.apply()) return this.recurse(e, t, r - 1);
-    }
-    return r += 1, r >= f.length ? this : (e.starYear ? this.year >= 3e3 : this.year >= 1e4) ? null : this.recurse(e, t, r);
-  }
-  increment(e, t, r) {
-    return this.second += t.interval !== void 0 && t.interval > 1 && r ? t.interval : 1, this.ms = 0, this.apply(), this.recurse(e, t, 0);
-  }
-  decrement(e, t) {
-    return this.second -= t.interval !== void 0 && t.interval > 1 ? t.interval : 1, this.ms = 0, this.apply(), this.recurseBackward(e, t, 0, 0);
-  }
-  recurseBackward(e, t, r, n = 0) {
-    if (n > 1e4) return null;
-    if (r === 0 && !e.starYear) {
-      if (this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0) {
-        let a = -1;
-        for (let o = this.year - 1; o >= 0; o--) if (e.year[o] === 1) {
-          a = o;
-          break;
-        }
-        if (a === -1) return null;
-        this.year = a, this.month = 11, this.day = 31, this.hour = 23, this.minute = 59, this.second = 59, this.ms = 0;
-      }
-      if (this.year < 0) return null;
-    }
-    let i = this.findPrevious(t, f[r][0], e, f[r][2]);
-    if (i > 1) {
-      let a = r + 1;
-      for (; a < f.length; ) {
-        let o = f[a][0], h = f[a][2], l = this.getMaxPatternValue(o, e, h);
-        this[o] = l, a++;
-      }
-      if (i === 3) {
-        if (this[f[r][1]]--, r === 0) {
-          let y = this.getLastDayOfMonth(this.year, this.month);
-          this.day > y && (this.day = y);
-        }
-        if (r === 1) if (this.day <= 0) this.day = 1;
-        else {
-          let y = this.year, u = this.month;
-          for (; u < 0; ) u += 12, y--;
-          for (; u > 11; ) u -= 12, y++;
-          let d = u !== 1 ? P[u] : new Date(Date.UTC(y, u + 1, 0)).getUTCDate();
-          this.day > d && (this.day = d);
-        }
-        this.apply();
-        let o = f[r][0], h = f[r][2], l = this.getMaxPatternValue(o, e, h);
-        if (o === "day") {
-          let y = this.getLastDayOfMonth(this.year, this.month);
-          this[o] = Math.min(l, y);
-        } else this[o] = l;
-        if (this.apply(), r === 0) {
-          let y = f[1][2], u = this.getMaxPatternValue("day", e, y), d = this.getLastDayOfMonth(this.year, this.month), c = Math.min(u, d);
-          c !== this.day && (this.day = c, this.hour = this.getMaxPatternValue("hour", e, f[2][2]), this.minute = this.getMaxPatternValue("minute", e, f[3][2]), this.second = this.getMaxPatternValue("second", e, f[4][2]));
-        }
-        if (r === 0 && !e.starYear) {
-          for (; this.year >= 0 && this.year < e.year.length && e.year[this.year] === 0; ) this.year--;
-          if (this.year < 0) return null;
-        }
-        return this.recurseBackward(e, t, 0, n + 1);
-      } else if (this.apply()) return this.recurseBackward(e, t, r - 1, n + 1);
-    }
-    return r += 1, r >= f.length ? this : this.year < 0 ? null : this.recurseBackward(e, t, r, n + 1);
-  }
-  getMaxPatternValue(e, t, r) {
-    if (e === "day" && t.lastDayOfMonth) return this.getLastDayOfMonth(this.year, this.month);
-    if (e === "day" && !t.starDOW) return this.getLastDayOfMonth(this.year, this.month);
-    for (let n = t[e].length - 1; n >= 0; n--) if (t[e][n]) return n - r;
-    return t[e].length - 1 - r;
-  }
-  findPrevious(e, t, r, n) {
-    return this._findMatch(e, t, r, n, -1);
-  }
-  getDate(e) {
-    return e || this.tz === void 0 ? new Date(this.year, this.month, this.day, this.hour, this.minute, this.second, this.ms) : typeof this.tz == "number" ? new Date(Date.UTC(this.year, this.month, this.day, this.hour, this.minute - this.tz, this.second, this.ms)) : k(b(this.year, this.month + 1, this.day, this.hour, this.minute, this.second, this.tz), false);
-  }
-  getTime() {
-    return this.getDate(false).getTime();
-  }
-  match(e, t) {
-    if (!e.starYear && (this.year < 0 || this.year >= e.year.length || e.year[this.year] === 0)) return false;
-    for (let r = 0; r < f.length; r++) {
-      let n = f[r][0], i = f[r][2], a = this[n];
-      if (a + i < 0 || a + i >= e[n].length) return false;
-      let o = e[n][a + i];
-      if (n === "day") {
-        if (!o) {
-          for (let h = 0; h < e.nearestWeekdays.length; h++) if (e.nearestWeekdays[h]) {
-            let l = this.getNearestWeekday(this.year, this.month, h - i);
-            if (l !== -1 && l === a) {
-              o = 1;
-              break;
-            }
-          }
-        }
-        if (e.lastWeekday) {
-          let h = this.getLastWeekday(this.year, this.month);
-          a === h && (o = 1);
-        }
-        if (e.lastDayOfMonth) {
-          let h = this.getLastDayOfMonth(this.year, this.month);
-          a === h && (o = 1);
-        }
-        if (!e.starDOW) {
-          let h = new Date(Date.UTC(this.year, this.month, 1, 0, 0, 0, 0)).getUTCDay(), l = e.dayOfWeek[(h + (a - 1)) % 7];
-          l && l & 63 && (l = this.isNthWeekdayOfMonth(this.year, this.month, a, l) ? 1 : 0), e.useAndLogic ? o = o && l : !t.domAndDow && !e.starDOM ? o = o || l : o = o && l;
-        }
-      }
-      if (!o) return false;
-    }
-    return true;
-  }
-};
-function R(s2) {
-  if (s2 === void 0 && (s2 = {}), delete s2.name, s2.legacyMode !== void 0 && s2.domAndDow === void 0 ? s2.domAndDow = !s2.legacyMode : s2.domAndDow === void 0 && (s2.domAndDow = false), s2.legacyMode = !s2.domAndDow, s2.paused = s2.paused === void 0 ? false : s2.paused, s2.maxRuns = s2.maxRuns === void 0 ? 1 / 0 : s2.maxRuns, s2.catch = s2.catch === void 0 ? false : s2.catch, s2.interval = s2.interval === void 0 ? 0 : parseInt(s2.interval.toString(), 10), s2.utcOffset = s2.utcOffset === void 0 ? void 0 : parseInt(s2.utcOffset.toString(), 10), s2.dayOffset = s2.dayOffset === void 0 ? 0 : parseInt(s2.dayOffset.toString(), 10), s2.unref = s2.unref === void 0 ? false : s2.unref, s2.mode = s2.mode === void 0 ? "auto" : s2.mode, s2.alternativeWeekdays = s2.alternativeWeekdays === void 0 ? false : s2.alternativeWeekdays, s2.sloppyRanges = s2.sloppyRanges === void 0 ? false : s2.sloppyRanges, !["auto", "5-part", "6-part", "7-part", "5-or-6-parts", "6-or-7-parts"].includes(s2.mode)) throw new Error("CronOptions: mode must be one of 'auto', '5-part', '6-part', '7-part', '5-or-6-parts', or '6-or-7-parts'.");
-  if (s2.startAt && (s2.startAt = new m(s2.startAt, s2.timezone)), s2.stopAt && (s2.stopAt = new m(s2.stopAt, s2.timezone)), s2.interval !== null) {
-    if (isNaN(s2.interval)) throw new Error("CronOptions: Supplied value for interval is not a number");
-    if (s2.interval < 0) throw new Error("CronOptions: Supplied value for interval can not be negative");
-  }
-  if (s2.utcOffset !== void 0) {
-    if (isNaN(s2.utcOffset)) throw new Error("CronOptions: Invalid value passed for utcOffset, should be number representing minutes offset from UTC.");
-    if (s2.utcOffset < -870 || s2.utcOffset > 870) throw new Error("CronOptions: utcOffset out of bounds.");
-    if (s2.utcOffset !== void 0 && s2.timezone) throw new Error("CronOptions: Combining 'utcOffset' with 'timezone' is not allowed.");
-  }
-  if (s2.unref !== true && s2.unref !== false) throw new Error("CronOptions: Unref should be either true, false or undefined(false).");
-  if (s2.dayOffset !== void 0 && s2.dayOffset !== 0 && isNaN(s2.dayOffset)) throw new Error("CronOptions: Invalid value passed for dayOffset, should be a number representing days to offset.");
-  return s2;
-}
-function p(s2) {
-  return Object.prototype.toString.call(s2) === "[object Function]" || typeof s2 == "function" || s2 instanceof Function;
-}
-function _(s2) {
-  return p(s2);
-}
-function x(s2) {
-  typeof Deno < "u" && typeof Deno.unrefTimer < "u" ? Deno.unrefTimer(s2) : s2 && typeof s2.unref < "u" && s2.unref();
-}
-var W = 30 * 1e3;
-var w = [];
-var E = class {
-  name;
-  options;
-  _states;
-  fn;
-  getTz() {
-    return this.options.timezone || this.options.utcOffset;
-  }
-  applyDayOffset(e) {
-    if (this.options.dayOffset !== void 0 && this.options.dayOffset !== 0) {
-      let t = this.options.dayOffset * 24 * 60 * 60 * 1e3;
-      return new Date(e.getTime() + t);
-    }
-    return e;
-  }
-  constructor(e, t, r) {
-    let n, i;
-    if (p(t)) i = t;
-    else if (typeof t == "object") n = t;
-    else if (t !== void 0) throw new Error("Cron: Invalid argument passed for optionsIn. Should be one of function, or object (options).");
-    if (p(r)) i = r;
-    else if (typeof r == "object") n = r;
-    else if (r !== void 0) throw new Error("Cron: Invalid argument passed for funcIn. Should be one of function, or object (options).");
-    if (this.name = n?.name, this.options = R(n), this._states = { kill: false, blocking: false, previousRun: void 0, currentRun: void 0, once: void 0, currentTimeout: void 0, maxRuns: n ? n.maxRuns : void 0, paused: n ? n.paused : false, pattern: new C("* * * * *", void 0, { mode: "auto" }) }, e && (e instanceof Date || typeof e == "string" && e.indexOf(":") > 0) ? this._states.once = new m(e, this.getTz()) : this._states.pattern = new C(e, this.options.timezone, { mode: this.options.mode, alternativeWeekdays: this.options.alternativeWeekdays, sloppyRanges: this.options.sloppyRanges }), this.name) {
-      if (w.find((o) => o.name === this.name)) throw new Error("Cron: Tried to initialize new named job '" + this.name + "', but name already taken.");
-      w.push(this);
-    }
-    return i !== void 0 && _(i) && (this.fn = i, this.schedule()), this;
-  }
-  nextRun(e) {
-    let t = this._next(e);
-    return t ? this.applyDayOffset(t.getDate(false)) : null;
-  }
-  nextRuns(e, t) {
-    this._states.maxRuns !== void 0 && e > this._states.maxRuns && (e = this._states.maxRuns);
-    let r = t || this._states.currentRun || void 0;
-    return this._enumerateRuns(e, r, "next");
-  }
-  previousRuns(e, t) {
-    return this._enumerateRuns(e, t || void 0, "previous");
-  }
-  _enumerateRuns(e, t, r) {
-    let n = [], i = t ? new m(t, this.getTz()) : null, a = r === "next" ? this._next : this._previous;
-    for (; e--; ) {
-      let o = a.call(this, i);
-      if (!o) break;
-      let h = o.getDate(false);
-      n.push(this.applyDayOffset(h)), i = o;
-    }
-    return n;
-  }
-  match(e) {
-    if (this._states.once) {
-      let r = new m(e, this.getTz());
-      r.ms = 0;
-      let n = new m(this._states.once, this.getTz());
-      return n.ms = 0, r.getTime() === n.getTime();
-    }
-    let t = new m(e, this.getTz());
-    return t.ms = 0, t.match(this._states.pattern, this.options);
-  }
-  getPattern() {
-    if (!this._states.once) return this._states.pattern ? this._states.pattern.pattern : void 0;
-  }
-  getOnce() {
-    return this._states.once ? this._states.once.getDate() : null;
-  }
-  isRunning() {
-    let e = this.nextRun(this._states.currentRun), t = !this._states.paused, r = this.fn !== void 0, n = !this._states.kill;
-    return t && r && n && e !== null;
-  }
-  isStopped() {
-    return this._states.kill;
-  }
-  isBusy() {
-    return this._states.blocking;
-  }
-  currentRun() {
-    return this._states.currentRun ? this._states.currentRun.getDate() : null;
-  }
-  previousRun() {
-    return this._states.previousRun ? this._states.previousRun.getDate() : null;
-  }
-  msToNext(e) {
-    let t = this._next(e);
-    return t ? e instanceof m || e instanceof Date ? t.getTime() - e.getTime() : t.getTime() - new m(e).getTime() : null;
-  }
-  stop() {
-    this._states.kill = true, this._states.currentTimeout && clearTimeout(this._states.currentTimeout);
-    let e = w.indexOf(this);
-    e >= 0 && w.splice(e, 1);
-  }
-  pause() {
-    return this._states.paused = true, !this._states.kill;
-  }
-  resume() {
-    return this._states.paused = false, !this._states.kill;
-  }
-  schedule(e) {
-    if (e && this.fn) throw new Error("Cron: It is not allowed to schedule two functions using the same Croner instance.");
-    e && (this.fn = e);
-    let t = this.msToNext(), r = this.nextRun(this._states.currentRun);
-    return t == null || isNaN(t) || r === null ? this : (t > W && (t = W), this._states.currentTimeout = setTimeout(() => this._checkTrigger(r), t), this._states.currentTimeout && this.options.unref && x(this._states.currentTimeout), this);
-  }
-  async _trigger(e) {
-    this._states.blocking = true, this._states.currentRun = new m(void 0, this.getTz());
-    try {
-      if (this.options.catch) try {
-        this.fn !== void 0 && await this.fn(this, this.options.context);
-      } catch (t) {
-        if (p(this.options.catch)) try {
-          this.options.catch(t, this);
-        } catch {
-        }
-      }
-      else this.fn !== void 0 && await this.fn(this, this.options.context);
-    } finally {
-      this._states.previousRun = new m(e, this.getTz()), this._states.blocking = false;
-    }
-  }
-  async trigger() {
-    await this._trigger();
-  }
-  runsLeft() {
-    return this._states.maxRuns;
-  }
-  _checkTrigger(e) {
-    let t = /* @__PURE__ */ new Date(), r = !this._states.paused && t.getTime() >= e.getTime(), n = this._states.blocking && this.options.protect;
-    r && !n ? (this._states.maxRuns !== void 0 && this._states.maxRuns--, this._trigger()) : r && n && p(this.options.protect) && setTimeout(() => this.options.protect(this), 0), this.schedule();
-  }
-  _next(e) {
-    let t = !!(e || this._states.currentRun), r = false;
-    !e && this.options.startAt && this.options.interval && ([e, t] = this._calculatePreviousRun(e, t), r = !e), e = new m(e, this.getTz()), this.options.startAt && e && e.getTime() < this.options.startAt.getTime() && (e = this.options.startAt);
-    let n = this._states.once || new m(e, this.getTz());
-    return !r && n !== this._states.once && (n = n.increment(this._states.pattern, this.options, t)), this._states.once && this._states.once.getTime() <= e.getTime() || n === null || this._states.maxRuns !== void 0 && this._states.maxRuns <= 0 || this._states.kill || this.options.stopAt && n.getTime() >= this.options.stopAt.getTime() ? null : n;
-  }
-  _previous(e) {
-    let t = new m(e, this.getTz());
-    this.options.stopAt && t.getTime() > this.options.stopAt.getTime() && (t = this.options.stopAt);
-    let r = new m(t, this.getTz());
-    return this._states.once ? this._states.once.getTime() < t.getTime() ? this._states.once : null : (r = r.decrement(this._states.pattern, this.options), r === null || this.options.startAt && r.getTime() < this.options.startAt.getTime() ? null : r);
-  }
-  _calculatePreviousRun(e, t) {
-    let r = new m(void 0, this.getTz()), n = e;
-    if (this.options.startAt.getTime() <= r.getTime()) {
-      n = this.options.startAt;
-      let i = n.getTime() + this.options.interval * 1e3;
-      for (; i <= r.getTime(); ) n = new m(n, this.getTz()).increment(this._states.pattern, this.options, true), i = n.getTime() + this.options.interval * 1e3;
-      t = true;
-    }
-    return n === null && (n = void 0), [n, t];
-  }
-};
-
-// src/components/classes/InterfaceService.ts
-var InterfaceService = class {
+// src/components/classes/nwws-oi-service.ts
+var NWWSOI = class {
   constructor() {
     this.pService = `xmpp://nwws-oi.weather.gov`;
     this.pDomain = `nwws-oi.weather.gov`;
+    this.pRecovery = null;
+    this.pLastReconnectAttempt = 0;
+    this.pTempConnectionAttempts = 0;
     this.pAuthentication = Bootstrap.Settings.WeatherWireServiceSettings.Credentials;
     this.pAuthentication.Nickname ??= `atmosx@event-product-parser-${Bootstrap.Version}-${Math.floor(Math.random() * 1e4)}`;
     this.DeploySession();
@@ -27952,13 +28068,34 @@ var InterfaceService = class {
     }
   }
   async KillSession() {
-    if (Bootstrap.CacheControl.Session.Connected) {
-      Bootstrap.CacheControl.Session.Reconnecting = true;
-      Bootstrap.CacheControl.Session.Connected = false;
-      Bootstrap.CacheControl.Session.ReconnectAttempts++;
+    Bootstrap.CacheControl.Session.Reconnecting = true;
+    Bootstrap.CacheControl.Session.Connected = false;
+    if (this.pSession) {
       await this.pSession.stop().catch(() => {
       });
     }
+  }
+  async RecoverSession() {
+    if (this.pRecovery) {
+      return this.pRecovery;
+    }
+    this.pRecovery = (async () => {
+      const Session = Bootstrap.CacheControl.Session;
+      const cFallback = this.FallbackSession();
+      Session.Reconnecting = true;
+      Session.Connected = false;
+      Session.ReconnectAttempts++;
+      this.pLastReconnectAttempt = Date.now();
+      await this.KillSession();
+      if (cFallback) {
+        return new NWSAPI().RequestGeoJSON();
+      }
+      await SetSleep({ Timeout: 5e3 });
+      await this.StartSession();
+    })().finally(() => {
+      this.pRecovery = null;
+    });
+    return this.pRecovery;
   }
   async ReconnectSessionCheck() {
     let { ReconnectionPeriod } = Bootstrap.Settings.WeatherWireServiceSettings;
@@ -27969,21 +28106,19 @@ var InterfaceService = class {
     }
     if (ReconnectionPeriod < 15) {
       Bootstrap.Settings.WeatherWireServiceSettings.ReconnectionPeriod = 15;
-      SetLog({
+      Logger({
         Type: "ERROR",
         Message: ENUM_STRINGS.SERVICE.RECONNECT_INTERVAL_SMALL.replace(`%s`, ReconnectionPeriod.toString())
       });
     }
-    if (cReportedLastStanza > ReconnectionPeriod * 1e3) {
-      if (!Reconnecting) {
-        await this.KillSession();
-        SetLog({
-          Message: ENUM_STRINGS.SERVICE.RECONNECTING.replace(`%s`, ReconnectAttempts.toString()),
-          Metadata: { Status: `reconnecting` },
-          Event: `onServiceStatus`
-        });
-        await this.StartSession();
-      }
+    if (cReportedLastStanza > ReconnectionPeriod * 1e3 && !Reconnecting && !this.pRecovery && Date.now() - this.pLastReconnectAttempt >= 5e3) {
+      Logger({
+        Type: `ERROR`,
+        Message: ENUM_STRINGS.SERVICE.RECONNECTING.replace(`%s`, ReconnectAttempts.toString()),
+        Metadata: { Status: `reconnecting` },
+        Event: `onServiceStatus`
+      });
+      await this.RecoverSession();
     }
   }
   DeploySession() {
@@ -28003,6 +28138,22 @@ var InterfaceService = class {
     });
     new E(`* * * * * *`, async () => this.ReconnectSessionCheck());
   }
+  FallbackSession() {
+    if (this.pTempConnectionAttempts >= 5) {
+      Logger({
+        Type: `ERROR`,
+        Message: ENUM_STRINGS.SERVICE.FALLBACK,
+        Metadata: { Status: `fallback` },
+        Event: `onServiceStatus`
+      });
+      setTimeout(async () => {
+        this.pTempConnectionAttempts = 0;
+        await this.StartSession();
+      }, 15 * 1e3);
+      return true;
+    }
+    return false;
+  }
   onOnline() {
     const { ReconnectAttempts } = Bootstrap.CacheControl.Session;
     const cNickname = `${this.pAuthentication.Nickname} (x${ReconnectAttempts})`;
@@ -28014,25 +28165,29 @@ var InterfaceService = class {
       to: `nwws@conference.nwws-oi.weather.gov/${cNickname}`,
       xmlns: "http://jabber.org/protocol/muc"
     }));
-    SetLog({
+    Logger({
       Message: ENUM_STRINGS.SERVICE.CONNECTED.replace(`%s`, cNickname),
       Metadata: { Status: `online` },
       Event: `onServiceStatus`
     });
   }
   async onError() {
+    if (this.pRecovery) {
+      return;
+    }
     Bootstrap.CacheControl.Session.Connected = true;
     Bootstrap.CacheControl.Session.HaultConnection = true;
-    SetLog({
-      Message: ENUM_STRINGS.SERVICE.DISCONNECTED,
+    this.pTempConnectionAttempts++;
+    Logger({
+      Type: `ERROR`,
+      Message: ENUM_STRINGS.SERVICE.DISCONNECTED.replace(/%d/g, String(this.pTempConnectionAttempts)),
       Metadata: { Status: `offline` },
       Event: `onServiceStatus`
     });
-    await this.KillSession();
-    await SetSleep({ Timeout: 5e3 });
-    await this.StartSession();
+    await this.RecoverSession();
   }
   async onStanza(Stanza) {
+    const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
     const { Username, Nickname } = this.pAuthentication;
     const cMsgFrom = Stanza?.attrs?.from ?? ``;
     const cMsgType = Stanza?.attrs?.type ?? ``;
@@ -28041,7 +28196,7 @@ var InterfaceService = class {
     if (Stanza.is(`presence`) && cMsgFrom.startsWith("nwws@conference.nwws-oi.weather.gov/")) {
       const cOccupant = cMsgFrom.split(`/`).slice(1).join(`/`);
       const cAvailability = cMsgType === `unavailable`;
-      SetLog({
+      Logger({
         Hidden: true,
         Message: ENUM_STRINGS.SERVICE.OCCUPANT.replace(`%s`, cOccupant).replace(`%d`, cAvailability ? `left` : `joined`),
         Metadata: { Status: `occupant`, Occupant: cOccupant, Availability: cAvailability ? `left` : `joined` },
@@ -28049,245 +28204,26 @@ var InterfaceService = class {
       });
     }
     if (Stanza.is(`message`)) {
-      const cValidate = ValidateStanza({ Stanza });
+      const cValidate = ExecuteStanzaIngestion({ Stanza });
       if (!cValidate) {
         return;
       }
-      CreateStanza({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
-      IngestStanza({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
-      SetLog({
+      Logger({
         Hidden: true,
         Message: Stanza,
         Metadata: { Status: `stanza`, From: cMsgFrom, Type: cMsgType },
         Event: `onStanzaMessage`
       });
+      CreateStanzaRow({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
+      EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run(JSON.parse(JSON.stringify(cValidate))) : IngestStanza({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
     }
   }
 };
 
-// src/components/classes/NWSService.ts
-var NWSService = class {
-  constructor() {
-    this.pService = `https://api.weather.gov/alerts/active`;
-    this.RequestGeoJSON();
-    new E(`15 * * * * *`, async () => this.RequestGeoJSON());
-  }
-  async RequestGeoJSON() {
-    const { Error: Error2, StatusCode, Body } = await CreateFetchRequest({
-      Destination: this.pService,
-      Timeout: 5e3,
-      Headers: {
-        "Accept": "application/geo+json",
-        "User-Agent": `@atmosx/evvent-product-parser-${Bootstrap.Version} (https://github.com/atmosphericx/event-product-parser)`
-      }
-    });
-    if (Error2) {
-      SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.SERVICE.HTTP_NWS_API_FAILED.replace(/%d/g, String(StatusCode)) });
-      return;
-    }
-    return IngestStanza({
-      Stanza: {
-        Message: Body,
-        Attributes: {},
-        Metadata: { Wire: false, CAP: false, VTEC: false, UGC: false }
-      }
-    });
-  }
-};
+// src/index.ts
+var import_piscina = require("piscina");
 
-// src/components/utilities/DebugConsole.ts
-var HB = {
-  Start: performance.now(),
-  HBInterval: 100,
-  NextHB: performance.now() + 100,
-  LastHB: performance.now(),
-  HBMissed: 0
-};
-var ConstructDebugConsole = () => {
-  const { DebugConsole } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
-  const { Version } = Bootstrap;
-  if (!DebugConsole) {
-    return;
-  }
-  const callFormatBytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  const callFormatDuration = (duration) => `${(duration / 1e3).toFixed(1)}s`;
-  const callFormatLine = (content) => `\u2502 ${content.padEnd(panelWidth - 4)} \u2502`;
-  const cNow = performance.now();
-  const cMissed = Math.floor(Math.max(0, cNow - HB.NextHB) / HB.HBInterval);
-  const cMillisecondsMissed = cMissed * HB.HBInterval;
-  const cMemory = process.memoryUsage();
-  const cStatus = cMissed > 0 ? `${cMillisecondsMissed.toFixed(0)} ms missed` : "OK";
-  HB.HBMissed += cMillisecondsMissed;
-  HB.LastHB = cNow;
-  HB.NextHB += (cMissed + 1) * HB.HBInterval;
-  const panelWidth = 125;
-  const nextHeartbeatDelay = Math.max(0, HB.NextHB - performance.now());
-  const nextHeartbeat = nextHeartbeatDelay.toFixed(0);
-  console.clear();
-  console.log([
-    `\u250C\u2500 @atmosx/event-product-parser [v${Version}] ${"\u2500".repeat(panelWidth - 14)}\u2510`,
-    callFormatLine(`STATUS  ${cStatus}`),
-    callFormatLine(`UPTIME  ${callFormatDuration(process.uptime() * 1e3)}    ELAPSED  ${(cNow - HB.Start).toFixed(0)} ms`),
-    callFormatLine(`HEAP    ${callFormatBytes(cMemory.heapUsed)} / ${callFormatBytes(cMemory.heapTotal)}    RSS  ${callFormatBytes(cMemory.rss)}`),
-    callFormatLine(`MILLISECONDS MISSED  ${HB.HBMissed.toFixed(0)} ms    NEXT CHECK  ${nextHeartbeat} ms`),
-    `\u2514${"\u2500".repeat(panelWidth - 2)}\u2518`
-  ].join("\n"));
-  setTimeout(ConstructDebugConsole, nextHeartbeatDelay);
-};
-
-// src/components/exports/GetDistanceFrom.ts
-var GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }) => {
-  const { Latitude: LatA, Longitude: LonA } = CoordinatesA;
-  const { Latitude: LatB, Longitude: LonB } = CoordinatesB;
-  const cRadius = Units === "kilometers" ? 6371 : 3958.8;
-  const cLatDiff = (LatB - LatA) * (Math.PI / 180);
-  const cLonDiff = (LonB - LonA) * (Math.PI / 180);
-  const cHaversineFormula = Math.sin(cLatDiff / 2) * Math.sin(cLatDiff / 2) + Math.cos(LatA * (Math.PI / 180)) * Math.cos(LatB * (Math.PI / 180)) * Math.sin(cLonDiff / 2) * Math.sin(cLonDiff / 2);
-  const cAngle = 2 * Math.atan2(Math.sqrt(cHaversineFormula), Math.sqrt(1 - cHaversineFormula));
-  const cCalculedDistance = cRadius * cAngle;
-  return cCalculedDistance;
-};
-
-// src/components/exports/GetNearestCity.ts
-var GetNearestCity = ({ Coordinates, Radius }) => {
-  const { Latitude, Longitude } = Coordinates;
-  const cScaleLatMildes = Radius / 69;
-  const cScaleLonMoiles = Radius / (69 * Math.cos(Latitude * (Math.PI / 180)));
-  const cQuery = ExecuteQuery({
-    Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP,
-    Parameters: [
-      Latitude - cScaleLatMildes,
-      Latitude + cScaleLatMildes,
-      Longitude - cScaleLonMoiles,
-      Longitude + cScaleLonMoiles,
-      Latitude,
-      Latitude,
-      Longitude,
-      Longitude
-    ]
-  });
-  const cDistanceFrom = GetDistanceFrom({
-    CoordinatesA: { Latitude, Longitude },
-    CoordinatesB: { Latitude: cQuery?.[0]?.Latitude ?? 0, Longitude: cQuery?.[0]?.Longitude ?? 0 },
-    Units: "miles"
-  });
-  return {
-    Distance: cDistanceFrom ?? null,
-    ...cQuery?.[0] ?? null
-  };
-};
-
-// src/components/exports/ManageTrackingNode.ts
-var ManageTrackingNode = ({ Identifier, Coordinates, Delete }) => {
-  const { Latitude, Longitude } = Coordinates;
-  const { Name, State, County, Population } = GetNearestCity({ Coordinates, Radius: 25 });
-  const cTrackingNodes = Bootstrap.CacheControl.Manager.Nodes;
-  const cNode = cTrackingNodes.features.find((lNode) => lNode.properties.identifier === Identifier);
-  const cIndex = cTrackingNodes.features.indexOf(cNode);
-  const cLoationString = `${Name ?? `---`}, ${County ?? `---`}, ${State ?? `---`}, ${Population ?? `---`}`;
-  if (Delete && cNode) {
-    cTrackingNodes.features.splice(cIndex, 1);
-    return SetLog({
-      Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_DELETED.replace(/%s/g, Identifier),
-      Event: `onTrackingNodeDeleted`,
-      Metadata: {
-        Action: `Deleted`,
-        Identifier,
-        Node: cNode
-      }
-    });
-  }
-  if (cNode) {
-    cTrackingNodes.features[cIndex] = {
-      ...cNode,
-      geometry: {
-        type: `Point`,
-        coordinates: [Longitude, Latitude]
-      },
-      properties: {
-        ...cNode.properties,
-        city: Name ?? null,
-        state: State ?? null,
-        county: County ?? null,
-        population: Population ?? null
-      }
-    };
-    return SetLog({
-      Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_UPDATED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
-      Event: `onTrackingNodeUpdated`,
-      Metadata: {
-        Action: `Updated`,
-        Identifier,
-        Node: cTrackingNodes.features[cIndex]
-      }
-    });
-  }
-  cTrackingNodes.features.push({
-    type: `Feature`,
-    geometry: {
-      type: `Point`,
-      coordinates: [Longitude, Latitude]
-    },
-    properties: {
-      identifier: Identifier,
-      city: Name ?? null,
-      state: State ?? null,
-      county: County ?? null,
-      population: Population ?? null
-    }
-  });
-  return SetLog({
-    Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_ADDED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
-    Event: `onTrackingNodeAdded`,
-    Metadata: {
-      Action: `Added`,
-      Identifier,
-      Node: cTrackingNodes.features[cTrackingNodes.features.length - 1]
-    }
-  });
-};
-
-// src/components/exports/ConstructProduct.ts
-var ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX`, Attributes }) => {
-  const [cOffice, ___, __, cID] = Tracking.split(`.`);
-  const cCAPSignature = Message.includes(`<?xml`) && Message.includes(`<areaDesc>`);
-  const cVTECSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
-  const cUGCSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
-  const cAttributes = Attributes ?? {
-    xmlns: `manual_product.${cID ?? Math.random().toString(36).substring(2, 10)}`,
-    id: cID ?? Math.random().toString(36).substring(2, 10),
-    issue: (/* @__PURE__ */ new Date()).toISOString(),
-    ttaaii: cOffice ?? `ATMSX`,
-    cccc: cOffice ?? `ATMSX`,
-    awipsid: PIL
-  };
-  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
-  if (!Product) return null;
-  IngestStanza({
-    Stanza: {
-      Message,
-      Attributes: cAttributes,
-      Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
-      StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
-    }
-  });
-};
-
-// src/components/database/ServeCachedProducts.ts
-var ServeCachedProducts = async () => {
-  const dbgTickA = performance.now();
-  const { Enabled, MaxStartupStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
-  if (!Enabled) return;
-  const cCache = await ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.QUERIES.GET_STANZAS, Parameters: [MaxStartupStanzas] });
-  for (const cStanza of cCache) {
-    const { Stanza } = cStanza;
-    const { Message, Attributes } = JSON.parse(Stanza);
-    ConstructProduct({ Message, Attributes });
-  }
-  SetLog({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] ServedCachedProducts` });
-};
-
-// src/components/exports/GetArchivedProducts.ts
+// src/components/exports/get-archived-products.exports.ts
 var GetArchivedProducts = async ({ PIL, Limit = 1 }) => {
   const { ARCHIVED_PRODUCTS } = ENUM_STRINGS.API;
   const cStorage = [];
@@ -28304,8 +28240,33 @@ var GetArchivedProducts = async ({ PIL, Limit = 1 }) => {
   return cStorage;
 };
 
-// src/enums/AudioGeneration.ts
-var ENUM_AUDIO_MESSAGES = [
+// src/components/exports/construct-product.exports.ts
+var ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX`, Attributes }) => {
+  const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
+  const [cOffice, ___, __, cID] = Tracking.split(`.`);
+  const cCAPSignature = Message.includes(`<?xml`) && Message.includes(`<areaDesc>`);
+  const cVTECSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
+  const cUGCSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT1) != null;
+  const cAttributes = Attributes ?? {
+    xmlns: `manual_product.${cID ?? Math.random().toString(36).substring(2, 10)}`,
+    id: cID ?? Math.random().toString(36).substring(2, 10),
+    issue: (/* @__PURE__ */ new Date()).toISOString(),
+    ttaaii: cOffice ?? `ATMSX`,
+    cccc: cOffice ?? `ATMSX`,
+    awipsid: PIL
+  };
+  const { LegacyAWIPS, Product, ID, Discovered } = GetStanzaType({ Attributes: cAttributes });
+  if (!Product) return null;
+  EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run({
+    Message,
+    Attributes: cAttributes,
+    Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+    StanzaInformation: { LegacyAWIPS, Product, ID, Discovered }
+  }) : IngestStanza({ Stanza: { Message, Attributes: cAttributes, Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true }, StanzaInformation: { LegacyAWIPS, Product, ID, Discovered } } });
+};
+
+// src/enums/ingestion/post-processing/audio-generation.enum.ts
+var ENUM_AUDIO_GENERATION_STRINGS = [
   { RegEx: /\.{3,}/g, Replace: ". " },
   { RegEx: /\bUTC\b/g, Replace: "Coordinated Universal Time" },
   { RegEx: /\bGMT\b/g, Replace: "Greenwich Mean Time" },
@@ -28352,7 +28313,7 @@ var ENUM_AUDIO_MESSAGES = [
   { RegEx: /\bC\b(?!\w)/g, Replace: "degrees Celsius" },
   { RegEx: /\bF\b(?!\w)/g, Replace: "degrees Fahrenheit" }
 ];
-var ENUM_HOURS = {
+var ENUM_AUDIO_GENERATION_HOURS = {
   0: "twelve",
   1: "one",
   2: "two",
@@ -28368,7 +28329,7 @@ var ENUM_HOURS = {
   12: "twelve"
 };
 
-// src/components/tasks/deployments/ConstructAudioMessage.ts
+// src/components/tasks/deployments/construct-audio-message.task.ts
 var import_node_path4 = require("node:path");
 var import_node_os = require("node:os");
 var import_node_child_process = require("node:child_process");
@@ -28386,7 +28347,7 @@ var ConstructAudioMessage = class {
     const cTempTTS = (0, import_node_path4.join)(Audio, `${this.pSetFilename}.tts.wav`);
     const cOutputAudio = (0, import_node_path4.join)(Audio, `${this.pSetFilename}.wav`);
     if (this.pPlatform === `darwin`) {
-      SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) });
+      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) });
       return;
     }
     await this.GenerateTextToSpeech(this.GetCleanMessageOutput(Message), cTempTTS);
@@ -28425,7 +28386,7 @@ var ConstructAudioMessage = class {
     let lBuffer = (0, import_node_fs3.readFileSync)(Toneout);
     let lWav = this.GetWavPCM16(lBuffer);
     if (lWav == null) {
-      SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_TONEOUT_NOT_SUPPORTED });
+      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_TONEOUT_NOT_SUPPORTED });
       return null;
     }
     const cSamplesToneout = lWav.SampleRate != this.pSampleRate ? this.GetSampledPCM16(lWav.Samples, lWav.SampleRate) : lWav.Samples;
@@ -28642,39 +28603,31 @@ var ConstructAudioMessage = class {
     return cOutput;
   }
   async GenerateTextToSpeech(Message, OutputFile) {
+    const cPS1 = require.resolve("@atmosx/event-product-parser/scripts/TextToSpeech.ps1");
+    const cShell = require.resolve("@atmosx/event-product-parser/scripts/TextToSpeech.sh");
     switch (this.pPlatform) {
       case `win32`:
-        (0, import_node_child_process.execFileSync)("powershell", [
-          "-NoProfile",
-          "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          (0, import_node_path4.join)(__dirname, `scripts/TextToSpeech.ps1`),
-          "-Message",
-          Message,
-          "-OutputPath",
-          OutputFile
-        ], { stdio: "inherit" });
+        (0, import_node_child_process.execFileSync)("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", cPS1, "-OutputPath", OutputFile], {
+          stdio: "inherit",
+          env: { ...process.env, TTS_MESSAGE: Message }
+        });
         break;
       case `linux`:
-        (0, import_node_child_process.execFileSync)("bash", [
-          (0, import_node_path4.join)(__dirname, `scripts/TextToSpeech.sh`),
-          "-Message",
-          Message,
-          "-OutputPath",
-          OutputFile.replace(/\\/g, "/")
-        ], { stdio: "inherit" });
+        (0, import_node_child_process.execFileSync)("bash", [cShell, "-OutputPath", OutputFile.replace(/\\/g, "/")], {
+          input: Message,
+          encoding: "utf-8",
+          stdio: ["pipe", "inherit", "inherit"]
+        });
         break;
       default:
-        SetLog({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) });
+        Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) });
         break;
     }
   }
   GetCleanMessageOutput(Message) {
     const cCallClockMessage = (lMinute) => lMinute === 0 ? "" : lMinute < 10 ? `oh ${lMinute}` : `${lMinute}`;
-    const cCallFMT = (lHour, lMinute, lAMPM) => `${ENUM_HOURS[lHour % 12]} ${cCallClockMessage(lMinute)} ${lAMPM}`;
-    for (const { RegEx, Replace } of ENUM_AUDIO_MESSAGES) {
+    const cCallFMT = (lHour, lMinute, lAMPM) => `${ENUM_AUDIO_GENERATION_HOURS[lHour % 12]} ${cCallClockMessage(lMinute)} ${lAMPM}`;
+    for (const { RegEx, Replace } of ENUM_AUDIO_GENERATION_STRINGS) {
       Message = Message.replace(RegEx, Replace);
     }
     return Message.replace(/'/g, "''").replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/gi, (_2, h, m2, ap) => cCallFMT(+h, +m2, ap.toUpperCase())).replace(/\b(\d{1,2})\s+(\d{2})\s+(AM|PM)\b/gi, (_2, h, m2, ap) => cCallFMT(+h, +m2, ap.toUpperCase())).replace(/\b(\d{2})(\d{2})\s+(AM|PM)\b/gi, (_2, hh, mm, ap) => cCallFMT(+hh, +mm, ap.toUpperCase())).replace(/\b(\d{1,2})\s+(AM|PM)\b/gi, (_2, h, ap) => cCallFMT(+h, 0, ap.toUpperCase())).replace(/\*+/g, " ").replace(/-/g, " ").replace(/\n/g, " ").trim();
@@ -28689,24 +28642,48 @@ var Manager = class {
     __runInitializers(_init5, 5, this);
     CreateErrorHandler();
     SetSettings(settings);
+    this.CreateWorkers();
     this.initialize();
+  }
+  CreateWorkers() {
+    Bootstrap.Workers = {
+      IngestStanzaWorker: new import_piscina.Piscina({
+        filename: require.resolve("@atmosx/event-product-parser/workers/ingest-stanza.worker.cjs"),
+        workerData: { Settings: Bootstrap.Settings }
+      }),
+      IngestCachedStanzaWorker: new import_piscina.Piscina({
+        filename: require.resolve("@atmosx/event-product-parser/workers/ingest-cached-stanzas.worker.cjs"),
+        workerData: { Settings: Bootstrap.Settings }
+      })
+    };
+    Bootstrap.Workers.IngestStanzaWorker.on(`message`, (message) => {
+      if (message?.type === `main:thread:logger`) {
+        const { Type, Message, Event, Metadata, Limited, Hidden } = message.payload;
+        Logger({ Type, Message: `[worker:thread] ${Message}`, Event, Metadata, Limited, Hidden });
+      }
+      if (message?.type === `main:thread:ingestion`) {
+      }
+    });
   }
   async start() {
     const { WeatherWireService, DeveloperSettings } = Bootstrap.Settings;
     const { DisableEvents } = DeveloperSettings;
     if (Bootstrap.ServiceReady) {
-      return SetLog({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
+      return Logger({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
+    }
+    while (Bootstrap.ServiceMigration) {
+      await new Promise((resolve6) => setTimeout(resolve6, 1e3));
     }
     Bootstrap.ServiceReady = true;
     await Promise.all([
-      WeatherWireService && !DisableEvents ? new InterfaceService() : null,
-      !WeatherWireService && !DisableEvents ? new NWSService() : null,
-      WeatherWireService ? await ServeCachedProducts() : null
+      WeatherWireService && !DisableEvents ? await GetCachedStanzas() : null,
+      WeatherWireService && !DisableEvents ? new NWWSOI() : null,
+      !WeatherWireService && !DisableEvents ? new NWSAPI() : null
     ]);
   }
   async stop() {
     if (!Bootstrap.ServiceReady) {
-      return SetLog({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
+      return Logger({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
     }
     Bootstrap.ServiceReady = false;
     if (Bootstrap.Scheduler) {
@@ -28714,12 +28691,13 @@ var Manager = class {
     }
   }
   async initialize() {
-    SetLog({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
+    Logger({ Type: `DEBUG`, Message: `@atmosx/event-product-parser: ${this.version()}` });
     await Promise.all([
-      await InitializeDatabase(),
       await ConstructDebugConsole(),
+      await InitializeDatabase(),
       await CreatePopulatedDatabase(),
       this.setup(),
+      Bootstrap.ServiceMigration = false,
       Bootstrap.Scheduler = new E(`* * * * * *`, async () => {
       })
       // Event Polygon / Node Updater

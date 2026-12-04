@@ -11,12 +11,30 @@ const commands = [
             "--format=cjs",
             "--external:better-sqlite3",
             "--external:sharp",
+            "--external:piscina",
+            "--external:@atmosx/event-product-parser/*",
             "--out-extension:.js=.cjs",
             "--outdir=dist",
             ...(watch ? ["--watch"] : []),
             "./src/index.ts",
         ],
     },
+    {
+        name: "workers",
+        args: [
+            "--bundle",
+            "--platform=node",
+            "--target=node22",
+            "--format=cjs",
+            "--external:better-sqlite3",
+            "--external:sharp",
+            "--external:@atmosx/event-product-parser/*",
+            "--out-extension:.js=.cjs",
+            "--outdir=dist/workers",
+            ...(watch ? ["--watch"] : []),
+            "./src/workers/*.ts",
+        ],
+    }
 ];
 
 function runBuild({ name, args }) {

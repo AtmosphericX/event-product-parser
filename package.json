@@ -1,6 +1,6 @@
 {
 	"name": "@atmosx/event-product-parser",
-	"version": "3.1.0406",
+	"version": "3.1.0407",
 	"description": "NOAA Weather Wire & NWS API Parser - Built for standalone and Project AtmosphericX Integration.",
 	"main": "dist/index.cjs",
 	"repository": {
@@ -14,7 +14,7 @@
 		"build": "node ./tools/build.js && cd ./test && node index.js",
 		"watch": "node ./tools/build.js --watch",
 		"publish": "node ./tools/build.js && npm publish --access public",
-		"publish-b3.1": "node ./tools/build.js && npm publish --tag b3.1 --access public",
+		"publish-b3.1": "node ./tools/build.js && npm publish --tag b3.1-p2 --access public",
 		"testing:archives": "cd ./testing && node test.exports.get-archived-products.js",
 		"testing:create": "cd ./testing && node test.exports.construct-product-manual.js",
 		"testing:manage-tracking-nodes": "cd ./testing && node test.exports.manage-tracking-nodes.js",
@@ -24,8 +24,14 @@
 	},
 	"files": [
 		"dist",
+		"scripts",
+		"workers",
 		"tools"
 	],
+	"exports": {
+		".": "./dist/index.cjs",
+    	"./*": "./dist/*"
+	},
 	"keywords": [
 		"NWWS",
 		"NOAA Weather Wire Service",
@@ -51,6 +57,7 @@
 		"d3-geo": "3.1.1",
 		"esbuild": "0.28.1",
 		"jszip": "3.10.1",
+		"piscina": "5.3.2",
 		"polygon-clipping": "0.15.7",
 		"shapefile": "0.6.6",
 		"sharp": "0.35.3",

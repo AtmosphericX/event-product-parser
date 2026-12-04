@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-
 set -e
 
-MESSAGE=""
 OUTPUT_PATH=""
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
-        -Message) MESSAGE="$2"; shift ;;
-        -OutputPath) OUTPUT_PATH="$2"; shift ;;
-        *) echo "Unknown parameter passed: $1"; exit 1 ;;
+        -OutputPath)
+            if [ -z "$2" ]; then echo "Error: -OutputPath requires a value." >&2; exit 1; fi
+            OUTPUT_PATH="$2"
+            shift 2
+            ;;
+        *)
+            echo "Unknown parameter passed: $1" >&2
+            exit 1
+            ;;
     esac
-    shift
 done
 
+MESSAGE=$(cat)
+
 if [ -z "$MESSAGE" ] || [ -z "$OUTPUT_PATH" ]; then
-    echo "Error: -Message and -OutputPath are required."
+    echo "Error: Message (via stdin) and -OutputPath are required." >&2
     exit 1
 fi
 
-OUTPUT_DIR=$(dirname "$OUTPUT_PATH")
-mkdir -p "$OUTPUT_DIR"
+mkdir -p "$(dirname "$OUTPUT_PATH")"
 
 if command -v espeak-ng &> /dev/null; then
     ESPEAK_BIN="espeak-ng"
@@ -31,4 +35,4 @@ else
     exit 1
 fi
 
-"$ESPEAK_BIN" -w "$OUTPUT_PATH" "$MESSAGE"
+"$ESPEAK_BIN" -w "$OUTPUT_PATH" -- "$MESSAGE"

@@ -53,6 +53,9 @@
 - chore(package): Changed `publish-b3.1` npm tag to `b3.1-p2`.
 - chore(package): Added `piscina` v5.3.2 for multi-threading and worker support.
 
+**Documentation**
+- docs(LICENSE): Moved to project root.
+
 **Todo**
 - chore(core): Implement adding of events to the database cache.
 - chore(core): Implement removal of events to the database cache.

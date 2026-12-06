@@ -21095,11 +21095,11 @@ var CreateEvents = async (events) => {
       }
       SetHash({ Event: event, Entry: isEntry });
       await SetEventPolygonNodes(event);
-      if (isNodeFiltering && nodes.features.length > 0 && !filtered_proximity && !EnumGlobalFilter.includes(properties.event.toLowerCase())) {
+      if (isNodeFiltering && nodes.features.length > 0 && !event.properties.metadata.filtered_proximity && !EnumGlobalFilter.includes(properties.event.toLowerCase())) {
         continue;
       }
       const isRatelimited = SetTimeoutAction({ Identifier: tracking, Interval: 1, Max: 1, AddTime: true });
-      const isLocalProximity = filtered_proximity ? `[LOCAL] ` : ``;
+      const isLocalProximity = event.properties.metadata.filtered_proximity ? `[LOCAL] ` : ``;
       const isCachedAlert = active.features.find((alert) => alert?.properties?.metadata?.tracking === tracking);
       if (!isRatelimited.Limited) {
         SetEventEmit({

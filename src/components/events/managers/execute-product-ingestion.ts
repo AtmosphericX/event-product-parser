@@ -68,7 +68,7 @@ export const ExecuteProductIngestion = async ({ Products = Bootstrap.CacheContro
             SnowSquallThreat: snow_squall_indicator, 
             TornadoThreat: tornado_indicator 
         })
-        //scSignature.properties.components.event_hash = GetSha256({ Input: JSON.stringify(cSignature.properties) });
+        cSignature.properties.components.event_hash = GetSha256({ Input: JSON.stringify(cSignature.properties) });
 
         if (Nodes && !cSignature.properties.tracking.filtered) { continue }
 

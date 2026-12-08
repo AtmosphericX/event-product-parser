@@ -180,49 +180,6 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetPolygon2({ Zones, Union }: GET_POLYGON_OPTIONS): GeoJSON.MultiPolygon | GeoJSON.Polygon | null {
-        const cPolygons: number[][][][] = [];
-        const cGeometryHashes: Set<string> = new Set();
-        const cUnique = [...new Set(Zones.map(z => z.trim()))]
-            .filter(z => z === 'XX000' ? false : true);
-        const cPlaceholders = cUnique.map(() => `?`).join(`,`);
-        const cRows = ExecuteQuery({
-            Query: ENUM_STRINGS.DB_STRINGS.QUERIES.ZONE_LOOKUP.replace(/%s/, cPlaceholders),
-            Parameters: cUnique
-        }) as TYPE_ROW[];
-        for (const cRow of cRows) {
-            const { Geometry } = cRow;
-            if (!Geometry) continue;
-            const cHash = GetSha256({ Input: Geometry });
-            if (cGeometryHashes.has(cHash)) continue;
-            cGeometryHashes.add(cHash);
-            const cGetometry = JSON.parse(Geometry);
-            const { type, coordinates } = cGetometry;
-            if (type == `Polygon`) { 
-                cPolygons.push(coordinates);
-            }
-            if (type == `MultiPolygon`) {
-                for (const cPolygon of coordinates) {
-                    cPolygons.push(cPolygon);
-                }
-            }
-        }
-        if (cPolygons.length == 0) return null;
-        if (Union) { 
-            return GetUnionedPolygon({ Polygons: cPolygons });
-        } else { 
-            const cMultiPolygon: number[][][][] = [];
-            for (const cPoly of cPolygons) { 
-                if (Array.isArray(cPoly) && Array.isArray(cPoly[0])) {
-                    cMultiPolygon.push(cPoly);
-                }
-            }
-            if (cMultiPolygon.length == 0) return null;
-            return { type: `MultiPolygon`, coordinates: cMultiPolygon };
-        }
-    }
-
-    @ConstructClassTimer
     public GetLocationMetadata({ Zones, UGC }: GET_LOCATION_METADATA_OPTIONS): GET_LOCATION_METADATA_RESPONSE {
         const locations = UGC ? UGC?.Locations : this.GetZoneLocations({ Zones: Zones })
         return { 

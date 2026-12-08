@@ -8671,7 +8671,7 @@ var GetEventTracking = ({ Type, Stanza, Properties, WMO, VTEC, ID }) => {
       }
       const cAbbreviation = cWMO?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/)?.[2] ?? `---`;
       const cHash = GetSha256({ Input: JSON.stringify(Stanza ?? Properties) });
-      return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash.slice(0, 8)}`;
+      return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash?.slice(0, 8)}`;
     }
     if (Type == `TEXT`) {
       const { number } = Properties?.watch_parameters;

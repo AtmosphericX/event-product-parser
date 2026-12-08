@@ -27093,16 +27093,10 @@ var GetUnionedPolygon = ({ Polygons }) => {
   }
 };
 
-// src/components/utilities/get-sha256.ts
-var import_node_crypto = require("node:crypto");
-var GetSha256 = ({ Input, Salt = "" }) => {
-  return (0, import_node_crypto.createHash)("sha256").update(Input + Salt).digest("hex");
-};
-
 // src/components/events/parsing/univeral-geographical-code.parsing.ts
 var import_node_v82 = require("node:v8");
-var _GetLocationMetadata_dec, _GetPolygon2_dec, _GetPolygon_dec, _GetExpiry_dec, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec, _init2;
-_GetReferences_dec = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec = [ConstructClassTimer], _GetPolygon_dec = [ConstructClassTimer], _GetPolygon2_dec = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
+var _GetLocationMetadata_dec, _GetPolygon_dec, _GetExpiry_dec, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec, _init2;
+_GetReferences_dec = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec = [ConstructClassTimer], _GetPolygon_dec = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
 var GeographicalCodeParsing = class {
   constructor({ Message }) {
     __runInitializers(_init2, 5, this);
@@ -27210,46 +27204,6 @@ var GeographicalCodeParsing = class {
       return { type: `MultiPolygon`, coordinates: cPolygons };
     }
   }
-  GetPolygon2({ Zones, Union }) {
-    const cPolygons = [];
-    const cGeometryHashes = /* @__PURE__ */ new Set();
-    const cUnique = [...new Set(Zones.map((z) => z.trim()))].filter((z) => z === "XX000" ? false : true);
-    const cPlaceholders = cUnique.map(() => `?`).join(`,`);
-    const cRows = ExecuteQuery({
-      Query: ENUM_STRINGS.DB_STRINGS.QUERIES.ZONE_LOOKUP.replace(/%s/, cPlaceholders),
-      Parameters: cUnique
-    });
-    for (const cRow of cRows) {
-      const { Geometry } = cRow;
-      if (!Geometry) continue;
-      const cHash = GetSha256({ Input: Geometry });
-      if (cGeometryHashes.has(cHash)) continue;
-      cGeometryHashes.add(cHash);
-      const cGetometry = JSON.parse(Geometry);
-      const { type, coordinates } = cGetometry;
-      if (type == `Polygon`) {
-        cPolygons.push(coordinates);
-      }
-      if (type == `MultiPolygon`) {
-        for (const cPolygon of coordinates) {
-          cPolygons.push(cPolygon);
-        }
-      }
-    }
-    if (cPolygons.length == 0) return null;
-    if (Union) {
-      return GetUnionedPolygon({ Polygons: cPolygons });
-    } else {
-      const cMultiPolygon = [];
-      for (const cPoly of cPolygons) {
-        if (Array.isArray(cPoly) && Array.isArray(cPoly[0])) {
-          cMultiPolygon.push(cPoly);
-        }
-      }
-      if (cMultiPolygon.length == 0) return null;
-      return { type: `MultiPolygon`, coordinates: cMultiPolygon };
-    }
-  }
   GetLocationMetadata({ Zones, UGC }) {
     const locations = UGC ? UGC?.Locations : this.GetZoneLocations({ Zones });
     return {
@@ -27267,7 +27221,6 @@ __decorateElement(_init2, 1, "GetZones", _GetZones_dec, GeographicalCodeParsing)
 __decorateElement(_init2, 1, "GetHeader", _GetHeader_dec, GeographicalCodeParsing);
 __decorateElement(_init2, 1, "GetExpiry", _GetExpiry_dec, GeographicalCodeParsing);
 __decorateElement(_init2, 1, "GetPolygon", _GetPolygon_dec, GeographicalCodeParsing);
-__decorateElement(_init2, 1, "GetPolygon2", _GetPolygon2_dec, GeographicalCodeParsing);
 __decorateElement(_init2, 1, "GetLocationMetadata", _GetLocationMetadata_dec, GeographicalCodeParsing);
 __decoratorMetadata(_init2, GeographicalCodeParsing);
 

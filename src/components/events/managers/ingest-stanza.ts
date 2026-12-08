@@ -21,17 +21,20 @@ import { IngestProduct as TextProductIngestion } from "@products/text-product"
 import { IngestProduct as ValidTimeProductIngestion } from "@products/valid-time-event"
 import { GetFilteredStanza } from "@product-filters/get-filtered-stanza"
 import { ExecuteProductIngestion } from "@product-managers/execute-product-ingestion"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface INGEST_STANZA_OPTIONS { 
     Stanza: TYPE_STANZA_COMPILED | TYPE_STANZA_COMPILED[]
 }
 
 export const IngestStanza = async ({ Stanza }: INGEST_STANZA_OPTIONS): Promise<void | TYPE_EVENT[]> => {
+    using _ = new DebugTimer(`IngestStanza`);
+
     const cIsArray = Array.isArray(Stanza);
     const cStanzas = cIsArray ? Stanza : [Stanza];
+    const cAwaitingProducts: TYPE_EVENT[] = [];
 
-    for (const cStanza of cStanzas) {
-        let lProducts: TYPE_EVENT[] = [];
+    await cStanzas.forEach(async (cStanza) => {
         const { VTEC, CAP, Wire } = cStanza.Metadata ?? {};
         const { Product, ID } = cStanza.StanzaInformation ?? {};
         const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, Cap: CAP });
@@ -39,15 +42,16 @@ export const IngestStanza = async ({ Stanza }: INGEST_STANZA_OPTIONS): Promise<v
             case (cFilteredStanza):
                 break;
             case (!Wire || CAP):
-                lProducts = await CAPProductIngestion(cStanza);
+                cAwaitingProducts.push(...await CAPProductIngestion(cStanza, Wire));
                 break;
             case (Wire && VTEC):
-                lProducts = await ValidTimeProductIngestion(cStanza);
+                cAwaitingProducts.push(...await ValidTimeProductIngestion(cStanza));
                 break;
             case (Wire):
-                lProducts = await TextProductIngestion(cStanza);
+                cAwaitingProducts.push(...await TextProductIngestion(cStanza));
                 break;
         }
-        ExecuteProductIngestion({ Products: lProducts });
-    }
+    })
+
+    await ExecuteProductIngestion({ Products: cAwaitingProducts });
 }

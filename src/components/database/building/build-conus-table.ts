@@ -20,6 +20,7 @@ import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
 import { Logger } from "@utilities/logger"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
+import { DebugTimer } from "@classes/debug-timer"
 
 import { feature } from "topojson-client"
 
@@ -33,7 +34,7 @@ type TYPE_CONUS_ROW = {
 }
 
 export const BuildConusTable = async (): Promise<void> => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`BuildConusTable`);
 
     const { Database, Settings } = Bootstrap;
     const { GIS } = Settings.Integrations;
@@ -45,7 +46,7 @@ export const BuildConusTable = async (): Promise<void> => {
             Timeout: 5e3,
         });
 
-        if (cResponse.Error) {
+        if (cResponse.ErrorOccured) {
             return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for conus download (Status: ${cResponse.StatusCode})` })
         }
 
@@ -99,7 +100,6 @@ export const BuildConusTable = async (): Promise<void> => {
         });
         callTransaction([...cStateRows, ...cCountyRows]);
 
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildConusTable` })
     }  
 }
 

@@ -27,15 +27,17 @@ interface GET_OPTIONS {
 }
 
 export class HydrolicValidTimeCodeParsing { 
-    private pMessage: string;
+    private message: string;
+    private return_one: boolean;
     
-    public constructor({ Message }: GET_OPTIONS) {
-        this.pMessage = Message;
+    public constructor({ Message, ReturnOne = false }: GET_OPTIONS) {
+        this.message = Message;
+        this.return_one = ReturnOne;
         return this;
     }
 
     @ConstructClassTimer
-    public GetReferences({ Message = this.pMessage, ReturnOne = false }: GET_OPTIONS): TYPE_HVTEC[] | TYPE_HVTEC | null {
+    public GetReferences({ Message = this.message, ReturnOne = this.return_one }: GET_OPTIONS): TYPE_HVTEC[] | TYPE_HVTEC | null {
         if (!Message) return null;
         const cCollection: TYPE_HVTEC[] = []
         const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.HVTEC) ?? [];

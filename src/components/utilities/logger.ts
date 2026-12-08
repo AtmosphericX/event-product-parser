@@ -17,6 +17,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { SetTimeoutAction } from "@utilities/set-timeout-action"
+import { GetWildcard } from "@utilities/get-wildcard"
 
 import { isMainThread, parentPort } from 'worker_threads';
 
@@ -37,29 +38,32 @@ interface SET_LOG_OPTIONS {
 
 export const Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }: SET_LOG_OPTIONS): void => {
     const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
-    const { DebugMessages, DebugWorkerThreads, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+    const { DebugMessages, DebugWorkerThreads, DebugMinimumTime, DebugFilter } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
     const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
-    const cFullMessage = `[${cType.Title}] ${Message}`;
+    const cFullMessage = `${Message}`;
     const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
     const cEvent = Event ?? (cType.Debug ? `debug` : `log`);
 
     if (Limited) {
-        const cTimeout = SetTimeoutAction({ Identifier: `CE-${Event}`, AddTime: true, Max: 1, Interval: 1 })
+        const cTimeout = SetTimeoutAction({ Identifier: `Logger-${Event}`, AddTime: true, Max: 1, Interval: 1 })
         if (cTimeout) return;
     }
-
+    
     if (!isMainThread) {
-        cType.Debug ? parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+        const cThreadName = process.env.WORKER_NAME ?? `worker:thread:0`;
+        cType.Debug ? parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message: `[${cThreadName}] ${Message}`, Event, Metadata, Limited, Hidden } }) : null;
         Hidden ? parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
         return;
     }
 
     if (DebugMessages && cType.Debug) {
-        const cDebugMatch = cCleanMessage.match(/^\[(\d+(?:\.\d+)?)ms\]/);
-        const cDebugWorkerTrhead = cCleanMessage.match(/^\[worker:thread\]/);
-        if (cDebugWorkerTrhead && !DebugWorkerThreads) { return }
+        const cDebugMatch = cCleanMessage.match(/\[(\d+(?:\.\d+)?)ms\]/);
+        const cDebugWorkerThread = cCleanMessage.match(/\[worker:thread(?:[:\]])/);
+        const cWhitelistedDebug = GetWildcard({Reference: cCleanMessage, Wildcards: DebugFilter});
+        if (cDebugWorkerThread && !DebugWorkerThreads) { return }
         if (cDebugMatch && parseFloat(cDebugMatch[1]) <= DebugMinimumTime) { return }
-        console.log(cFullMessage);
+        if (!cWhitelistedDebug && DebugFilter.length > 0) { return }
+        cDebugWorkerThread ? console.log(`[${cType.Title}] ${cFullMessage}`) : console.log(`[${cType.Title}] [main:thread] ${cFullMessage}`);
         return 
     }
 
@@ -67,6 +71,8 @@ export const Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hi
     Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata: Metadata });
 
     if (!cType.Debug && ConsoleMessages && !Hidden) { 
-        console.log(cFullMessage); 
+        // Include milliseconds for precise timestamps.
+        const cTime = new Date().toISOString().replace(`T`, ` `).replace(`Z`, ``);
+        console.log(`[${cTime}] [${cType.Title}] ${cFullMessage}`);
     }
 }

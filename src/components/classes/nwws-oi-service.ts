@@ -20,7 +20,6 @@ import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { SetSleep } from "@utilities/set-sleep"
 import { ExecuteStanzaIngestion } from "@product-managers/execute-stanza-ingestion"
-import { IngestStanza } from "@product-managers/ingest-stanza"
 import { CreateStanzaRow } from "@database/queries/create-stanza-row"
 import { NWSAPI } from "@classes/nws-api-service"
 
@@ -34,45 +33,45 @@ type TYPE_AUTHENTICATION = {
 }
 
 export class NWWSOI { 
-    private pService: string = `xmpp://nwws-oi.weather.gov`;
-    private pDomain = `nwws-oi.weather.gov`;
-    private pSession: ReturnType<typeof client>;
-    private pAuthentication: TYPE_AUTHENTICATION;
-    private pRecovery: Promise<void> | null = null;
-    private pLastReconnectAttempt = 0;
-    private pTempConnectionAttempts = 0;
+    private service: string = `xmpp://nwws-oi.weather.gov`;
+    private domain = `nwws-oi.weather.gov`;
+    private session: ReturnType<typeof client>;
+    private authentication: TYPE_AUTHENTICATION;
+    private recovery: Promise<void> | null = null;
+    private last_reconnect_attempt = 0;
+    private temp_connection_attempts = 0;
 
     public constructor() {
-        this.pAuthentication = Bootstrap.Settings.WeatherWireServiceSettings.Credentials;
-        this.pAuthentication.Nickname ??= `atmosx@event-product-parser-${Bootstrap.Version}-${Math.floor(Math.random() * 1e4)}`;
+        this.authentication = Bootstrap.Settings.WeatherWireServiceSettings.Credentials;
+        this.authentication.Nickname ??= `atmosx@event-product-parser-${Bootstrap.Version}-${Math.floor(Math.random() * 1e4)}`;
         this.DeploySession();
     }
 
     private async StartSession(): Promise<void> {
-        if (this.pSession) {
-            await this.pSession.start().catch(() => { this.onError() });
+        if (this.session) {
+            await this.session.start().catch(() => { this.onError() });
         }
     }
     
     private async KillSession(): Promise<void> {
         Bootstrap.CacheControl.Session.Reconnecting = true;
         Bootstrap.CacheControl.Session.Connected = false;
-        if (this.pSession) {
-            await this.pSession.stop().catch(() => {});
+        if (this.session) {
+            await this.session.stop().catch(() => {});
         }
     }
 
     private async RecoverSession(): Promise<void> {
-        if (this.pRecovery) {
-            return this.pRecovery;
+        if (this.recovery) {
+            return this.recovery;
         }
-        this.pRecovery = (async () => {
+        this.recovery = (async () => {
             const Session = Bootstrap.CacheControl.Session;
             const cFallback = this.FallbackSession();
             Session.Reconnecting = true;
             Session.Connected = false;
             Session.ReconnectAttempts++;
-            this.pLastReconnectAttempt = Date.now();
+            this.last_reconnect_attempt = Date.now();
             await this.KillSession();
             if (cFallback) { 
                 return new NWSAPI().RequestGeoJSON();
@@ -80,16 +79,16 @@ export class NWWSOI {
             await SetSleep({ Timeout: 5e3 });
             await this.StartSession();
         })().finally(() => {
-            this.pRecovery = null;
+            this.recovery = null;
         });
-        return this.pRecovery;
+        return this.recovery;
     }
 
     public async ReconnectSessionCheck(): Promise<void> { 
         let { ReconnectionPeriod } = Bootstrap.Settings.WeatherWireServiceSettings;
         let { LastStanzaReported, Reconnecting, ReconnectAttempts, Connected, HaultConnection } = Bootstrap.CacheControl.Session;
         const cReportedLastStanza = Date.now() - LastStanzaReported;
-        if ((!Connected && !HaultConnection) || !this.pSession) {
+        if ((!Connected && !HaultConnection) || !this.session) {
             return;
         }
         if (ReconnectionPeriod < 15) {
@@ -99,8 +98,8 @@ export class NWWSOI {
                 Message: ENUM_STRINGS.SERVICE.RECONNECT_INTERVAL_SMALL.replace(`%s`, ReconnectionPeriod.toString()),
             })
         }
-        if (cReportedLastStanza > ReconnectionPeriod * 1e3 && !Reconnecting && !this.pRecovery
-            && Date.now() - this.pLastReconnectAttempt >= 5e3) {
+        if (cReportedLastStanza > ReconnectionPeriod * 1e3 && !Reconnecting && !this.recovery
+            && Date.now() - this.last_reconnect_attempt >= 5e3) {
             Logger({
                 Type: `ERROR`,
                 Message: ENUM_STRINGS.SERVICE.RECONNECTING.replace(`%s`, ReconnectAttempts.toString()),
@@ -112,32 +111,31 @@ export class NWWSOI {
     }
 
     private DeploySession(): void { 
-        this.pSession = Bootstrap.Session = client({
-            service: this.pService,
-            domain: this.pDomain,
-            username: this.pAuthentication.Username,
-            password: this.pAuthentication.Password
+        this.session = Bootstrap.Session = client({
+            service: this.service,
+            domain: this.domain,
+            username: this.authentication.Username,
+            password: this.authentication.Password
         })
         this.StartSession();
-        this.pSession.on(`online`, () => this.onOnline());
-        this.pSession.on(`stanza`, (stanza: TYPE_STANZA) => this.onStanza(stanza));
-        this.pSession.on(`error`, () => this.onError());
+        this.session.on(`online`, () => this.onOnline());
+        this.session.on(`stanza`, (stanza: TYPE_STANZA) => this.onStanza(stanza));
+        this.session.on(`error`, () => this.onError());
         process.on('SIGINT', async () => {
             await this.KillSession();
-            process.exit(0);
         });
         new Cron(`* * * * * *`, async () => this.ReconnectSessionCheck());
     }
 
     private FallbackSession(): boolean {
-        if (this.pTempConnectionAttempts >= 5) {
+        if (this.temp_connection_attempts >= 5) {
             Logger({ 
                 Type: `ERROR`, 
                 Message: ENUM_STRINGS.SERVICE.FALLBACK, 
                 Metadata: { Status: `fallback` },
                 Event: `onServiceStatus` 
             })
-            setTimeout(async () => { this.pTempConnectionAttempts = 0; await this.StartSession(); }, 15 * 1000);
+            setTimeout(async () => { this.temp_connection_attempts = 0; await this.StartSession(); }, 30e3);
             return true;
         }
         return false;
@@ -145,14 +143,15 @@ export class NWWSOI {
 
     private onOnline(): void {
         const { ReconnectAttempts } = Bootstrap.CacheControl.Session;
-        const cNickname = `${this.pAuthentication.Nickname} (x${ReconnectAttempts})`;
+
+        const cNickname = `${this.authentication.Nickname} (x${ReconnectAttempts})`;
 
         Bootstrap.CacheControl.Session.Connected = true;
         Bootstrap.CacheControl.Session.Reconnecting = false;
         Bootstrap.CacheControl.Session.HaultConnection = false;
         Bootstrap.CacheControl.Session.LastStanzaReported = Date.now();
 
-        this.pSession.send(xml('presence', {
+        this.session.send(xml('presence', {
             to: `nwws@conference.nwws-oi.weather.gov/${cNickname}`,
             xmlns: 'http://jabber.org/protocol/muc',
         }))
@@ -164,15 +163,15 @@ export class NWWSOI {
     }
 
     private async onError(): Promise<void> { 
-        if (this.pRecovery) {
+        if (this.recovery) {
             return;
         }
         Bootstrap.CacheControl.Session.Connected = true;
         Bootstrap.CacheControl.Session.HaultConnection = true;
-        this.pTempConnectionAttempts++;
+        this.temp_connection_attempts++;
         Logger({
             Type: `ERROR`,
-            Message: ENUM_STRINGS.SERVICE.DISCONNECTED.replace(/%d/g, String(this.pTempConnectionAttempts)),
+            Message: ENUM_STRINGS.SERVICE.DISCONNECTED.replace(/%d/g, String(this.temp_connection_attempts)),
             Metadata: { Status: `offline` },
             Event: `onServiceStatus`
         })
@@ -180,8 +179,9 @@ export class NWWSOI {
     }
 
     private async onStanza(Stanza: TYPE_STANZA): Promise<void> {
-        const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings; 
-        const { Username, Nickname} = this.pAuthentication;
+        const { Settings } = Bootstrap;
+        const { Nodes } = Bootstrap.CacheControl.Manager;
+        const { Username, Nickname} = this.authentication;
         const cMsgFrom = Stanza?.attrs?.from ?? ``
         const cMsgType = Stanza?.attrs?.type ?? ``
 
@@ -209,8 +209,7 @@ export class NWWSOI {
                 Event: `onStanzaMessage`
             })
             CreateStanzaRow({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
-            EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run(JSON.parse(JSON.stringify(cValidate))) 
-                : IngestStanza({ Stanza: JSON.parse(JSON.stringify(cValidate)) });
+            Bootstrap.Workers.IngestStanzaWorker.run({ Stanza: JSON.parse(JSON.stringify(cValidate)), Settings, Nodes });
         }
     }
 }

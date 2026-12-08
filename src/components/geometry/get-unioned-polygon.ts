@@ -13,7 +13,7 @@
 
 */
 
-import { Logger } from "@utilities/logger";
+import { DebugTimer } from "@classes/debug-timer";
 
 import { union } from "polygon-clipping"
 
@@ -22,11 +22,11 @@ interface GET_UNIONED_POLYGON_OPTIONS {
 }
 
 export const GetUnionedPolygon = ({ Polygons }: GET_UNIONED_POLYGON_OPTIONS): GeoJSON.MultiPolygon | null => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`GetUnionedPolygon`);
+
     if (!Polygons || Polygons.length == 0) return null;
     const cUnionFN = union as unknown as (...polygons: number[][][][]) => number[][][][];
     const cUnioned = cUnionFN(...Polygons);
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] GetUnionedPolygon` });
     return { 
         type: `MultiPolygon`,
         coordinates: cUnioned

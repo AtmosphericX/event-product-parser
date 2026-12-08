@@ -13,11 +13,15 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer";
+
 interface GET_EVENT_MOVEMENT_DIRECTION_OPTIONS {
     Message: string
 }
     
 export const GetStormMotion = ({ Message }: GET_EVENT_MOVEMENT_DIRECTION_OPTIONS): string => {
+    using _ = new DebugTimer(`GetStormMotion`);
+
     const cDirection = Message
         .replace(/\s+/g, ' ')
         .match(/moving\s+(north|south|east|west|northeast|northwest|southeast|southwest)\s+at\s+(\d+)\s+mph/i);

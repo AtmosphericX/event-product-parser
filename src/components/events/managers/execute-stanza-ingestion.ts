@@ -18,12 +18,15 @@ import type { TYPE_STANZA_COMPILED } from "types/validated.type"
 import { ENUM_REGULAR_EXPRESSIONS } from "@enums/regex.enum"
 
 import { GetStanzaType } from "@product-building/get-stanza-type"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface VALIDATE_OPTIONS { 
     Stanza: TYPE_STANZA
 }
 
 export const ExecuteStanzaIngestion = ({ Stanza }: VALIDATE_OPTIONS): TYPE_STANZA_COMPILED => {
+    using _ = new DebugTimer(`ExecuteStanzaIngestion`);
+    
     const { children, attrs } = Stanza?.getChild(`x`) as TYPE_STANZA ?? {};
     if (!children || !attrs?.awipsid) return null;
 

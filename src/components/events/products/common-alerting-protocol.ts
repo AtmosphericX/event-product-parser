@@ -25,22 +25,23 @@ import { GetEventTracking } from "@product-building/get-event-tracking"
 import { GetEventHeader } from "@product-building/get-event-header"
 import { GetEventProperties } from "@product-building/get-event-properties"
 import { GetEventTheme } from "@product-building/get-event-theme"
+import { DebugTimer } from "@classes/debug-timer"
 
-export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_EVENT[]> => {
+export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED, isWire: boolean): Promise<TYPE_EVENT[]> => {
+    using _ = new DebugTimer(`IngestCommonAlertingProtocolProduct`);
+
     let lProducts: TYPE_EVENT[] = [];
 
     const cParsing = new CommonAlertingProtocolParsing({ });
     const cValidTimeParsing = new ValidTimeEventCodeParsing({ });
-    const cGeoJSON = Stanza.Message?.startsWith(`{`) 
-        && Stanza.Message?.endsWith(`}`) 
-        && JSON.parse(Stanza.Message)?.type === `FeatureCollection`;
+    const cGeoJSON = !isWire;
 
     const cMessages = !cGeoJSON ? Stanza.Message
         ?.split(/(?=\$\$)/g)
         ?.map(lMsg => lMsg.trim())
         ?.filter(lMsg => lMsg && lMsg !== "$$")
         ?.filter(lMsg => lMsg.length > 25) 
-    : Object.values(JSON.parse(Stanza.Message).features)
+    : [Stanza.Message];
         
     if (!cMessages?.length) return;
 

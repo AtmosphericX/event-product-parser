@@ -32,40 +32,34 @@ import { NWSAPI } from "@classes/nws-api-service"
 import { Cron } from "croner"
 import { Piscina } from "piscina";
 
-export class Manager { 
-    public constructor(settings: TYPE_SETTINGS) { 
+export class Manager {
+    public constructor(settings: TYPE_SETTINGS) {
         CreateErrorHandler();
         SetSettings(settings);
-        this.CreateWorkers();
+        this.workers();
         this.initialize();
     }
 
-    public CreateWorkers(): void {
-        Bootstrap.Workers = {
-            IngestStanzaWorker: new Piscina({
-                filename: require.resolve("@atmosx/event-product-parser/workers/ingest-stanza.worker.cjs"), 
-                workerData: { Settings: Bootstrap.Settings },
-            }),
-            IngestCachedStanzaWorker: new Piscina({
-                filename: require.resolve("@atmosx/event-product-parser/workers/ingest-cached-stanzas.worker.cjs"), 
-                workerData: { Settings: Bootstrap.Settings },
-            })
-        }
-
-        Bootstrap.Workers.IngestStanzaWorker.on(`message`, (message: { type: string; payload: any }) => {
-            if (message?.type === `main:thread:logger`) {
-                const { Type, Message, Event, Metadata, Limited, Hidden } = message.payload;
-                Logger({ Type, Message: `[worker:thread] ${Message}`, Event, Metadata, Limited, Hidden })
+    public workers(): void {
+             
+        void import("@listeners/ingest-stanza.thread");
+        void import("@listeners/ingest-cached-stanzas.thread");
+        void import("@listeners/node-tracking.thread");
+        process.on('SIGINT', async () => {
+            for (const worker of Object.values(Bootstrap.Workers)) {
+                if (worker instanceof Piscina) {
+                    Logger({ Type: `DEBUG`, Message: `Terminating Worker: ${worker.options.filename}` })
+                    worker.destroy()
+                }
             }
-            if (message?.type === `main:thread:ingestion`) {
-                // TODO: message.payload contains the ingested products.
-            }
-        })
+            Logger({ Type: `DEBUG`, Message: `Successfully terminated all workers.` })
+            process.exit(0);
+        });
     }
 
     @ConstructClassTimer
-    public async start(): Promise<void> { 
-        const { WeatherWireService, DeveloperSettings} = Bootstrap.Settings;
+    public async start(): Promise<void> {
+        const { WeatherWireService, DeveloperSettings } = Bootstrap.Settings;
         const { DisableEvents } = DeveloperSettings
         if (Bootstrap.ServiceReady) {
             return Logger({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
@@ -77,9 +71,9 @@ export class Manager {
 
         Bootstrap.ServiceReady = true;
         await Promise.all([
-            WeatherWireService && !DisableEvents ? await GetCachedStanzas() : null,
             WeatherWireService && !DisableEvents ? new NWWSOI() : null,
             !WeatherWireService && !DisableEvents ? new NWSAPI() : null,
+            await GetCachedStanzas(),
         ])
 
     }
@@ -90,7 +84,7 @@ export class Manager {
             return Logger({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
         }
         Bootstrap.ServiceReady = false;
-        if (Bootstrap.Scheduler) { 
+        if (Bootstrap.Scheduler) {
             Bootstrap.Scheduler = null;
         }
     }
@@ -104,16 +98,20 @@ export class Manager {
             await CreatePopulatedDatabase(),
             this.setup(),
             Bootstrap.ServiceMigration = false,
-            Bootstrap.Scheduler = new Cron(`* * * * * *`, async () => {}) // Event Polygon / Node Updater
+            Bootstrap.Scheduler = new Cron(`* * * * * *`, async () => { }) // Event Polygon / Node Updater
         ])
     }
 
-    public setup(): void { 
+    public setup(): void {
         const { DefinedNodes } = Bootstrap.Settings.GlobalSettings.Nodes;
         for (const cNode of DefinedNodes) {
-            const { Name, Coordinates } = cNode;
-            const { Latitude, Longitude } = Coordinates;
-            ManageTrackingNode({ Identifier: Name, Coordinates: { Latitude, Longitude } });
+            const { Name, Coordinates, MaxDistance } = cNode ?? {}
+            const { Latitude, Longitude } = Coordinates ?? {};
+            if (!Name || !Latitude || !Longitude) {
+                Logger({ Type: `ERROR`, Message: `Invalid Node Definition: ${JSON.stringify(cNode)}` });
+                continue;
+            }
+            ManageTrackingNode({ Identifier: Name, Coordinates: { Latitude, Longitude }, MaxDistance });
         }
     }
 
@@ -122,7 +120,7 @@ export class Manager {
         return () => { void Bootstrap.Listener.off(Event, Callback) };
     }
 
-    public version(): string { 
+    public version(): string {
         return Bootstrap.Version;
     }
 }

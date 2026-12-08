@@ -32,17 +32,17 @@ interface GET_EXPIRY_DATE_OPTIONS {
 }
 
 export class ValidTimeEventCodeParsing { 
-    private pMessage: string;
-    private pReturnOne: boolean;
+    private message: string;
+    private return_one: boolean;
 
-    public constructor({ Message, ReturnOne }: GET_OPTIONS) {
-        this.pMessage = Message;
-        this.pReturnOne = ReturnOne ?? false;
+    public constructor({ Message, ReturnOne = false }: GET_OPTIONS) {
+        this.message = Message;
+        this.return_one = ReturnOne;
         return this;
     }
 
     @ConstructClassTimer
-    public GetReferences({ Message = this.pMessage, ReturnOne = this.pReturnOne }: GET_OPTIONS): TYPE_VTEC[] | TYPE_VTEC | null {
+    public GetReferences({ Message = this.message, ReturnOne = this.return_one }: GET_OPTIONS): TYPE_VTEC[] | TYPE_VTEC | null {
         if (!Message) return null;
         const cCollection: TYPE_VTEC[] = []
         const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) ?? [];

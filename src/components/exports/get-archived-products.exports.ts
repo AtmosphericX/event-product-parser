@@ -16,6 +16,7 @@
 import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface ARCHIVED_PRODUCTS {
     PIL: string[]
@@ -28,14 +29,16 @@ interface ARCHIVED_PRODUCTS_RESPONSE {
 }
 
 export const GetArchivedProducts = async ({ PIL, Limit = 1 }: ARCHIVED_PRODUCTS): Promise<ARCHIVED_PRODUCTS_RESPONSE[]> => {
+    using _ = new DebugTimer(`GetArchivedProducts:${PIL.join(',')}:${Limit}`);
+    
     const { ARCHIVED_PRODUCTS } = ENUM_STRINGS.API
     const cStorage: ARCHIVED_PRODUCTS_RESPONSE[] = [];
     for (const cPil of PIL) {
-        const { Error, Body } = await CreateFetchRequest({ 
+        const { ErrorOccured, Body } = await CreateFetchRequest({ 
             Destination: ARCHIVED_PRODUCTS.replace(/%s/, cPil).replace(/%d/, String(Limit)),
             Timeout: 5e3
         })
-        if (!Error) {
+        if (!ErrorOccured) {
             const cProducts = Body
                 ?.split(/(?=\$\$)/g)
                 ?.map(lMsg => lMsg.trim())

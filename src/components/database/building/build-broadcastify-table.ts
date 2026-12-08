@@ -19,6 +19,7 @@ import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
 import { Logger } from "@utilities/logger"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
+import { DebugTimer } from "@classes/debug-timer"
 
 type TYPE_COUNT_RESULT = { count: number };
 type TYPE_BROADCASTIFY_ROW = {
@@ -30,8 +31,7 @@ type TYPE_BROADCASTIFY_ROW = {
 }
 
 export const BuildBroadcastifyTable = async (): Promise<void> => {
-    const dbgTickA = performance.now();
-
+    using _ = new DebugTimer(`BuildBroadcastifyTable`);
     const { Database, Settings } = Bootstrap;
     const { Broadcastify } = Settings.Integrations;
     const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.BROADCASTIFY })[0] as TYPE_COUNT_RESULT;
@@ -42,7 +42,7 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
             Timeout: 5e3,
         });
 
-        if (cResponse.Error) {
+        if (cResponse.ErrorOccured) {
             return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for broadcastify download (Status: ${cResponse.StatusCode})` })
         }
 
@@ -73,7 +73,6 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
             }
         }
         callTransaction(cBatch);
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildBroadcastifyTable` })
     }  
 }
 

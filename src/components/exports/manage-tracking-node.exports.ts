@@ -18,6 +18,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { GetNearestCity } from "@exports/get-nearest-city.exports"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface MANAGE_TRACKING_NODE_OPTIONS {
     Identifier: string
@@ -25,19 +26,22 @@ interface MANAGE_TRACKING_NODE_OPTIONS {
         Latitude: number
         Longitude: number
     }
+    MaxDistance?: number
     Delete?: boolean
 }
 
-export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_TRACKING_NODE_OPTIONS): void => {
+export const ManageTrackingNode = ({ Identifier, Coordinates, MaxDistance = 50, Delete }: MANAGE_TRACKING_NODE_OPTIONS): void => {
+    using _ = new DebugTimer(`ManageTrackingNode`);
+    
     const { Latitude, Longitude } = Coordinates;
     const { Name, State, County, Population } = GetNearestCity({ Coordinates, Radius: 25 });
-    const cTrackingNodes = Bootstrap.CacheControl.Manager.Nodes;
-    const cNode = cTrackingNodes.features.find((lNode) => lNode.properties.identifier === Identifier);
-    const cIndex = cTrackingNodes.features.indexOf(cNode);
+    const { Nodes } = Bootstrap.CacheControl.Manager;
+    const cNode = Nodes.features.find((lNode) => lNode.properties.identifier === Identifier);
+    const cIndex = Nodes.features.indexOf(cNode);
     const cLoationString = `${Name ?? `---`}, ${County ?? `---`}, ${State ?? `---`}, ${Population ?? `---`}`;
 
     if (Delete && cNode) {
-        cTrackingNodes.features.splice(cIndex, 1);
+        Nodes.features.splice(cIndex, 1);
         return Logger({ 
             Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_DELETED.replace(/%s/g, Identifier),
             Event: `onTrackingNodeDeleted`,
@@ -50,7 +54,7 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_T
     }
     
     if (cNode) { 
-        cTrackingNodes.features[cIndex] = {
+        Nodes.features[cIndex] = {
             ...cNode,
             geometry: {
                 type: `Point`,
@@ -61,7 +65,8 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_T
                 city: Name ?? null,
                 state: State ?? null,
                 county: County ?? null,
-                population: Population ?? null
+                population: Population ?? null,
+                max_distance: MaxDistance ?? null
             }
         }
         return Logger({ 
@@ -70,12 +75,12 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_T
             Metadata: {
                 Action: `Updated`,
                 Identifier: Identifier,
-                Node: cTrackingNodes.features[cIndex],
+                Node: Nodes.features[cIndex],
             } 
         });
     }
 
-    cTrackingNodes.features.push({
+    Nodes.features.push({
         type: `Feature`,
         geometry: {
             type: `Point`,
@@ -86,7 +91,8 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_T
             city: Name ?? null,
             state: State ?? null,
             county: County ?? null,
-            population: Population ?? null
+            population: Population ?? null,
+            max_distance: MaxDistance ?? null
         }
     });
     return Logger({ 
@@ -95,7 +101,7 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, Delete }: MANAGE_T
         Metadata: {
             Action: `Added`,
             Identifier: Identifier,
-            Node: cTrackingNodes.features[cTrackingNodes.features.length - 1],
+            Node: Nodes.features[Nodes.features.length - 1],
         } 
     });
 }

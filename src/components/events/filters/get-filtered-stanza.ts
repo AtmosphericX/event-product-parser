@@ -16,6 +16,7 @@
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { GetWildcard } from "@utilities/get-wildcard"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface FILTER_PRODUCTS_OPTIONS {
     StanzaProduct?: string
@@ -24,7 +25,8 @@ interface FILTER_PRODUCTS_OPTIONS {
 }
 
 export const GetFilteredStanza = ({ StanzaProduct, StanzaID, Cap }: FILTER_PRODUCTS_OPTIONS): boolean => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`GetFilteredStanza`);
+    
     const { EnableCAP } = Bootstrap.Settings.WeatherWireServiceSettings;
     const { IgnoredLegacyAWIPS, IgnoredLegacyProducts, ListeningLegacyAWIPS, ListeningLegacyProducts } = Bootstrap.Settings.GlobalSettings.StanzaFiltering;
     const cWildcardRules = { 
@@ -36,7 +38,6 @@ export const GetFilteredStanza = ({ StanzaProduct, StanzaID, Cap }: FILTER_PRODU
     
     if (!EnableCAP && Cap) {
         Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: `CAP_DISABLED`, Reference: StanzaProduct, Wildcard: StanzaID } })
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` })
         return true;
     }
 
@@ -45,11 +46,9 @@ export const GetFilteredStanza = ({ StanzaProduct, StanzaID, Cap }: FILTER_PRODU
         const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
         if (cResult === FailValue) {
             Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } })
-            Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` })
             return true;
         }
     }
     Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` })
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` })
     return false;
 }

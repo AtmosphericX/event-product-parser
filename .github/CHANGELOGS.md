@@ -21,346 +21,392 @@
     </p>
 </div>
 
-## Changelogs (b3.1 - Phase II)
+# Changelogs
 
-### December 3rd, 2026 - b3.1-0407 (The Multi-Threaded Ingestion Update)
+## December 8th, 2026 - b3.1-0408
 
-**Refactoring**
-- ref(tsconfig): Refactored entirety of the `paths` to use a more consistent and organized structure.
-- ref(TextToSpeech): `.ps1` and `.sh` text2speech scripts have both been modified to support long text inputs.
-- ref(global): Renamed all `.ts` files with formal to dash-case for better consistency, readability, and maintainability.
-- ref(types): All imported `types` now have a defined `type` for each import to ensure proper type safety.
-- ref(types): All types have been moved to a single directory rather than being scarttered across subdirectories in `/types`
-- ref(enums): All enums have been re-organized and contain a `.enum` suffix.
-- ref(products): Merged `GeoJSON` with `CommonAlertingProtocol` product parsing for simplified ingestion.
+### Changes
+- refactor(settings): Removed `EnableWorkers` (threads are now required to prevent thread blocking) and moved `NodeMaxDistance` to a per-node setting.
+- refactor(product.type): Changed `geometry` to `GeoJSON.Polygon | GeoJSON.MultiPolygon` and `updated` to `Date`.
+- refactor(tracking-node.type): Changed `geometry` to `GeoJSON.Point`.
+- refactor(ingest-stanza.worker): Now requires `Nodes` from the cache control manager.
+- refactor(workers): Workers now accept arguments via the worker function instead of `workerData`.
+- refactor(bootstrap): Get rid of abnoxious `Phase II` string in the versioning.
 
-**Features**
-- feat(bootstrap): Included `Workers` such as `IngestStanzaWorker` and `IngestCachedStanzaWorker` for multi-threaded ingestion of stanzas and cached stanza retrieval.
-- feat(core): Added `ServiceMigration` check to wait for full database initialization before starting any services.
-- feat(settings): `EnableWorkers`, `DebugWorkerThreads`, and `EnableCAP` have been added to the settings for better control over the newly added worker threads and CAP 1.2 ingestion through NOAA Weather Wire Service. 
-- feat(initialize-database): Added `busy_timeout` to the SQLite3 database initialization to prevent database locking issues during high concurrency.
-- feat(building): Added `workers` building to `/dist/workers`.
-- feat(building): Added `piscina` and `@atmosx/event-product-parser/*` to **--external** for esbuild to prevent bundling of dependencies and allow for proper multi-threaded worker support.
+### Features
+- feat(bootstrap): Added `NodeTrackingWorker` for multi-threaded node tracking.
+- feat(bootstrap): Added `ProductCache` and renamed `Cache` to `StanzaProductCache` for product/stanza memory management.
+- feat(settings): Added `DebugFilter` with wildcard support for filtering debug logs.
+- feat(debug-timer): Added `DebugTimer` and integrated it across major functions and `construct-audio-message.task` (`@ConstructClassTimer`).
+- feat(get-event-nodes): Added `GetEventNodes` to calculate node distance and polygon containment.
+- feat(get-cached-stanzas): Enabled retrieving cached stanzas without requiring `NWWS-OI`.
+- feat(ingest-product): Added product ingestion handler.
+- feat(get-nearest-point): Added `GetNearestPoint` to calculate nearest polygon coordinates and distances.
+- feat(get-normalized-geometry): Added `GetNormalizedGeometry` to normalize polygon/multipolygon orientation and structure.
+- feat(strings.enum): Added `CACHE_STARTING`, `CACHE_COMPLETE`, `PRODUCT`, `GET_ALL_ACTIVE_EVENTS`, and `LOOKUP_TRACKING_BY_HASH`.
+- feat(get-event-tracking): Added `GetEventTracking` to generate unique tracking identifiers for events.
+- feat(create-error-handler): Added `"\n".repeat(10)` to error handler for better visibility in logs.
 
-**Bug Fixes**
-- fix(core): `GetCachedStanzas` now requires `WeatherWireService` to be ena
+### Bug Fixes & Performance
+- fix(workers): Properly terminate and close all workers on `SIGINT` to prevent memory leaks.
+- perf(ingest-stanza): Batch parsed products into a single array for ingestion to improve performance and prevent race conditions.
+- perf(nws-api-service): Use an individual worker per feature instead of merging features into one stanza.
 
-**Deleted**
-- del(FilteringConcurrency): Removed `FilteringConcurrency` as it is no longer needed with the new filtering system.
+### Refactoring
+- refactor(workers): Moved worker parents to dedicated `@listeners` directory and added self-assigned worker names for debugging.
+- refactor(classes): Replaced the `p` prefix on class variables with `snake_case`.
+- refactor(get-product-filtered): Merged `GetProductFiltered` into `ExecuteProductIngestion`.
+- refactor(hydraulic-valid-time.parsing): Made `return_one` a private variable.
 
-**Packages**
-- chore(package): Added `exports` and additional `files` in package.json including `scripts` and `workers`
-- chore(package): Changed `publish-b3.1` npm tag to `b3.1-p2`.
-- chore(package): Added `piscina` v5.3.2 for multi-threading and worker support.
+### Packages & Documentation
+- docs(CHANGELOGS): Completely restructured changelogs for better readability and organization using proper prefixes, categories, and formatting.
+- chore(package): Added `@turf/turf` v7.4.0 for geospatial calculations instead of using inhouse calculations.
 
-**Documentation**
-- docs(LICENSE): Moved to project root.
-
-**Todo**
-- chore(core): Implement adding of events to the database cache.
-- chore(core): Implement removal of events to the database cache.
-- chore(node): Implement node tracking for products.
-- chore(host): Integrate shared ingestion hosting while using NWWS-OI.
-- chore(polygon): Implement TIM (Threats in Motion).
-- chore(docs): Add documentation via GitHub's wiki for all related functions, classes, and exports.
+### Todo
+- [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
+- [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.
+- [ ] feat(tasks): Implement task management for all product types.
+- [ ] feat(core): Implement adding of events to the database cache.
+- [ ] feat(core): Implement removal of events from the database cache.
+- [ ] feat(host): Integrate shared ingestion hosting while using NWWS-OI.
+- [ ] feat(polygon): Implement TIM (Threats in Motion).
+- [ ] docs: Add documentation via GitHub's wiki for all related functions, classes, and exports.
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### December 1st, 2026 - b3.1-0406-c
+## December 3rd, 2026 - b3.1-0407 (The Multi-Threaded Ingestion Update)
 
-**Refactoring**
-- ref(tsconfig): Removed `@Components.Stanza` and merged it with `@Components.Events.Managers`.
-- ref(settings): Changed `ListeningEvents` -> `ListeningProducts`.
-- ref(settings): Changed `ListeningFIPS` -> `ListeningUGC`.
-- ref(NWSService): Removed `Product` details from the `IngestStanza` function call.
-- ref(QueueManager): Set `prConcurrency` to a non-read-only state and added the `SetConcurrency` function to allow dynamic concurrency changes during runtime.
-- ref(CreateStanza): Refactored (Code Quality).
-- ref(GetEventAttachments): Refactored (Code Quality).
-- ref(GetEventHeader): No longer uses a `Date` object for issuance; instead, it hashes the `Tracking` string to generate a unique header for each product (mostly used for audio generation).
-- ref(GetEventPopulation): Refactored (Code Quality).
-- ref(GetEventSignature): Refactored (Code Quality) and changed *cTestProduct* to use the `Product` value in VTEC.
-- ref(GetEventTheme): Refactored (Code Quality).
-- ref(GetEventTracking): Refactored (Code Quality) and removed the `node:crypto` dependency, replacing it with the `GetHash` utility function for hashing (if needed).
-- ref(GetUpgradedEventName): Refactored (Code Quality).
-- ref(GetStanzaType): Refactored to use `LegacyAWIPS` instead of `RAW` for better clarity and consistency with the ingestion process.
-- ref(IngestStanza): Refactored (Code Quality); now uses `lProduct` instead of the global `CacheManager` for memory management and ingestion (resolving race condition issues).
-- ref(IngestStanza): Used `FilterStanza.ts` to filter out stanzas before parsing them (Manual + NWWS-OI Only).
-- ref(ValidateStanza): Refactored (Code Quality).
-- ref(GetTextProductEvent): Refactored (Code Quality).
-- ref(IngestProduct): Refactored (Code Quality); now uses `lProduct` instead of the global `CacheManager` for memory management and ingestion.
-- ref(ConstructProduct): Refactored (Code Quality).
-- ref(ConstructNotification): Refactored (Code Quality).
-- ref(ConstructWebhook): Refactored (Code Quality).
-- ref(ConstructClassTimer): Added the ability to show arguments by enabling `DebugArguments` in `Bootstrap.Settings.DeveloperSettings.DebugSettings`.
-- ref(GetWildcardSet): Changed `Input` -> `Wildcards` and `Wildcard` -> `Reference`.
-- ref(SetLog): Refactored (Code Quality).
-- ref(TYPE_EVENT): Geometry is now properly typed as `GeoJSON.Geometry | null` instead of `number[][][][]`.
-- ref(TYPE_EVENT): `properties.components.vtec` now uses `TYPE_VTEC` instead of `string`.
-- ref(TYPE_PROPERTIES): `properties.parameters` now includes `flood_rate` for flood events to determine the rate of flooding in inches per hour.
-- ref(TYPE_STANZA_COMPILED): `StanzaInformation` is now optional.
+### Changes
+- refactor(FilteringConcurrency): Removed `FilteringConcurrency` as it is no longer needed with the new filtering system.
+- refactor(global): Renamed all `.ts` files to dash-case for better consistency, readability, and maintainability.
+- refactor(types): Moved all types to a single directory rather than being scattered across subdirectories in `/types`.
+- refactor(enums): Re-organized all enums and added a `.enum` suffix.
 
-**Features**
+### Features
+- feat(bootstrap): Included `Workers` such as `IngestStanzaWorker` and `IngestCachedStanzaWorker` for multi-threaded ingestion of stanzas and cached stanza retrieval.
+- feat(core): Added `ServiceMigration` check to wait for full database initialization before starting any services.
+- feat(settings): Added `EnableWorkers`, `DebugWorkerThreads`, and `EnableCAP` to settings for better control over worker threads and CAP 1.2 ingestion through NOAA Weather Wire Service.
+- feat(initialize-database): Added `busy_timeout` to the SQLite3 database initialization to prevent database locking issues during high concurrency.
+- feat(building): Added `workers` building to `/dist/workers`.
+- feat(building): Added `piscina` and `@atmosx/event-product-parser/*` to `--external` for esbuild to prevent bundling of dependencies and allow for proper multi-threaded worker support.
+- feat(TextToSpeech): Modified `.ps1` and `.sh` text-to-speech scripts to support long text inputs.
+
+### Bug Fixes
+- fix(core): `GetCachedStanzas` now requires `WeatherWireService` to be enabled.
+
+### Refactoring
+- refactor(tsconfig): Refactored `paths` to use a more consistent and organized structure.
+- refactor(types): Added explicit `type` modifiers to all imported types to ensure proper type safety.
+- refactor(products): Merged `GeoJSON` with `CommonAlertingProtocol` product parsing for simplified ingestion.
+
+### Packages & Documentation
+- chore(package): Added `exports` and additional `files` in `package.json`, including `scripts` and `workers`.
+- chore(package): Changed `publish-b3.1` npm tag to `b3.1-p2`.
+- chore(package): Added `piscina` v5.3.2 for multi-threading and worker support.
+- docs(LICENSE): Moved `LICENSE` to project root.
+
+### Todo
+- [x] feat(node): Implement node tracking for products.
+
+
+------------------------------------------------------------------------------------------------------------------------
+
+## December 1st, 2026 - b3.1-0406-c
+
+### Changes
+- refactor(tsconfig): Removed `@Components.Stanza` and merged it with `@Components.Events.Managers`.
+- refactor(settings): Renamed `ListeningEvents` to `ListeningProducts` and `ListeningFIPS` to `ListeningUGC`.
+- refactor(NWSService): Removed `Product` details from the `IngestStanza` function call.
+- refactor(GetEventHeader): Replaced `Date` issuance with a hashed `Tracking` string to generate a unique header for each product (primarily used for audio generation).
+- refactor(GetWildcardSet): Renamed parameters `Input` to `Wildcards` and `Wildcard` to `Reference`.
+- refactor(TYPE_EVENT): Changed `geometry` type from `number[][][][]` to `GeoJSON.Geometry | null`, and updated `properties.components.vtec` from `string` to `TYPE_VTEC`.
+- refactor(GetEventBuilding): Removed unused `GetEventBuilding` (to be reimplemented in a future update).
+
+### Features
 - feat(colors): Added `Bold`, `Dim`, and `Underline` to the Bootstrap dictionary.
 - feat(debug): Added `DebugConsole` and `DebugArguments`, along with a dedicated `DebugSettings` configuration for developer debugging and testing.
+- feat(ConstructClassTimer): Added support for displaying arguments when `DebugArguments` is enabled in `Bootstrap.Settings.DeveloperSettings.DebugSettings`.
 - feat(concurrency): Added the `FilteringConcurrency` setting to allow manual control of concurrency for `FilterProducts.ts`.
-- feat(filtering): Added `StanzaFiltering` and additional filters—such as `IgnoredUGC`, `IgnoredStates`, and `ExpiredProducts`—to enable more consistent filtering of products and stanzas while using NWWS-OI.
-- feat(init): Added `GetCachedStanzas.ts` to retrieve cached stanzas from the local database and ingest them depending on filters. This requires NOAA Weather Wire Service to be enabled.
+- feat(filtering): Added `StanzaFiltering` and additional filters (`IgnoredUGC`, `IgnoredStates`, and `ExpiredProducts`) for consistent filtering while using NWWS-OI.
+- feat(init): Added `GetCachedStanzas.ts` to retrieve and ingest cached stanzas from the local database based on filters (requires NOAA Weather Wire Service to be enabled).
 - feat(init): Added `ConstructDebugConsole` initialization to allow single-thread debugging.
-- feat(init): Added the `setup()` function to call specific exports (like `ManageTrackingNode`) based on configurations applied at startup.
-- feat(GetEventProperties): Added `flood_rate` to `properties.parameters` for flood events to determine the rate of flooding in inches per hour.
-- feat(FilterProducts): Added `FilterProducts` to filter products based on UGC, State, and Expiration. This is used in conjunction with NWWS-OI to filter out unwanted products before ingestion.
-- feat(FilterStanza): Added `FilterStanza` to filter stanzas based on UGC, State, and Expiration. This is used in conjunction with NWWS-OI to filter out unwanted stanzas before ingestion and parsing.
-- feat(TYPE_STRINGS): Added `PRODUCT_TYPES` with `API`, `CAP`, `TEXT`, `UGC`, and `VTEC` as source types.
-- feat(TYPE_STRINGS): Added `GET_STANZAS` to retrieve past stanzas by `LIMIT`.
+- feat(init): Added the `setup()` function to invoke specific exports (such as `ManageTrackingNode`) based on startup configurations.
+- feat(GetEventProperties): Added `flood_rate` to `properties.parameters` and `TYPE_PROPERTIES` to determine flooding rates in inches per hour.
+- feat(FilterProducts): Added `FilterProducts` to filter products by UGC, State, and Expiration before ingestion with NWWS-OI.
+- feat(FilterStanza): Added `FilterStanza` to filter stanzas by UGC, State, and Expiration before parsing and ingestion with NWWS-OI.
+- feat(QueueManager): Made `prConcurrency` mutable and added `SetConcurrency` to allow dynamic runtime concurrency updates.
+- feat(TYPE_STRINGS): Added `PRODUCT_TYPES` (`API`, `CAP`, `TEXT`, `UGC`, `VTEC`) and `GET_STANZAS` to retrieve past stanzas by `LIMIT`.
 
-**Bug Fixes**
+### Bug Fixes
 - fix(GetEventGeometry): Fixed type-safety issues with geometry passing and returning.
 - fix(GetEventPopulation): Fixed type-safety issues.
 - fix(GetPolygon): Fixed type-safety issues with polygon passing and returning.
+- fix(IngestStanza): Switched from global `CacheManager` to local `lProduct` for memory management and ingestion, resolving race condition issues.
 
-**Deleted**
-- del(GetEventBuilding): Unused; will be reimplemented in the future with proper functionality.
+### Refactoring
+- refactor(IngestStanza): Used `FilterStanza.ts` to filter stanzas prior to parsing (Manual + NWWS-OI only).
+- refactor(IngestProduct): Switched from global `CacheManager` to local `lProduct` for memory management and ingestion.
+- refactor(GetEventSignature): Updated *cTestProduct* to use the `Product` value in VTEC.
+- refactor(GetEventTracking): Replaced the `node:crypto` dependency with the `GetHash` utility function.
+- refactor(GetStanzaType): Updated to use `LegacyAWIPS` instead of `RAW` for clarity and ingestion consistency.
+- refactor(TYPE_STANZA_COMPILED): Made `StanzaInformation` optional.
+- refactor(core): General code quality improvements across `CreateStanza`, `GetEventAttachments`, `GetEventPopulation`, `GetEventSignature`, `GetEventTheme`, `GetEventTracking`, `GetUpgradedEventName`, `ValidateStanza`, `GetTextProductEvent`, `ConstructProduct`, `ConstructNotification`, `ConstructWebhook`, and `SetLog`.
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
 
-### December 1st, 2026 - b3.1-0406-b
+## December 1st, 2026 - b3.1-0406-b
 
-**Bug Fixes**
-- fix(RegexExpressions): Fixed `UGC_PT3` RegExp to properly match UGC Expiry times.
+### Features
+- feat(ingest): Implemented CacheControl ingestion for all product types.
+
+### Bug Fixes
+- fix(RegexExpressions): Fixed `UGC_PT3` RegExp to properly match UGC expiry times.
 - fix(ingest): Added `await` to `IngestProduct` calls to ensure proper ingestion of products and prevent potential race conditions.
 
-**Features**
-- feat(ingest): Finally implement CacheControl ingestion for all product types.
+### Todo
+- [x] feat(filtering): Implement `FilterEventCaller` for filtering and caching events.
 
-
-**Todo**
-- ~~chore(filtering): Implement `FilterEventCaller` for filtering and caching events.~~
 
 ------------------------------------------------------------------------------------------------------------------------
 
 
-### November 30th, 2026 - b3.1-0406-a
+## November 30th, 2026 - b3.1-0406-a
 
-**Refactoring**
-- ref(global): Remove `any` types and refactored to use proper type safety and interfaces.
-- ref(TYPE_STANZA): Set `children` to `string[]`
-- ref(ConstructClassTimer): Refactored function for type safety requirements.
-- ref(CREATE_HTTP_OPTIONS): `Body` and `Form` now use FormData type instead of `any`.
-- ref(TYPE_EVENT): Removed `temp`
+### Changes
+- refactor(TYPE_STANZA): Set `children` type to `string[]`.
+- refactor(CREATE_HTTP_OPTIONS): Updated `Body` and `Form` to use `FormData` type instead of `any`.
+- refactor(TYPE_EVENT): Removed `temp` property.
 
-**Todo**
-- ~~chore(products): Complete all product ingestions (VTEC, Text)~~.
+### Refactoring
+- refactor(global): Removed `any` types and refactored codebase to enforce proper type safety and interfaces.
+- refactor(ConstructClassTimer): Refactored function to meet type safety requirements.
+
+### Todo
+- [x] feat(products): Complete all product ingestions (VTEC, Text).
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 30th, 2026 - b3.1-0406
+## November 30th, 2026 - b3.1-0406
 
-**Refactoring**
-- ref(parsing): Removed `ConstructClassTimer` debugging calls from certain parsing classes due to unnecessary debugging.
-- ref(nws-service): Added `Attributes` and `Metadata` to the `Stanza` object.
-- ref(cap-keys): Seperated `CAP_KEYS` into `CapKeys.ts` under enums.
-- ref(attributes): All `TYPE_ATTRIBUTES` keys are now optional.
+### Changes
+- refactor(cap-keys): Separated `CAP_KEYS` into `CapKeys.ts` under enums.
 
-**Features**
-- feat(events): Added `TIB` (Preliminary Earthquake) tsunami bulletin regex event to the `RegexEvents` enum for better filtering and processing of earthquake events that occur near coastal regions and may trigger tsunami warnings or watches.
+### Features
+- feat(events): Added `TIB` (Preliminary Earthquake) tsunami bulletin regex event to the `RegexEvents` enum for filtering and processing coastal earthquake events.
 - feat(properties): Added `earthquake_parameters` to the `TYPE_EVENT_PROPERTIES` interface to include magnitude, depth, coordinates, location, and time for earthquake events.
-- feat(encoding): `GetBase64` utility function added to `@Components.Utilities` for encoding and decoding base64 strings.
-- feat(awips): `FFP` (Forecast Product) added to `ENUM_LEGACY_AWIPS`.
+- feat(encoding): Added `GetBase64` utility function to `@Components.Utilities` for encoding and decoding base64 strings.
+- feat(awips): Added `FFP` (Forecast Product) to `ENUM_LEGACY_AWIPS`.
+- feat(nws-service): Added `Attributes` and `Metadata` to the `Stanza` object.
+
+### Refactoring
+- refactor(parsing): Removed unnecessary `ConstructClassTimer` debugging calls from parsing classes.
+- refactor(attributes): Made all `TYPE_ATTRIBUTES` keys optional.
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 29th, 2026 - b3.1-0405-e
+## November 29th, 2026 - b3.1-0405-e
 
-**Refactoring**
-- ref(strings): `DATABASE.CONNECTED` string updated to `Initialized database (SQLite3)`.
-- ref(exports): Added `GetDistanceFrom` to `GetNearestCity` response to provide the calculated distance between two sets of coordinates.
-- ref(DeployService): Updated `DeployService` -> `InterfaceService` for NWWS-OI.
-- ref(GetEventOffice): No longer requires `Attributes`.
-- ref(GetEventProperties): Supports both `CAP v1.2` and `Raw Text` products for property retrieval and parsing.
-- ref(GetEventTracking): VTEC parameter can now be either `TYPE_VTEC` or a VTEC string (added validation checks).
-- ref(GetEventTracking): Removed `CAP v1.2` from tracking ID generation.
-- ref(TYPE_CAP_PRODUCT_PROPERTIES): Refactored completely to support both `CAP v1.2` and GeoJSON ingestion.
-- ref(Event): `UGC` can now be an array.
-- ref(polygon_hash): Moved `polygon_hash` to `geography`.
-- ref(stanza): Metadata values are now optional when creating a stanza.
-- ref(themes): Updated `themes` to include the `Tornadic` value for tornadic events (previously `TPROB`/`WPROB`).
-- ref(regex-events): Added `FFG` and `SWOMCD` regex events to exclude from statements and separate with Winter, Mesoscale, and Precipitation discussions.
-- ref(cap-parsing): Changed `GetJSON` -> `GetXML2JSON`.
-- ref(vtec): Added `ReturnOne` to `GetReferences` in case an array of references is not needed.
-- ref(index): Removed `CRONJOB` from `start()` thread as it was moved to `NWSService()`.
+### Changes
+- refactor(DeployService): Renamed `DeployService` to `InterfaceService` for NWWS-OI.
+- refactor(GetEventTracking): Removed `CAP v1.2` from tracking ID generation.
+- refactor(TYPE_CAP_PRODUCT_PROPERTIES): Refactored completely to support both `CAP v1.2` and GeoJSON ingestion.
+- refactor(polygon_hash): Moved `polygon_hash` property to `geography`.
+- refactor(themes): Updated `themes` to use `Tornadic` for tornadic events (replacing `TPROB`/`WPROB`).
+- refactor(cap-parsing): Renamed `GetJSON` to `GetXML2JSON`.
 
-**Features**
-- feat(exports): Added `GetDistanceFrom`, which calculates the distance between two sets of coordinates.
-- feat(NWSService): Added National Weather Service API fetching for product retrieval and ingestion.
-- feat(CommonAlertingProtocol): Added `FlattenGeoJSON`, which flattens the GeoJSON structure for easier processing and ingestion.
-- feat(strings): Added `HTTP_NWS_API_FAILED` string for National Weather Service API fetch error messages.
+### Features
+- feat(exports): Added `GetDistanceFrom` to calculate the distance between two sets of coordinates and included it in `GetNearestCity` responses.
+- feat(NWSService): Added National Weather Service API fetching for product retrieval and ingestion, and moved `CRONJOB` from `start()` into `NWSService()`.
+- feat(CommonAlertingProtocol): Added `FlattenGeoJSON` to flatten GeoJSON structures for easier processing and ingestion.
+- feat(GetEventProperties): Added support for both `CAP v1.2` and raw text products for property retrieval and parsing.
+- feat(GetEventTracking): Updated VTEC parameter to accept either `TYPE_VTEC` or a VTEC string with validation checks.
+- feat(Event): Updated `UGC` to support array values.
+- feat(regex-events): Added `FFG` and `SWOMCD` regex events to exclude from statements and separate winter, mesoscale, and precipitation discussions.
+- feat(vtec): Added `ReturnOne` option to `GetReferences` when a single reference is needed instead of an array.
+- feat(strings): Added `HTTP_NWS_API_FAILED` error string and updated `DATABASE.CONNECTED` to `Initialized database (SQLite3)`.
 
-**Documentation**
+### Refactoring
+- refactor(GetEventOffice): Removed `Attributes` requirement.
+- refactor(stanza): Made metadata values optional when creating a stanza.
+
+### Packages & Documentation
+- chore(ws): Added `ws` and `@types/ws` to project dependencies for WebSocket support.
 - docs(README): Added `testing:get-distance` script to test the `GetDistanceFrom` export.
 
-**Packages**
-- chore(ws): Added `ws` and `@types/ws` to project dependencies for WebSocket support.
+### Todo
+- [ ] feat(products): Complete all product ingestions (~~CAP v1.2~~, VTEC, ~~GeoJSON~~, Text).
+- [x] feat(api): Complete National Weather Service API integration for product retrieval and ingestion.
+- [x] feat(tasks): NTFY integration.
+- [x] feat(tasks): Webhook integration.
+- [x] feat(tasks): File generation.
 
-**Todo**
-- chore(products): Complete all product ingestions (~~CAP v1.2~~, VTEC, ~~GeoJSON~~, Text).
-- ~~chore(api): Complete National Weather Service API integration for product retrieval and ingestion.~~
-- ~~chore(tasks): NTFY integration.~~
-- ~~chore(tasks): Webhook integration.~~
-- ~~chore(tasks): File generation.~~
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 23rd, 2026 - b3.1-0405-d
+## November 23rd, 2026 - b3.1-0405-d
 
-**Refactoring**
-- ref(tasks): `ConstructNotification` no longer includes `GLOBAL` if `Product` is not provided.
-- ref(tasks): `ConstructNotification` timeout has been set to 5000ms (5 Seconds).
-- ref(tasks): `ConstructWebhook` timeout has been set to 5000ms (5 Seconds).
-- ref(exports): `GetArchivedProducts` timeout has been set to 5000ms (5 Seconds).
-
-**Features**
+### Features
 - feat(package): Added `compile` script to `package.json` for building the project without starting the test script.
 
+### Bug Fixes
+- fix(tasks): Removed `GLOBAL` fallback in `ConstructNotification` when `Product` is not provided.
+- fix(tasks): Set `ConstructNotification` and `ConstructWebhook` request timeouts to `5000ms` (5 seconds).
+- fix(exports): Set `GetArchivedProducts` request timeout to `5000ms` (5 seconds).
+
+
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 18th, 2026 - b3.1-0405-c
+## November 18th, 2026 - b3.1-0405-c
 
-**Documentation**
-- docs(README): Add additional testing scripts for `construct-audio-message`.
+### Documentation
+- docs(README): Added additional testing scripts for `construct-audio-message`.
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 15th, 2026 - b3.1-0405-b
+## November 15th, 2026 - b3.1-0405-b
 
-**Refactoring**
-- ref(tasks): Refactored `ConstructAudioMessage` slightly to improve readability.
-- ref(tasks): Proper handling of `TTS` generation for cross platform support. (Windows, Linux)
-- ref(tasks): Removed `ffmpeg` dependency for WAV file fixes.
+### Changes
+- refactor(tasks): Removed `ffmpeg` dependency for WAV file fixes.
 
-**Features**
-- feat(scripts): Include `TextToSpeech` scripts in both powershell and bash for cross platform audio generation. `dist/scripts/`
+### Features
+- feat(scripts): Included `TextToSpeech` scripts in both PowerShell and Bash under `dist/scripts/` for cross-platform audio generation.
 - feat(enums): Added `ENUM_HOURS` and `ENUM_AUDIO_MESSAGES` for audio generation and TTS message formatting.
-- feat(ntfy): Add the ability to push TOPIC-LOCAL-{NODE_NAME} notifications to NTFY for filtered events with tracking nodes.
+- feat(ntfy): Added support for pushing `TOPIC-LOCAL-{NODE_NAME}` notifications to NTFY for filtered events with tracking nodes.
 
-**Documentation**
-- docs(README): Added warning about `powershell` and `bash` scripts for cross-platform audio generation.
-- docs(README): Add additional testing scripts for `get-nearest-city` and `manage-tracking-nodes`.
+### Bug Fixes
+- fix(tasks): Added cross-platform handling of TTS generation for Windows and Linux.
+
+### Refactoring
+- refactor(tasks): Refactored `ConstructAudioMessage` to improve readability.
+
+### Documentation
+- docs(README): Added warning regarding PowerShell and Bash scripts for cross-platform audio generation.
+- docs(README): Added additional testing scripts for `get-nearest-city` and `manage-tracking-nodes`.
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November 14th, 2026 - b3.1-0405-a
+## November 14th, 2026 - b3.1-0405-a
 
-**Features**
-- feat(tsconfig): Implemented `@Components.Tasks` and `@Components.Tasks.Deployments` path in tsconfig.json.
+### Features
+- feat(tsconfig): Implemented `@Components.Tasks` and `@Components.Tasks.Deployments` paths in `tsconfig.json`.
 - feat(tasks): Implemented `ConstructFile` for file tasks.
 - feat(tasks): Implemented `ConstructNotification` for NTFY push notifications.
 - feat(tasks): Implemented `ConstructWebhook` for Discord webhook ingestions.
-- feat(config): Added `SampleRate` to the `AudioGeneration` configurations.
+- feat(config): Added `SampleRate` to `AudioGeneration` configurations.
+
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### November "Friday" 13th, 2026 - b3.1-0405
+## November "Friday" 13th, 2026 - b3.1-0405
 
-**Refactoring**
-- ref(types): Updated `TYPE_CITIES` to include `towns` instead of `cities` for better clarity and consistency with the data structure.
-- ref(restrictions): `GetNearestCity` and `ManageTrackingNode` no longer requires the `Manager` class to be started with `start()`.
-- ref(upgraded): Changed `Radar Indicated` to `Radar Confirmed` for PDS/Emergency Tornado warnings if conditions are met.
+### Changes
+- refactor(types): Updated `TYPE_CITIES` to use `towns` instead of `cities` for better clarity and data structure consistency.
 
-**Features**
-- feat(exports): Added `GetNearestCity` which retrieves the nearest city based on population and distance from a given latitude and longitude.
-- feat(exports): Added `ManageTrackingNode` which allows for the creation, updating, and deletion of tracking nodes within the CacheControl system.
-- feat(bootstrap): Added `Nodes` within CacheControl to allow for the storage of tracking nodes. (Defined as GeoJSON with TYPE_NODE)
-- feat(building): Added `GetEventGeometry` which retrieves the geometry of an event based on product properties. (Dynamically determines the best geometry to use based on available data)
-- feat(building): Added `GetEventPopulation` which retrieves the population data for the event based on polygon geometry.
-- feat(geometry): Added `GetNormalizedPolygon` and `GetNormalizedD3Polygon` which normalizes polygons to ensure proper orientation and structure for future processing and graphics.
-feat(signature): Added `GetEventSignature` which retrieves the correct status type, if it has expired, and general property improvements.
+### Features
+- feat(exports): Added `GetNearestCity` to retrieve the nearest city based on population and distance from a given latitude and longitude.
+- feat(exports): Added `ManageTrackingNode` to allow creating, updating, and deleting tracking nodes within the CacheControl system.
+- feat(bootstrap): Added `Nodes` within CacheControl to store tracking nodes (defined as GeoJSON with `TYPE_NODE`).
+- feat(building): Added `GetEventGeometry` to dynamically determine and retrieve the best event geometry based on product properties.
+- feat(building): Added `GetEventPopulation` to retrieve population data for an event based on polygon geometry.
+- feat(geometry): Added `GetNormalizedPolygon` and `GetNormalizedD3Polygon` to normalize polygons for proper orientation and structure.
+- feat(signature): Added `GetEventSignature` to retrieve status types, expiration states, and general property improvements.
+- feat(restrictions): Enabled `GetNearestCity` and `ManageTrackingNode` to run without requiring the `Manager` class to be initialized with `start()`.
 
-**Todo (Completed)**
-- ~~chore(building): Complete all building export functions~~
-- ~~chore(parsing): Complete all parsing classes~~
+### Bug Fixes
+- fix(upgraded): Updated `Radar Indicated` to `Radar Confirmed` for PDS and Emergency Tornado warnings when conditions are met.
 
-------------------------------------------------------------------------------------------------------------------------
+### Todo
+- [x] feat(building): Complete all building export functions.
+- [x] feat(parsing): Complete all parsing classes.
 
-### November 8th, 2026 - b3.1-0404
-
-**Refactoring**
-- ref(query): Updated `CreateQuery` to `ExecuteQuery` for better clarity and consistency with its functionality.
-- ref(bootstrap): Updated default `Database` configuration to use `/database/event-product-parser.db` for better organization and clarity.
-- ref(bootstrap): Update routes for external source downloads. (/files/atmosx/...)
-
-**Fix**
-- fix(initialize-database): Fixed pathing checks and issues with database initialization to ensure proper setup and functionality.
-
-**Documentation**
-- docs(README): Add `Build from Source` and `Testing` sections to the README.md for better guidance on building and testing the project.
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### 🎃 October 31st 🎃, 2026 - b3.1-0403
+## November 8th, 2026 - b3.1-0404
 
-**Refactoring**
-- ref(ingest): Updated type `PROCESS_STANZA` to `INGEST_STANZA` for better clarity and consistency with the ingestion process.
+### Changes
+- refactor(query): Renamed `CreateQuery` to `ExecuteQuery` for better clarity and consistency with its functionality.
+- refactor(bootstrap): Updated default `Database` configuration path to `/database/event-product-parser.db`.
+- refactor(bootstrap): Updated routes for external source downloads (`/files/atmosx/...`).
 
-**Features**
-- feat(cap): Added `GetPolygonGeojson` to the `CommonAlertingProtocolParsing` class to allow for the retrieval of polygon data in GeoJSON format.
-- feat(hash): Added `GetHash` (SHA-256) utility function to generate a hash from a given input string, with optional salt parameter.
-- feat(types): Updated TYPE_EVENT components to include `polygon_hash` and `event_hash` for better tracking and identification of events and their associated polygons.
+### Bug Fixes
+- fix(initialize-database): Fixed pathing checks and database initialization issues to ensure proper setup and functionality.
 
-------------------------------------------------------------------------------------------------------------------------
+### Documentation
+- docs(README): Added `Build from Source` and `Testing` sections to `README.md` for better guidance on building and testing the project.
 
-### October 29th, 2026 - b3.1-0402
-
-**Refactoring**
-- ref(parser): Separated ingestion and parsing into two separate directories. (`Products` & `Parsing`).
-- ref(stanza): Renamed `ProcessStanza.ts` -> `IngestStanza.ts` and moved to `Manager` directory.
-- ref(awips): Renamed `GetAwipsType` -> `GetStanzaType`
-- ref(exports): Updated exports to have a dedicate `exports.ts` file which is imported within the main entry point of the project.
-- ref(exports): Created a directory for all export related functions `@Components.Exports` -> `src/components/exports`.
-- ref(deploy): Updated XMPP Deployment `onStanza` to no longer handle `Ignored` stanzas.
-- ref(deploy): Removed await for `CreateStanza` and `IngestStanza` in `onStanza`
-
-**Features**
-- feat(exports): Exported parsing classes for use in other projects.
-- feat(exports): Added `GetArchivedProducts` which retrieves archives from `iastate.edu` using PIL and a specified limit.
-- feat(exports): Added `ConstructProduct` which allows for manual event creation of products. (Supports CAP v1.2 and Text Products)
-- feat(exports): Added parsing classes to the exports for use in other projects. (ValidTimeEventCodeParsing, TextProductParsing, GeographicalCodeParsing, CommonAlertingProtocolParsing)
-- feat(strings): Added API strings such as `NWS_EVENTS` and `ARCHIVED_PRODUCTS`.
-- feat(strings): Added `NOT_INITIALIZED` string for database not initialized error message.
-- feat(types): `TYPE_STANZA_COMPILED` no longer contained `Ignored` bool for stanza processing.
-
-**Documentation**
-- feat(docs): Add `AGENTS.md` file to provide instructions to **NOT** use AI agents on this codebase. That includes scraping, indexing, and code generation. This is to protect the intellectual property of the project and to ensure that the codebase is not misused or misrepresented.
-- feat(docs): Include `testing` directory and `npm` scripts for running tests with the exports.
-- feat(docs): Added dependencies section to the documentation. (README.md)
-- chore(LICENSE): Fixed LICENSE section in the documentation.
-- chore(LICENSE): Enforce license restrictions on AI use.
-
-**Packages**
-- chore(xml2js): Enforce `0.6.2` version of `xml2js` to avoid breaking changes in future versions.
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### October 26th, 2026 - b3.1-0401
+## 🎃 October 31st 🎃, 2026 - b3.1-0403
 
-**Refactoring**
-- ref(types): Refactored all types and corrected pathing for imports.
-- ref(parsing): Refactored types and interfaces for parsing classes.
-- ref(products): Changed file name `CAPProduct` -> `CommonAlertingProtocolProduct`.
-- ref(products): Changed file name `VTECProduct` -> `ValidTimeProduct`.
+### Changes
+- refactor(ingest): Renamed type `PROCESS_STANZA` to `INGEST_STANZA` for better clarity and consistency with the ingestion process.
 
-**Features**
-- feat(ConstructClassTimer): Added a `ConstructClassTimer` utility to allow for monitoring of class construction times for performance testing, optimization, and debugging.
+### Features
+- feat(cap): Added `GetPolygonGeojson` to `CommonAlertingProtocolParsing` to retrieve polygon data in GeoJSON format.
+- feat(hash): Added `GetHash` (SHA-256) utility function to generate a hash from an input string with an optional salt parameter.
+- feat(types): Updated `TYPE_EVENT` components to include `polygon_hash` and `event_hash` for event and polygon tracking.
 
-**Packages**
-- chore(xml2js): Enforce `0.6.2` version of `xml2js` to avoid breaking changes in future versions.
 
 ------------------------------------------------------------------------------------------------------------------------
 
-### October 25th, 2026 - b3.1-04
+## October 29th, 2026 - b3.1-0402
 
-**Refactoring**
-- ref(parsing): Refactored all parsing into classes to allow for better testing and maintainability.
+### Changes
+- refactor(parser): Separated ingestion and parsing into two separate directories (`Products` & `Parsing`).
+- refactor(stanza): Renamed `ProcessStanza.ts` to `IngestStanza.ts` and moved it to the `Manager` directory.
+- refactor(awips): Renamed `GetAwipsType` to `GetStanzaType`.
+- refactor(types): Removed `Ignored` boolean from `TYPE_STANZA_COMPILED` for stanza processing.
+- refactor(deploy): Updated XMPP Deployment `onStanza` to no longer handle `Ignored` stanzas.
 
-**Features**
-- feat(enhanced): Snow Squall Warning events now have a `snowsquall_threat` parameter that can be used to determine if the event is `OBSERVED` or `RADAR INDICATED`. This will allow for better filtering of events in the system.
+### Features
+- feat(exports): Exported parsing classes (`ValidTimeEventCodeParsing`, `TextProductParsing`, `GeographicalCodeParsing`, `CommonAlertingProtocolParsing`) for use in other projects.
+- feat(exports): Added `GetArchivedProducts` to retrieve archives from [Iowa State University (iastate.edu)](http://iastate.edu "Iowa State University") using PIL and a specified limit.
+- feat(exports): Added `ConstructProduct` to allow manual event creation of products (supports CAP v1.2 and text products).
+- feat(strings): Added API strings (`NWS_EVENTS`, `ARCHIVED_PRODUCTS`) and `NOT_INITIALIZED` error message for uninitialized databases.
+
+### Refactoring
+- refactor(exports): Consolidated exports into a dedicated `exports.ts` file imported at the project entry point and organized export functions under `@Components.Exports` (`src/components/exports`).
+- refactor(deploy): Removed `await` for `CreateStanza` and `IngestStanza` in `onStanza`.
+
+### Packages & Documentation
+- chore(xml2js): Pinned `xml2js` to version `0.6.2` to avoid Changes in future versions.
+- docs(AGENTS): Added `AGENTS.md` to prohibit AI agents from scraping, indexing, or generating code on this codebase to protect intellectual property.
+- docs(README): Added `testing` directory, `npm` test scripts for exports, and a dependencies section to `README.md`.
+- docs(LICENSE): Fixed `LICENSE` section in documentation and enforced license restrictions on AI use.
+
+
+------------------------------------------------------------------------------------------------------------------------
+
+## October 26th, 2026 - b3.1-0401
+
+### Changes
+- refactor(products): Renamed `CAPProduct` to `CommonAlertingProtocolProduct` and `VTECProduct` to `ValidTimeProduct`.
+
+### Features
+- feat(ConstructClassTimer): Added `ConstructClassTimer` utility to monitor class construction times for performance testing, optimization, and debugging.
+
+### Refactoring
+- refactor(types): Refactored all types and corrected import paths.
+- refactor(parsing): Refactored types and interfaces for parsing classes.
+
+### Packages
+- chore(xml2js): Pinned `xml2js` to version `0.6.2` to avoid Changes in future versions.
+
+
+------------------------------------------------------------------------------------------------------------------------
+
+## October 25th, 2026 - b3.1-04
+
+### Changes
+- refactor(parsing): Refactored all parsing logic into classes to improve testing and maintainability.
+
+### Features
+- feat(enhanced): Added `snowsquall_threat` parameter (`OBSERVED` or `RADAR INDICATED`) to Snow Squall Warning events for improved event filtering.

@@ -14,8 +14,8 @@
 */
 
 import { Bootstrap } from "@bootstrap"
-import { Logger } from "@utilities/logger"
 import { GetBase64 } from "@utilities/get-base64"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface CREATE_HTTP_OPTIONS { 
     Destination: string
@@ -31,13 +31,14 @@ interface CREATE_HTTP_OPTIONS {
 }
 
 interface CREATE_HTTP_RESPONSE {
-    Error: boolean
+    ErrorOccured: boolean
     StatusCode: number
     Body: string
 }
 
 export const CreateFetchRequest = async ({Destination, Headers, Timeout, Authentication, Method, Body, Form}: CREATE_HTTP_OPTIONS): Promise<CREATE_HTTP_RESPONSE> => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`CreateFetchRequest:${Destination}`);
+
     const cOptions: RequestInit = {
         method: Method ?? `GET`,
         headers: Headers ?? {
@@ -68,13 +69,14 @@ export const CreateFetchRequest = async ({Destination, Headers, Timeout, Authent
     try {
         const cResponse = await fetch(Destination, cOptions);
         const cBodyText = await cResponse.text();
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateFetchRequest ${Destination} (${cResponse.status})` })
-        if (!cResponse.ok) { 
-            return { Error: true, StatusCode: cResponse.status, Body: cBodyText };
+        _.message = `CreateFetchRequest:${Destination} - Response: ${cResponse.status} - ${cResponse.statusText}`;
+        if (!cResponse.ok) {
+            return { ErrorOccured: true, StatusCode: cResponse.status, Body: cBodyText };
         }
-        return { Error: false, StatusCode: cResponse.status, Body: cBodyText };
+        return { ErrorOccured: false, StatusCode: cResponse.status, Body: cBodyText };
     } catch (error) {
-        return { Error: true, StatusCode: 0, Body: `${error}` };
+        _.message = `CreateFetchRequest:${Destination} - Error: ${error}`;
+        return { ErrorOccured: true, StatusCode: 0, Body: `${error}` };
     }
 }
     

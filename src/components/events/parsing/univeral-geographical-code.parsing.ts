@@ -21,8 +21,8 @@ import { Bootstrap } from "@bootstrap";
 import { ConstructClassTimer } from "@utilities/construct-class-timer";
 import { ExecuteQuery } from "@database/execute-query";
 import { GetUnionedPolygon } from "@geometry/get-unioned-polygon";
-
-import { createHash } from "node:crypto";
+import { GetSha256 } from "@utilities/get-sha256";
+import { deserialize } from 'node:v8';
 
 interface GET_OPTIONS { 
     Message?: string 
@@ -59,15 +59,15 @@ interface GET_LOCATION_METADATA_RESPONSE {
 type TYPE_ROW = { ID: string, Location: string, Geometry: string }
 
 export class GeographicalCodeParsing { 
-    private pMessage: string;
+    private message: string;
 
     public constructor({ Message }: GET_OPTIONS) {
-        this.pMessage = Message;
+        this.message = Message;
         return this;
     }
 
     @ConstructClassTimer
-    public GetReferences({ Message = this.pMessage }: GET_OPTIONS): TYPE_UGC | null {
+    public GetReferences({ Message = this.message }: GET_OPTIONS): TYPE_UGC | null {
         if (!Message) return null;
         const cExpires = this.GetExpiry({ Message });
         const cHeader = this.GetHeader({ Message });
@@ -85,20 +85,13 @@ export class GeographicalCodeParsing {
     public GetZoneLocations({ Zones }: GET_ZONES_OPTIONS): string[] | null {
         const cUnique = Array.from(new Set(Zones));
         const cDiscoveredZones: string[] = [];
-        const cMissingZones: string[] = [];
-        for (const cZone of cUnique) {
-            const cCached = this.GetCachedZone({ Zone: cZone, Location: [] })
-            if (cCached) { cCached.forEach((lLocation) => cDiscoveredZones.push(lLocation)) } 
-            if (!cCached) { cMissingZones.push(cZone); }
-        }
-        if (cMissingZones.length > 0) { 
+        if (cUnique.length > 0) { 
             const cRows = ExecuteQuery({
-                Query: ENUM_STRINGS.DB_STRINGS.QUERIES.LOCATION_LOOKUP.replace(/%s/, cMissingZones.map(() => `?`).join(`,`)),
-                Parameters: cMissingZones
+                Query: ENUM_STRINGS.DB_STRINGS.QUERIES.LOCATION_LOOKUP.replace(/%s/, cUnique.map(() => `?`).join(`,`)),
+                Parameters: cUnique
             }) as TYPE_ROW[];
             cRows.forEach((cRow) => {
                 cDiscoveredZones.push(cRow.Location); 
-                this.SetCachedZone({ Zone: cRow.ID, Location: [cRow.Location] });
             });
         }
         return Array.from(new Set(cDiscoveredZones));
@@ -136,7 +129,7 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetHeader({ Message = this.pMessage }: GET_OPTIONS): string | null {
+    public GetHeader({ Message = this.message }: GET_OPTIONS): string | null {
         const cStart = Message.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT1);
         const cSub = Message.substring(cStart);
         const cEnd = cSub.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT2);
@@ -147,7 +140,7 @@ export class GeographicalCodeParsing {
     }
 
     @ConstructClassTimer
-    public GetExpiry({ Message = this.pMessage }: GET_OPTIONS): Date | null {
+    public GetExpiry({ Message = this.message }: GET_OPTIONS): Date | null {
         const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT3);
         if (!cRegex) return null;
         const [, cExpiry] = cRegex;
@@ -161,6 +154,33 @@ export class GeographicalCodeParsing {
 
     @ConstructClassTimer
     public GetPolygon({ Zones, Union }: GET_POLYGON_OPTIONS): GeoJSON.MultiPolygon | GeoJSON.Polygon | null {
+        let cPolygons: number[][][][] = [];
+
+        const cUniqueZones = [...new Set(Zones.map(z => z.trim()))].filter(z => z !== 'XX000');
+        const cPlaceholders = cUniqueZones.map(() => `?`).join(`,`);
+        
+        const cQuery = ExecuteQuery({
+            Query: ENUM_STRINGS.DB_STRINGS.QUERIES.ZONE_LOOKUP.replace(/%s/, cPlaceholders),
+            Parameters: cUniqueZones
+        }) as TYPE_ROW[];
+
+        for (const cRow of cQuery) {
+            const { Geometry } = cRow;
+            const cJSON = deserialize(Buffer.from(Geometry, 'base64')) as GeoJSON.Polygon | GeoJSON.MultiPolygon;
+            const { type, coordinates } = cJSON;
+            if (type == `Polygon`) { cPolygons.push(coordinates); }
+            if (type == `MultiPolygon`) { cPolygons.push(...coordinates); }
+        }
+        if (cPolygons.length == 0) return null;
+        if (Union) { 
+            return GetUnionedPolygon({ Polygons: cPolygons });
+        } else { 
+            return { type: `MultiPolygon`, coordinates: cPolygons };
+        }
+    }
+
+    @ConstructClassTimer
+    public GetPolygon2({ Zones, Union }: GET_POLYGON_OPTIONS): GeoJSON.MultiPolygon | GeoJSON.Polygon | null {
         const cPolygons: number[][][][] = [];
         const cGeometryHashes: Set<string> = new Set();
         const cUnique = [...new Set(Zones.map(z => z.trim()))]
@@ -173,7 +193,7 @@ export class GeographicalCodeParsing {
         for (const cRow of cRows) {
             const { Geometry } = cRow;
             if (!Geometry) continue;
-            const cHash = createHash(`Sha256`).update(Geometry).digest(`hex`);
+            const cHash = GetSha256({ Input: Geometry });
             if (cGeometryHashes.has(cHash)) continue;
             cGeometryHashes.add(cHash);
             const cGetometry = JSON.parse(Geometry);
@@ -213,19 +233,5 @@ export class GeographicalCodeParsing {
                 ?.filter(Boolean) ?? []
             )]
         }
-    }
-
-    public SetCachedZone({ Zone, Location }: CACHED_ZONE_OPTIONS): void {
-        const { Zones } = Bootstrap.CacheControl.Manager;
-        if (Zones.size >= 5000) { 
-            const cFirstKey = Zones.keys().next().value;
-            Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
-        }
-        Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
-    }
-
-    public GetCachedZone({ Zone }: CACHED_ZONE_OPTIONS): string[] { 
-        const { Zones } = Bootstrap.CacheControl.Manager;
-        return Zones.get(Zone)
     }
 }

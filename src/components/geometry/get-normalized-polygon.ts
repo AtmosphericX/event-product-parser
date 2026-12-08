@@ -13,11 +13,15 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer";
+
 interface GET_NORMALIZED_POLYGON_OPTIONS { 
     Geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
 }
 
 export const GetNormalizedPolygon = ({ Geometry }: GET_NORMALIZED_POLYGON_OPTIONS): GeoJSON.Polygon | GeoJSON.MultiPolygon  => {
+    using _ = new DebugTimer(`GetNormalizedPolygon`);
+    
     const cReverseRing = (lRing: number[][]) => { return lRing.slice().reverse() };
     if (Geometry.type === `Polygon`) { 
         return { 

@@ -17,12 +17,15 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
+import { DebugTimer } from "@classes/debug-timer"
 
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import sqlite3 from "better-sqlite3"
 
 export const InitializeDatabase = async (): Promise<void> => {
+    using _ = new DebugTimer(`InitializeDatabase`);
+    
     const { Database } = Bootstrap.Settings;
     if (!existsSync(Database)) { 
         mkdirSync(dirname(Database), { recursive: true });

@@ -29,6 +29,7 @@ import { GetEventTags } from "@product-building/get-event-tags"
 import { GetStormMotion } from "@product-building/get-storm-motion"
 import { GetEventOffice } from "@product-building/get-event-office"
 import { GetBase64 } from "@utilities/get-base64"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_PROPERTIES_OPTIONS {
     Message: string
@@ -40,6 +41,8 @@ interface GET_EVENT_PROPERTIES_OPTIONS {
 }
     
 export const GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyValues }: GET_EVENT_PROPERTIES_OPTIONS): TYPE_PROPERTIES => {
+    using _ = new DebugTimer(`GetEventProperties`);
+    
     const cTextProductParsing = new TextProductParsing({ Message });
     const cGeoParser = new GeographicalCodeParsing({ Message });
     const cCapParser = new CommonAlertingProtocolParsing({});

@@ -13,19 +13,26 @@
 
 */
 
+import { ENUM_STRINGS } from "@enums/strings.enum"
+
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
-import { IngestStanza } from "@product-managers/ingest-stanza"
+import { DebugTimer } from "@classes/debug-timer"
 
 export const GetCachedStanzas = async (): Promise<void> => {
-    const dbgTickA = performance.now();
-    const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
-    const { Enabled, MaxStartupStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl;
-    if (!Enabled) return;
-    const cStanzas = await Bootstrap.Workers.IngestCachedStanzaWorker.run({ MaxStartupStanzas: MaxStartupStanzas })
-    EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run(cStanzas)
-            : IngestStanza({ Stanza: cStanzas });
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] ServedCachedProducts` })
+    using _ = new DebugTimer(`GetCachedStanzas`);
+
+    const { Nodes } = Bootstrap.CacheControl.Manager;
+    const { Settings } = Bootstrap;
+
+    const { Enabled, MaxStartupStanzas } = Settings.WeatherWireServiceSettings.CacheControl;
+
+    if (!Enabled || MaxStartupStanzas <= 0) { return } 
+
+    Logger({ Message: ENUM_STRINGS.CALLBACKS.CACHE_STARTING.replace(/%d/g, String(MaxStartupStanzas)) })
+    const cStanzas = await Bootstrap.Workers.IngestCachedStanzaWorker.run({ MaxStartupStanzas: MaxStartupStanzas, Settings })
+    Bootstrap.Workers.IngestStanzaWorker.run({ Stanza: cStanzas, Settings, Nodes }) 
+    Logger({ Message: ENUM_STRINGS.CALLBACKS.CACHE_COMPLETE })
 }
 
 

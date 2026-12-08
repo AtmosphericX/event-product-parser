@@ -24,8 +24,11 @@ import { GetEventProperties } from "@product-building/get-event-properties"
 import { GetEventTheme } from "@product-building/get-event-theme"
 import { GetEventTracking } from "@product-building/get-event-tracking"
 import { GetEventHeader } from "@product-building/get-event-header"
+import { DebugTimer } from "@classes/debug-timer"
 
 export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_EVENT[]> => {
+    using _ = new DebugTimer(`IngestValidTimeEventProduct`);
+    
     let lProducts: TYPE_EVENT[] = [];
 
     const cGeoParser = new GeographicalCodeParsing({ });

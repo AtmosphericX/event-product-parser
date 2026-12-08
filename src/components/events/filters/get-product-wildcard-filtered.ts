@@ -19,12 +19,15 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { GetWildcard } from "@utilities/get-wildcard"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_PRODUCT_WILDCARD_FILTERS_OPTIONS {
     Product: TYPE_EVENT
 }
 
 export const GetProductWildcardFiltered = ({ Product }: GET_PRODUCT_WILDCARD_FILTERS_OPTIONS): boolean  => {
+    using _ = new DebugTimer(`GetProductWildcardFiltered`);
+    
     const { GlobalSettings } = Bootstrap.Settings;
     const { ListeningProducts, ListeningOffice, ListeningUGC, ListeningStates, 
         IgnoredOffice, IgnoredUGC, IgnoredStates, TestProducts, ExpiredProducts } = GlobalSettings.AlertFiltering;

@@ -13,6 +13,8 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_DISTANCE_FROM_OPTIONS {
     CoordinatesA: {
         Latitude: number
@@ -26,6 +28,8 @@ interface GET_DISTANCE_FROM_OPTIONS {
 }
 
 export const GetDistanceFrom = ({ CoordinatesA, CoordinatesB, Units }: GET_DISTANCE_FROM_OPTIONS): number | null => {
+    using _ = new DebugTimer(`GetDistanceFrom`);
+    
     const { Latitude: LatA, Longitude: LonA } = CoordinatesA
     const { Latitude: LatB, Longitude: LonB } = CoordinatesB
     const cRadius = Units === 'kilometers' ? 6371 : 3958.8;

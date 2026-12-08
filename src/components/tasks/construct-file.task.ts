@@ -13,6 +13,8 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer";
+
 import { mkdir, appendFile, writeFile } from "fs/promises"
 
 interface CONSTRUCT_FILE_OPTIONS { 
@@ -23,6 +25,8 @@ interface CONSTRUCT_FILE_OPTIONS {
 }
 
 export const ConstructFile = async ({ Context, Directory, File, isWriting = true }: CONSTRUCT_FILE_OPTIONS): Promise<string> => {
+    using _ = new DebugTimer(`ConstructFile:${File}`);
+    
     const cFormatString = isWriting ? Context : `${Context}${"\n".repeat(5)}`;
     const cDirectoryPath = Directory ? `${Directory}/${File}` : File;
 

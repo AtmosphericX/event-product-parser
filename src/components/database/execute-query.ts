@@ -17,6 +17,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface EXECUTE_QUERY_OPTIONS { 
     Query: string
@@ -24,6 +25,8 @@ interface EXECUTE_QUERY_OPTIONS {
 }
 
 export const ExecuteQuery = ({ Query, Parameters }: EXECUTE_QUERY_OPTIONS): any => {
+    using _ = new DebugTimer(`ExecuteQuery:${Query}`);
+    
     try { 
         if (!Bootstrap?.Database) {
             Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });

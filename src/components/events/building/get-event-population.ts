@@ -18,6 +18,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_POPULATION_OPTIONS {
     Geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
@@ -29,6 +30,8 @@ interface GET_EVENT_POPULATION_RESPONSE {
 }
 
 export const GetEventPopulation = ({ Geometry }: GET_EVENT_POPULATION_OPTIONS): GET_EVENT_POPULATION_RESPONSE => {
+    using _ = new DebugTimer(`GetEventPopulation`);
+    
     const callPoints = (cCoordinates: unknown): void => {
         if (!Array.isArray(cCoordinates)) return;
         if (typeof cCoordinates[0] === `number` && typeof cCoordinates[1] === `number`) {

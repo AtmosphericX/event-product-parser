@@ -19,7 +19,7 @@ import type { TYPE_VTEC } from "types/valid-time-event.type"
 
 export type TYPE_EVENT = {
     type?: string
-    geometry?: GeoJSON.Geometry | null
+    geometry?: GeoJSON.Polygon | GeoJSON.MultiPolygon | null
     properties: {
         event?: string
         parent?: string
@@ -51,10 +51,11 @@ export type TYPE_EVENT = {
                 nearest?: [number, number]
                 miles?: number | null
                 kilometers?: number | null
-                proximity?: boolean
+                inside?: boolean
+                max_distance?: number | null
             }[]
             filtered?: boolean
-            updated?: number
+            updated?: Date
         }
         history?: {
             message?: string

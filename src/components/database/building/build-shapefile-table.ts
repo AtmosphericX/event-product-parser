@@ -19,11 +19,13 @@ import { ENUM_SHAPEFILES } from "@enum-maps/online-shapefiles.enum"
 import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
 import { Logger } from "@utilities/logger"
+import { DebugTimer } from "@classes/debug-timer"
 
 import { existsSync, mkdirSync, writeFileSync, unlinkSync, rm } from "node:fs"
 import { resolve, extname} from "node:path"
 import { loadAsync } from "jszip"
 import { read } from "shapefile"
+import { serialize } from 'node:v8';
 
 type TYPE_COUNT_RESULT = { count: number };
 type TYPE_SHAPEFILE_RESPONSE = { 
@@ -46,7 +48,7 @@ type TYPE_SHAPEFILE_RESPONSE = {
 }
 
 export const BuildShapefilesTable = async (): Promise<void> => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`BuildShapefilesTable`);
 
     const { Database } = Bootstrap
     const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.SHAPEFILE })[0] as TYPE_COUNT_RESULT;
@@ -54,11 +56,12 @@ export const BuildShapefilesTable = async (): Promise<void> => {
     if (count == 0) { 
         const cDirectory = `tmp-${Math.random().toString(36).substring(2, 15)}`;
         for (const cShapefile of ENUM_SHAPEFILES) { 
-            const dbgTickB = performance.now();
-            const cResponse = await fetch(cShapefile.Link);
-            const cBuffer = await cResponse.arrayBuffer();
-            const cArchive = await loadAsync(cBuffer);
-            Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] Downloaded shapefile ${cShapefile.Name}` })
+            const cArchive = await (async (): Promise<{files: Record<string, any>}> => {
+                using _2 = new DebugTimer(`BuildShapefilesTable:Download:${cShapefile.Name}`);
+                const cResponse = await fetch(cShapefile.Link);
+                const cBuffer = await cResponse.arrayBuffer();
+                return await loadAsync(cBuffer);
+            })()
             if (!existsSync(cDirectory)) {
                 mkdirSync(cDirectory, { recursive: true });
             }
@@ -78,41 +81,40 @@ export const BuildShapefilesTable = async (): Promise<void> => {
                     .replace(/%d/g, String(features.length)) 
             })
 
-            const dbgTickC = performance.now();
-            const callTransaction = Database.transaction((lEntries: TYPE_SHAPEFILE_RESPONSE[]) => {
-                for (const cEntry of lEntries) { 
-                    const { properties, geometry } = cEntry
-                    const { STATE, ST, FULLSTAID, FIPS, COUNTYNAME, 
-                            WFO, CITY, NAME, RFC_NAME, RFC_CITY, SITE_ID, 
-                            ID, ZONE } = properties
-                    let lFinal: string, lLocation: string;
-                    if (FIPS) {
-                        lFinal = `${STATE}${cShapefile.Type}${FIPS.substring(2)}`;
-                        lLocation = `${COUNTYNAME}, ${STATE}`;
-                    } else if (FULLSTAID) {
-                        lFinal = `${ST}${cShapefile.Type}${WFO}`;
-                        lLocation = `${CITY}, ${STATE}`;
-                    } else if (STATE) { 
-                        lFinal = `${STATE}${cShapefile.Type}${ZONE ?? SITE_ID}`;
-                        lLocation = `${NAME ?? `${RFC_NAME} ${RFC_CITY}`}, ${STATE}`;
-                    } else { 
-                        lFinal = ID ?? WFO
-                        lLocation = NAME
+            await (async (): Promise<void> => {
+                using _3 = new DebugTimer(`BuildShapefilesTable:Import:${cShapefile.Name}`);
+                const callTransaction = Database.transaction((lEntries: TYPE_SHAPEFILE_RESPONSE[]) => {
+                    for (const cEntry of lEntries) { 
+                        const { properties, geometry } = cEntry
+                        const { STATE, ST, FULLSTAID, FIPS, COUNTYNAME, 
+                                WFO, CITY, NAME, RFC_NAME, RFC_CITY, SITE_ID, 
+                                ID, ZONE } = properties
+                        let lFinal: string, lLocation: string;
+                        if (FIPS) {
+                            lFinal = `${STATE}${cShapefile.Type}${FIPS.substring(2)}`;
+                            lLocation = `${COUNTYNAME}, ${STATE}`;
+                        } else if (FULLSTAID) {
+                            lFinal = `${ST}${cShapefile.Type}${WFO}`;
+                            lLocation = `${CITY}, ${STATE}`;
+                        } else if (STATE) { 
+                            lFinal = `${STATE}${cShapefile.Type}${ZONE ?? SITE_ID}`;
+                            lLocation = `${NAME ?? `${RFC_NAME} ${RFC_CITY}`}, ${STATE}`;
+                        } else { 
+                            lFinal = ID ?? WFO
+                            lLocation = NAME
+                        }
+                        ExecuteQuery({
+                            Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.SHAPEFILE,
+                            Parameters: [lFinal, lLocation, `${cShapefile.Name}_${cShapefile.Type}`, serialize(geometry)]
+                        })
                     }
-                    ExecuteQuery({
-                        Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.SHAPEFILE,
-                        Parameters: [lFinal, lLocation, `${cShapefile.Name}_${cShapefile.Type}`, JSON.stringify(geometry)]
-                    })
-                }
-            })
-            unlinkSync(`${cFilePath}.shp`)
-            unlinkSync(`${cFilePath}.dbf`)
-            callTransaction(features)
-            Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickC) * 100) / 100).toFixed(1)}ms] Shapefile ${cShapefile.Name} population` })
+                })
+                unlinkSync(`${cFilePath}.shp`)
+                unlinkSync(`${cFilePath}.dbf`)
+                callTransaction(features)
+            })()
         }
         rm(cDirectory, { recursive: true, force: true }, (err) => {})
-        
-        Logger({Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildShapefilesTable` })
     }  
 }
 

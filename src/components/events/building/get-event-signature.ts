@@ -20,11 +20,15 @@ import { ENUM_TEST_MESSAGES } from "@enum-types/test-messages.enum"
 import { ENUM_VTEC_TYPES } from "@enum-valid-time-event/types.enum"
 import { ENUM_HAIL } from "@enum-parsing/hail-severity-enum"
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_EVENT_SIGNATURE_OPTIONS {
     Product: TYPE_EVENT
 }
 
 export const GetEventSignature = ({ Product }: GET_EVENT_SIGNATURE_OPTIONS): TYPE_EVENT => {
+    using _ = new DebugTimer(`GetEventSignature`);
+    
     const { properties } = Product;
     const { description, status, expires, parameters, components } = properties;
     const { hail_size } = parameters;

@@ -19,6 +19,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 import { Bootstrap } from "@bootstrap"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
 import { Logger } from "@utilities/logger"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface CONSTRUCT_NOTIFICATION_OPTIONS { 
     Product: TYPE_EVENT
@@ -27,6 +28,8 @@ interface CONSTRUCT_NOTIFICATION_OPTIONS {
 }
 
 export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUCT_NOTIFICATION_OPTIONS): Promise<void> => {
+    using _ = new DebugTimer(`ConstructNotification:${Topic}`);
+    
     const { NTFY } = Bootstrap.Settings.Integrations;
     const { MediaDirectories, Credentials, DefaultServer, Enabled } = NTFY;
     const { Username, Password } = Credentials;
@@ -41,7 +44,7 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
     const cFileStructure = `${event}_${components?.tracking}`;
     const cGeneratedImages = MediaDirectories.Graphics ? { link: `${MediaDirectories.Graphics}/${cFileStructure}.png` } : undefined;
     const cSPCGraphics = attachments?.find(lAttachment => lAttachment.name.includes(`Image: `))
-    const cNodeNames = tracking?.nodes?.map(lNode => lNode.proximity && lNode.id ? String(lNode.id) : null).filter(Boolean);
+    const cNodeNames = tracking?.nodes?.map(lNode => lNode.inside && lNode.id ? String(lNode.id) : null).filter(Boolean);
     const cTopics = [Product ? `GLOBAL` : null, Topic, ...(tracking?.filtered ? [`${Topic}-LOCAL`, ...cNodeNames.map(lNodeName => `${Topic}-LOCAL-${lNodeName.toUpperCase().replace(/\s+/g, "_")}`)] : [])].filter(Boolean);
     
     const cActions = [
@@ -78,7 +81,7 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
     const cAuthentication = Username && Password ? { Username, Password } : null;
     
     const cCallPush = async (lTopic: string) => {
-        const { Error, StatusCode } = await CreateFetchRequest({
+        const { ErrorOccured, StatusCode } = await CreateFetchRequest({
             Destination: `${DefaultServer.replace(/\/$/, "")}/${lTopic}`,
             Timeout: 5e3,
             Method: `POST`,
@@ -86,7 +89,7 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
             Body: Message,
             ...(cAuthentication && { Authentication: cAuthentication })
         })
-        if (Error) { 
+        if (ErrorOccured) { 
             Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.NTFY_FAILED.replace(/%s/g, lTopic).replace(/%d/g, String(StatusCode)) })
         }
     }

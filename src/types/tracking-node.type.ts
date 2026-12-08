@@ -15,15 +15,13 @@
 
 export type TYPE_NODE = {
     type: string
-    geometry: {
-        type: string
-        coordinates: number[]
-    }
+    geometry: GeoJSON.Point
     properties: {
         identifier: string
         city?: string
         county?: string
         state?: string
         population?: number
+        max_distance?: number
     }
 }

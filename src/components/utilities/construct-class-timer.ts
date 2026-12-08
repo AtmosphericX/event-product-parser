@@ -24,6 +24,8 @@ export function ConstructClassTimer<This, Args extends unknown[], Result>(
         const cStart = performance.now();
         try {
             return Target.apply(this, args);
+        } catch (error) {
+            throw error;
         } finally {
             const dbgTickA = performance.now() - cStart;
             const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings

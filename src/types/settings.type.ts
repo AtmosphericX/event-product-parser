@@ -21,13 +21,13 @@ export type TYPE_SETTINGS = {
     Timezone: TYPE_TIMEZONES
     Database: string
     DeveloperSettings: {
-        EnableWorkers: boolean
         ConsoleMessages: boolean
         DisableEvents: boolean
         DebugSettings: {
             DebugConsole: boolean
             DebugMessages: boolean
             DebugWorkerThreads: boolean
+            DebugFilter: string[]
             DebugArguments: boolean
             DebugMinimumTime: number
         }
@@ -79,9 +79,9 @@ export type TYPE_SETTINGS = {
         CityPopulationAttachments: boolean
         Nodes: { 
             AlertNodeTTL: number
-            NodeMaxDistance: number
             DefinedNodes: {
                 Name: string
+                MaxDistance?: number
                 Coordinates: {
                     Latitude: number
                     Longitude: number

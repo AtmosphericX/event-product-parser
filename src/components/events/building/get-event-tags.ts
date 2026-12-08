@@ -15,11 +15,15 @@
 
 import { ENUM_TAGS } from "@enum-post-processing/tags.enum"
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_EVENT_TAGS_OPTIONS {
     Message: string
 }
 
 export const GetEventTags = ({ Message }: GET_EVENT_TAGS_OPTIONS): string[] => {
+    using _ = new DebugTimer(`GetEventTags`);
+
     return [...new Set(Object.values(ENUM_TAGS)
         .flat()
         .filter(({ Match }) => Match.test(Message))

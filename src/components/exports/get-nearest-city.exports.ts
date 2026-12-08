@@ -17,6 +17,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { GetDistanceFrom } from "@exports/get-distance-from.exports"
 import { ExecuteQuery } from "@database/execute-query"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_NEAREST_CITY_OPTIONS {
     Coordinates: {
@@ -38,6 +39,8 @@ interface GET_NEAREST_CITY_RESPONSE {
 }
 
 export const GetNearestCity = ({ Coordinates, Radius }: GET_NEAREST_CITY_OPTIONS): GET_NEAREST_CITY_RESPONSE | null => {
+    using _ = new DebugTimer(`ManageTrackingNode`);
+    
     const { Latitude, Longitude } = Coordinates
     const cScaleLatMildes = Radius / 69.0;
     const cScaleLonMoiles = Radius / (69.0 * Math.cos(Latitude * (Math.PI / 180)));

@@ -53,16 +53,16 @@ type TYPE_POINT = { lat: number; lon: number };
 type TYPE_POLYGON = number[][];
 
 export class TextProductParsing { 
-    private pMessage: string;
+    private message: string;
     private ENUM_END_MARKERS: string[] = ['&&', 'LAT...'];
 
     public constructor({ Message }: GET_OPTIONS) { 
-        this.pMessage = Message;
+        this.message = Message;
         return this;
     }
 
     @ConstructClassTimer
-    public GetTextReference({ Message = this.pMessage, Grep, Append, Exclude}: GET_TEXT_REFERENCES_OPTIONS): string {
+    public GetTextReference({ Message = this.message, Grep, Append, Exclude}: GET_TEXT_REFERENCES_OPTIONS): string {
         const cSplitter = Message.split(`\n`);
         for (const cLine of cSplitter) { 
             const cFind = Grep.find((s: string) => cLine.includes(s));
@@ -80,7 +80,7 @@ export class TextProductParsing {
     }
 
     @ConstructClassTimer
-    public GetPolygon({ Message = this.pMessage }: GET_OPTIONS): TYPE_POLYGON {
+    public GetPolygon({ Message = this.message }: GET_OPTIONS): TYPE_POLYGON {
         const cCoordinates: TYPE_POLYGON = [];
         const cPoints: TYPE_POINT[] = [];
         const cMatch = Message.match(ENUM_REGULAR_EXPRESSIONS.POLYGON_INDEX);
@@ -128,7 +128,7 @@ export class TextProductParsing {
     }
 
     @ConstructClassTimer
-    public GetDescription({ Message = this.pMessage, Handle}: GET_POLYGON_OPTIONS): string | null {
+    public GetDescription({ Message = this.message, Handle}: GET_POLYGON_OPTIONS): string | null {
         const cMessage = Message;
         if (cMessage == "" || cMessage == null) return `This product did not contain a valid description. Please check the product for more information`;
         const cDates = Array.from(Message.matchAll(ENUM_REGULAR_EXPRESSIONS.DATE));
@@ -179,7 +179,7 @@ export class TextProductParsing {
     }
 
     @ConstructClassTimer
-    public GetExpiry({ Message = this.pMessage }: GET_OPTIONS): Date | null {
+    public GetExpiry({ Message = this.message }: GET_OPTIONS): Date | null {
         const cMatch = Message.match(ENUM_REGULAR_EXPRESSIONS.TEXT_EXPIRY);
         if (!cMatch) return null;
         const [, cExpiry] = cMatch;
@@ -192,7 +192,7 @@ export class TextProductParsing {
     }
 
     @ConstructClassTimer
-    public GetTextProductEvent({ Message = this.pMessage, Stanza, Issuance, Expiration }: GET_TEXT_PRODUCT_EVENT_OPTIONS): GET_TEXT_PRODUCT_EVENT_RESPONSE {
+    public GetTextProductEvent({ Message = this.message, Stanza, Issuance, Expiration }: GET_TEXT_PRODUCT_EVENT_OPTIONS): GET_TEXT_PRODUCT_EVENT_RESPONSE {
         const { StanzaInformation } = Stanza
         const { ID, Product, Discovered } = StanzaInformation;
         const { Label, Statement } = ENUM_REGEX_EVENTS[ID]

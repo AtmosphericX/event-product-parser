@@ -17,6 +17,8 @@ import type { TYPE_ATTRIBUTES } from "types/attributes.type"
 import type { TYPE_VTEC } from "types/valid-time-event.type"
 import { ENUM_FORECAST_OFFICES } from "@enum-maps/forecast-offices.enum"
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_EVENT_OFFICE_OPTIONS {
     Attributes?: TYPE_ATTRIBUTES
     WMO: string
@@ -29,6 +31,8 @@ interface GET_EVENT_OFFICE_RESPONSE {
 }
 
 export const GetEventOffice = ({ Attributes, WMO, VTEC }: GET_EVENT_OFFICE_OPTIONS): GET_EVENT_OFFICE_RESPONSE => {
+    using _ = new DebugTimer(`GetEventOffice`);
+    
     const cOffice = VTEC != null ? VTEC?.Tracking?.split(`.`)[0] : Attributes?.cccc ?? (WMO != null ?  (Array.isArray(WMO) ? WMO?.[0] : WMO) : null)
     const cName = ENUM_FORECAST_OFFICES?.[cOffice] ?? null;
     return { office: cOffice, name: cName };

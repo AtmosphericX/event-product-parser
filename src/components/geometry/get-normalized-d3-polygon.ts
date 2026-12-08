@@ -13,6 +13,8 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer";
+
 import { geoArea } from "d3-geo";
 
 interface GET_NORMALIZED_D3_POLYGON_OPTIONS { 
@@ -20,6 +22,8 @@ interface GET_NORMALIZED_D3_POLYGON_OPTIONS {
 }
 
 export const GetNormalizedD3Polygon = ({ Geometry }: GET_NORMALIZED_D3_POLYGON_OPTIONS): GeoJSON.Polygon | GeoJSON.MultiPolygon  => {
+    using _ = new DebugTimer(`GetNormalizedD3Polygon`);
+    
     const cArea = geoArea(Geometry);
     if (cArea > 2 * Math.PI) {
         if (Geometry.type === `Polygon`) {

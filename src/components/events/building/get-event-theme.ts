@@ -15,12 +15,15 @@
 
 import { Bootstrap } from "@bootstrap"
 import { GetWildcard } from "@utilities/get-wildcard"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_THEME_OPTIONS {
     Event: string
 }
 
 export const GetEventTheme = ({ Event }: GET_EVENT_THEME_OPTIONS): string => {
+    using _ = new DebugTimer(`GetEventTheme`);
+
     const { Themes } = Bootstrap.Settings.GlobalSettings;
     return Themes.find(lTheme => GetWildcard({Wildcards: [lTheme.Event], Reference: Event}))?.RGB ?? `rgb(56, 72, 88)`
 }

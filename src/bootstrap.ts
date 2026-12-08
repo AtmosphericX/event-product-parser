@@ -13,10 +13,12 @@
 
 */
 
-import { TYPE_SETTINGS } from "types/settings.type"
-import { TYPE_NODE } from "types/tracking-node.type"
-import { TYPE_EVENT } from "types/product.type"
+import type { TYPE_SETTINGS } from "types/settings.type"
+import type { TYPE_CACHE } from "types/cache.type"
+import type { TYPE_NODE } from "types/tracking-node.type"
+import type { TYPE_EVENT } from "types/product.type"
 import { ENUM_THEMES } from "@enum-post-processing/themes.enum"
+
 import { client } from "@xmpp/client"
 import { Database } from "better-sqlite3"
 import { EventEmitter } from "node:events"
@@ -24,7 +26,7 @@ import { join } from "node:path"
 import { Piscina } from "piscina"
 
 export const Bootstrap = {
-    Version: `b3.1-0407 (Phase II)`,
+    Version: `b3.1-0408`,
     ServiceReady: false,
     ServiceMigration: true,
     Listener: new EventEmitter(),
@@ -33,7 +35,8 @@ export const Bootstrap = {
     Database: null as Database | null,
     Workers: {
         IngestStanzaWorker: null as unknown as Piscina,
-        IngestCachedStanzaWorker: null as unknown as Piscina
+        IngestCachedStanzaWorker: null as unknown as Piscina,
+        NodeTrackingWorker: null as unknown as Piscina
     },
     Colors: {
         Red: `\x1b[31m`, Green: `\x1b[32m`, Yellow: `\x1b[33m`,
@@ -51,7 +54,8 @@ export const Bootstrap = {
         },
         Manager: {
             Nodes: {type: `FeatureCollection`, features: [] as TYPE_NODE[]},
-            Cache: [] as TYPE_EVENT[],
+            StanzaProductsCache: [] as TYPE_EVENT[],
+            ProductCache: [] as TYPE_CACHE[],
             Zones: new Map<string, string[]>()
         }
     },
@@ -59,13 +63,13 @@ export const Bootstrap = {
         Timezone: `UTC`,
         Database: join(process.cwd(), `database/event-product-parser.db`),
         DeveloperSettings: {
-            EnableWorkers: true,
             ConsoleMessages: true,
             DisableEvents: false,
             DebugSettings: {
                 DebugConsole: false,
                 DebugMessages: false,
                 DebugWorkerThreads: false,
+                DebugFilter: [],
                 DebugArguments: false,
                 DebugMinimumTime: 10.0,
             },
@@ -117,7 +121,6 @@ export const Bootstrap = {
             CityPopulationAttachments: true,
             Nodes: {
                 AlertNodeTTL: 60,
-                NodeMaxDistance: 100,
                 DefinedNodes: [],
             },
             AlertFiltering: {

@@ -28,22 +28,22 @@ interface GET_PROPERTY_VALUES_OPTIONS {
 }
 
 export class CommonAlertingProtocolParsing { 
-    private pMessage: string;
+    private message: string;
 
     public constructor({ Message }: GET_OPTIONS) {
-        this.pMessage = Message;
+        this.message = Message;
         return this;
     }
 
     @ConstructClassTimer
-    public async GetXML2JSON ({ Message = this.pMessage }: GET_OPTIONS): Promise<unknown> { 
+    public async GetXML2JSON ({ Message = this.message }: GET_OPTIONS): Promise<unknown> { 
         const cParser =  new Parser({ explicitArray: false, mergeAttrs: false, trim: true });
         const cPromise = await cParser.parseStringPromise(Message);
         return cPromise;
     }
 
     @ConstructClassTimer
-    public GetFilteredMessage({ Message = this.pMessage }: GET_OPTIONS): string {
+    public GetFilteredMessage({ Message = this.message }: GET_OPTIONS): string {
         const cXMLIndex = Message.indexOf(`<?xml version="1.0"`);
         const cXMLLastIndex = Message.lastIndexOf(`>`);
         const cFilter = Message.substring(cXMLIndex, cXMLLastIndex + 1);

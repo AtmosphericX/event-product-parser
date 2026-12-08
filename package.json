@@ -30,7 +30,7 @@
 	],
 	"exports": {
 		".": "./dist/index.cjs",
-    	"./*": "./dist/*"
+		"./*": "./dist/*"
 	},
 	"keywords": [
 		"NWWS",
@@ -50,6 +50,7 @@
 	"homepage": "https://github.com/AtmosphericX/event-product-parser#readme",
 	"dependencies": {
 		"@atmosx/event-product-parser": "link:",
+		"@turf/turf": "7.4.0",
 		"@types/xml2js": "0.4.14",
 		"@xmpp/client": "0.14.0",
 		"better-sqlite3": "12.9.0",

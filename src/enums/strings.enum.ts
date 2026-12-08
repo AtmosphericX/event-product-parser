@@ -36,6 +36,8 @@ type TYPE_STRINGS = {
         TRACKING_NODE_DELETED: string
         TRACKING_NODE_UPDATED: string
         TRACKING_NODE_ADDED: string
+        CACHE_STARTING: string
+        CACHE_COMPLETE: string
     }
     TASKS: {
         NFTY_NOT_ENABLED: string
@@ -85,6 +87,7 @@ type TYPE_STRINGS = {
             BROADCASTIFY: string
             CONUS: string
             STANZA: string
+            PRODUCT: string
         }
         EXISTS: {
             STANZA: string
@@ -113,6 +116,9 @@ type TYPE_STRINGS = {
             ZONE_LOOKUP: string
             LOCATION_LOOKUP: string
             BROADCASTIFY_LOOKUP: string
+            GET_ALL_ACTIVE_EVENTS: string
+            LOOKUP_TRACKING_BY_PRODUCT: string
+            LOOKUP_TRACKING_BY_HASH: string
         }
     }
 }
@@ -135,6 +141,8 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
     CALLBACKS: {
         SETTINGS_INVALID_KEY: `This configuration '%s' ${Bootstrap.Colors.Red}DOES NOT${Bootstrap.Colors.Reset} exist. Please check the documentation for valid configuration options.`,
         HTTP_REQUEST_FAILED: `HTTP Request Failed`,
+        CACHE_STARTING: `Retrieved %d cached stanzas from the database.`,
+        CACHE_COMPLETE: `Ingestion of cached stanzas complete.`,
         TRACKING_NODE_DELETED: `Tracking node with the identifier '%s' has been deleted.`,
         TRACKING_NODE_UPDATED: `Tracking node with the identifier '%s' has been updated. (%d)`,
         TRACKING_NODE_ADDED: `Tracking node with the identifier '%s' has been added. (%d)`
@@ -177,7 +185,7 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
             POPULATION: `CREATE TABLE IF NOT EXISTS Population (ID TEXT PRIMARY KEY, Name TEXT, State TEXT, County TEXT, Population TEXT, Latitude REAL NOT NULL, Longitude REAL NOT NULL)`,
             BROADCASTIFY: `CREATE TABLE IF NOT EXISTS BroadcastifyFeeds (State TEXT, County TEXT, Feed TEXT, Type TEXT, Link TEXT)`,
             STANZA: `CREATE TABLE IF NOT EXISTS Stanzas (ID INTEGER PRIMARY KEY AUTOINCREMENT, Product TEXT, Issuance TEXT, Stanza TEXT)`,
-            ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
+            ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Zones TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
             ACTIVE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_ACTIVE_EVENTS_TRACKING ON Active (Tracking)`,
             SHAPEFILE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_SHAPEFILES_ID ON Shapefiles (ID)`
         },
@@ -187,6 +195,7 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
             CONUS: `INSERT INTO Conus (ID, Type, State, Name, Geometry) VALUES (?, ?, ?, ?, ?)`,
             BROADCASTIFY: `INSERT INTO BroadcastifyFeeds (State, County, Feed, Type, Link) VALUES (?, ?, ?, ?, ?)`,
             STANZA: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`,
+            PRODUCT: `INSERT INTO Active (Tracking, Event, GeoJSON, Geometry, Zones, Hashes, Issued, Expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         },
         EXISTS: {
             STANZA: `SELECT name FROM sqlite_master WHERE type='table' AND name='Stanzas';`,
@@ -214,7 +223,10 @@ export const ENUM_STRINGS: TYPE_STRINGS = {
             NEAREST_CITY_LOOKUP_2: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
             ZONE_LOOKUP: `SELECT Geometry FROM Shapefiles WHERE ID IN (%s)`,
             LOCATION_LOOKUP: `SELECT ID, Location FROM Shapefiles WHERE ID IN (%s)`,
-            BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`
+            BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`,
+            GET_ALL_ACTIVE_EVENTS: `SELECT * FROM Active`,
+            LOOKUP_TRACKING_BY_PRODUCT: `SELECT * FROM Active WHERE Tracking = ?`,
+            LOOKUP_TRACKING_BY_HASH: `SELECT * FROM Active WHERE Tracking = ? AND Hashes LIKE ?`
         }
     }
 }

@@ -21,12 +21,12 @@ import { BuildShapefilesTable } from "@database-building/build-shapefile-table"
 import { BuildPopulationTable } from "@database-building/build-population-table"
 import { BuildConusTable } from "@database-building/build-conus-table"
 import { BuildBroadcastifyTable } from "@database-building/build-broadcastify-table"
+import { DebugTimer } from "@classes/debug-timer"
 
 type TYPE_DATABASE_CREATE = { name: string }[];
 
 export const CreatePopulatedDatabase = async (): Promise<void> => {
-    const dbgTickA = performance.now();
-
+    using _ = new DebugTimer(`CreatePopulatedDatabase`);
     const { DB_STRINGS } = ENUM_STRINGS;
     const [stanzas, shapefiles, conus, population, active, feeds] = await Promise.all([
         await ExecuteQuery({ Query: DB_STRINGS.EXISTS.STANZA }) as TYPE_DATABASE_CREATE,
@@ -63,7 +63,6 @@ export const CreatePopulatedDatabase = async (): Promise<void> => {
 
     if (cMissingTables) {
         Logger({ Message: ENUM_STRINGS.DATABASE.BUILD_COMPLETE });
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreatePopulatedDatabase` })
     }
 }
 

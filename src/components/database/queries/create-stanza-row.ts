@@ -19,19 +19,22 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { ExecuteQuery } from "@database/execute-query"
+import { DebugTimer } from "@classes/debug-timer"
 
 type TYPE_COUNT_RESULT = { count: number };
 interface CREATE_STANZA_OPTIONS {
     Stanza: TYPE_STANZA_COMPILED
 }
 
-export const CreateStanzaRow = ({ Stanza }: CREATE_STANZA_OPTIONS): void => {
-    const dbgTickA = performance.now();
+export const CreateStanzaRow = ({ Stanza }: CREATE_STANZA_OPTIONS): void => { 
+    using _ = new DebugTimer(`CreateStanzaRow`);
     
     const { MaxStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl
     const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.STANZA })[0] as TYPE_COUNT_RESULT;
     const { Product } = Stanza.StanzaInformation;
     const { issue } = Stanza.Attributes;
+
+    _.message = `CreateStanzaRow: x${count} | ${Product} | ${issue}`;
 
     ExecuteQuery({ 
         Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.STANZA,
@@ -44,7 +47,5 @@ export const CreateStanzaRow = ({ Stanza }: CREATE_STANZA_OPTIONS): void => {
             Parameters: [count - MaxStanzas]
         })
     }
-
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] CreateStanzaRow ${Product} (#${count + 1})` })
 }
 

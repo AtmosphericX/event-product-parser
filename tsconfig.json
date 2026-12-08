@@ -14,11 +14,13 @@
 		"noImplicitAny": true,
 		"paths": {
 			"@utilities/*": ["./src/components/utilities/*"],
+			"@listeners/*": ["./src/listeners/*"],
 			"@classes/*": ["./src/components/classes/*"],
 			"@geometry/*": ["./src/components/geometry/*"],
 			"@database/*": ["./src/components/database/*"],
 			"@database-building/*": ["./src/components/database/building/*"],
 			"@database-queries/*": ["./src/components/database/queries/*"],
+			"@database-products/*": ["./src/components/database/products/*"],
 			"@products/*": ["./src/components/events/products/*"],
 			"@product-building/*": ["./src/components/events/building/*"],
 			"@product-managers/*": ["./src/components/events/managers/*"],

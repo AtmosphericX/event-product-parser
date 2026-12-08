@@ -18,8 +18,11 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger";
+import { DebugTimer } from "@classes/debug-timer"
 
 export const SetSettings = (settings: TYPE_SETTINGS): TYPE_SETTINGS => {
+    using _ = new DebugTimer(`SetSettings`);
+    
     const callAssign = (TargetConfiguration: Record<string, unknown>, SourceConfiguration: Record<string, unknown>): void => {
         for (const cKey in SourceConfiguration) {
             const cSetting = cKey as keyof typeof TargetConfiguration;

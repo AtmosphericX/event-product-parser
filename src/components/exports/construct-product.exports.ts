@@ -18,7 +18,7 @@ import { ENUM_REGULAR_EXPRESSIONS } from "@enums/regex.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { GetStanzaType } from "@product-building/get-stanza-type"
-import { IngestStanza } from "@product-managers/ingest-stanza"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface CONSTRUCT_PRODUCT {
     Message: string
@@ -28,7 +28,11 @@ interface CONSTRUCT_PRODUCT {
 }
 
 export const ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL = `XX`, Attributes}: CONSTRUCT_PRODUCT): void => {
-    const { EnableWorkers } = Bootstrap.Settings.DeveloperSettings;
+    using _ = new DebugTimer(`ConstructProduct:${Tracking}:${PIL}`);
+    
+    const { Nodes } = Bootstrap.CacheControl.Manager;
+    const { Settings } = Bootstrap;
+
     const [ cOffice, ___, __, cID ] = Tracking.split(`.`);
     const cCAPSignature = Message.includes(`<?xml`) && Message.includes(`<areaDesc>`);
     const cVTECSignature = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) != null;
@@ -47,10 +51,14 @@ export const ConstructProduct = ({ Message, Tracking = `ATMSX.XX.XX.XXXX`, PIL =
 
     if (!Product) return null;
 
-    EnableWorkers ? Bootstrap.Workers.IngestStanzaWorker.run({ 
-        Message: Message,
-        Attributes: cAttributes,
-        Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
-        StanzaInformation: { LegacyAWIPS, Product, ID, Discovered: Discovered }
-    }) : IngestStanza({ Stanza: { Message, Attributes: cAttributes, Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true }, StanzaInformation: { LegacyAWIPS, Product, ID, Discovered: Discovered } } });
+    Bootstrap.Workers.IngestStanzaWorker.run({ 
+        Stanza: {
+            Message: Message,
+            Attributes: cAttributes,
+            Metadata: { CAP: cCAPSignature, VTEC: cVTECSignature, UGC: cUGCSignature, Wire: true },
+            StanzaInformation: { LegacyAWIPS, Product, ID, Discovered: Discovered }
+        }, 
+        Settings,
+        Nodes 
+    });
 }

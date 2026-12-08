@@ -16,6 +16,8 @@
 import type { TYPE_ATTRIBUTES } from "types/attributes.type"
 import { ENUM_LEGACY_AWIPS } from "@enum-parsing/legacy-awips.enum"
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_STANZA_TYPE_OPTIONS { 
     Attributes: TYPE_ATTRIBUTES
 }
@@ -28,6 +30,8 @@ interface GET_STANZA_TYPE_RESPONSE {
 }
 
 export const GetStanzaType = ({ Attributes }: GET_STANZA_TYPE_OPTIONS): GET_STANZA_TYPE_RESPONSE => {
+    using _ = new DebugTimer(`GetStanzaType`);
+    
     if (!Attributes.awipsid) { 
         return {
             LegacyAWIPS: Attributes.awipsid, 

@@ -13,7 +13,11 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer"
+
 export const GetCleanGeoJSON = <T extends Record<string, unknown>>(GeoJSON: T): T => {
+    using _ = new DebugTimer(`GetCleanGeoJSON`);
+    
     for (const cKey of Object.keys(GeoJSON)) {
         const cValue = GeoJSON[cKey];
         if (cValue === null || cValue === undefined) {

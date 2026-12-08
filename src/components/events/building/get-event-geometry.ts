@@ -18,6 +18,7 @@ import type { TYPE_EVENT } from "types/product.type"
 import { Bootstrap } from "@bootstrap"
 import { GeographicalCodeParsing } from "@product-parsers/univeral-geographical-code.parsing"
 import { GetBase64 } from "@utilities/get-base64"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_GEOMETRY_OPTIONS {
     Product: TYPE_EVENT,
@@ -25,6 +26,8 @@ interface GET_EVENT_GEOMETRY_OPTIONS {
 }
 
 export const GetEventGeometry = ({ Product, Union = false }: GET_EVENT_GEOMETRY_OPTIONS): GeoJSON.Polygon | GeoJSON.MultiPolygon | null => {
+    using _ = new DebugTimer(`GetEventGeometry`);
+    
     const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
     const { properties } = Product;
     const { polygon_hash, zones } = properties?.geography;

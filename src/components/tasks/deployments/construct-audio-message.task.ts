@@ -18,8 +18,9 @@ import { ENUM_AUDIO_GENERATION_STRINGS, ENUM_AUDIO_GENERATION_HOURS } from "@enu
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
+import { ConstructClassTimer } from "@utilities/construct-class-timer";
 
-import { join, dirname } from "node:path"
+import { join } from "node:path"
 import { platform } from "node:os"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs"
@@ -31,61 +32,62 @@ interface CONSTRUCT_AUDIO_MESSAGE_OPTIONS {
 }
 
 export class ConstructAudioMessage { 
-    private pSetFilename: string;
-    private pSetHeader: string;
-    private pBufferTTS: Buffer;
-    private pSampleRate: number;
-    private pBufferRadio: Int16Array;
-    private pBufferComplete: (Int16Array | null)[];
-    private pPlatform: string = platform();
+    private filename: string;
+    private header: string;
+    private buffer_tts: Buffer;
+    private sample_rate: number;
+    private buffer_radio: Int16Array;
+    private buffer_complete: (Int16Array | null)[];
+    private platform: string = platform();
 
+    @ConstructClassTimer
     public async Construct({ Message, Header, File }: CONSTRUCT_AUDIO_MESSAGE_OPTIONS): Promise<void> { 
         const { Audio, AudioGeneration } = Bootstrap.Settings.GlobalSettings.Generation;
         const { Toneout, SampleRate } = AudioGeneration;
 
-        this.pSetFilename = File
+        this.filename = File
             .replace(/[\\:*?"<>|]/g, "_")
             .replace(/\s+/g, " ")
             .trim();
-        this.pSetHeader = Header
+        this.header = Header
             .replace(/[\\:*?"<>|]/g, "_")
             .replace(/\s+/g, " ")
             .trim();
 
         if (!existsSync(Audio)) mkdirSync(Audio, { recursive: true });
 
-        const cTempTTS = join(Audio, `${this.pSetFilename}.tts.wav`);
-        const cOutputAudio = join(Audio, `${this.pSetFilename}.wav`);
+        const cTempTTS = join(Audio, `${this.filename}.tts.wav`);
+        const cOutputAudio = join(Audio, `${this.filename}.wav`);
 
-        if (this.pPlatform === `darwin`) {
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) })
+        if (this.platform === `darwin`) {
+            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.platform) })
             return;
         }
 
         await this.GenerateTextToSpeech(this.GetCleanMessageOutput(Message), cTempTTS);
         if (!existsSync(cTempTTS)) return;
 
-        this.pBufferTTS = readFileSync(cTempTTS);
-        this.pSampleRate = SampleRate;
+        this.buffer_tts = readFileSync(cTempTTS);
+        this.sample_rate = SampleRate;
 
-        const cWavePCM16 = this.GetWavPCM16(this.pBufferTTS);
+        const cWavePCM16 = this.GetWavPCM16(this.buffer_tts);
         const cSamples = this.GetSampledPCM16(cWavePCM16.Samples, cWavePCM16.SampleRate);
         const sRadioEffect = this.SetRadioEffect(cSamples);
         const sToneoutBuffer = Toneout ? this.SetToneoutBuffer(Toneout, Audio) : null;
 
-        this.pBufferComplete = [
+        this.buffer_complete = [
             Toneout ? sToneoutBuffer : null,
-            this.SetHeader(this.pSetHeader, 3, 1.3, 0.5),
+            this.SetHeader(this.header, 3, 1.3, 0.5),
             new Int16Array(Math.floor(0.5 * 8000)),
             this.SetAttentionTone(8e3),
             new Int16Array(Math.floor(0.5 * 8000)),
             sRadioEffect,
             new Int16Array(Math.floor(0.5 * 8000)),
-            this.SetHeader(this.pSetHeader, 3, 0.8, 0.4),
+            this.SetHeader(this.header, 3, 0.8, 0.4),
             new Int16Array(Math.floor(0.5 * 8000))
         ];
 
-        const cBuffers = this.pBufferComplete.filter((lValue): lValue is Int16Array => lValue != null);
+        const cBuffers = this.buffer_complete.filter((lValue): lValue is Int16Array => lValue != null);
         const cSamplesMerged = new Int16Array(cBuffers.reduce((lTotal, lBuffer) => lTotal + lBuffer.length, 0));
         let lOffset = 0;
         for (const lBuffer of cBuffers) {
@@ -98,6 +100,7 @@ export class ConstructAudioMessage {
         unlinkSync(cTempTTS);
     }
 
+    @ConstructClassTimer
     private SetToneoutBuffer(Toneout: string, Directory: string): Int16Array {
         if (!existsSync(Toneout)) return null;
         let lBuffer = readFileSync(Toneout);
@@ -106,11 +109,12 @@ export class ConstructAudioMessage {
             Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_TONEOUT_NOT_SUPPORTED }) 
             return null;
         }
-        const cSamplesToneout = (lWav.SampleRate != this.pSampleRate) ? this.GetSampledPCM16(lWav.Samples, lWav.SampleRate) : lWav.Samples;
-        this.pBufferRadio = this.SetRadioEffect(cSamplesToneout);
-        return this.pBufferRadio;
+        const cSamplesToneout = (lWav.SampleRate != this.sample_rate) ? this.GetSampledPCM16(lWav.Samples, lWav.SampleRate) : lWav.Samples;
+        this.buffer_radio = this.SetRadioEffect(cSamplesToneout);
+        return this.buffer_radio;
     }
 
+    @ConstructClassTimer
     private SetNoise(Int16: Int16Array, NoiseLevel: number): Int16Array {
         const cFloat = this.GetPCMToFloat(Int16);
         let lPeak = 0;
@@ -120,16 +124,17 @@ export class ConstructAudioMessage {
         return this.GetFloatPCM16(cFloat);
     }
 
+    @ConstructClassTimer
     private SetAttentionTone(Milliseconds: number): Int16Array {
-        const cLength = Math.floor((Milliseconds / 1000) * this.pSampleRate);
+        const cLength = Math.floor((Milliseconds / 1000) * this.sample_rate);
         const cOutput = new Int16Array(cLength);
         const cF1 = 853;
         const cF2 = 960;
         const cTwoPi = Math.PI * 2;
         const cAmplitude = 0.1;
-        const cFadeLen = Math.floor(this.pSampleRate * 0.00); 
+        const cFadeLen = Math.floor(this.sample_rate * 0.00); 
         for (let i = 0; i < cLength; i++) {
-            const t = i / this.pSampleRate;
+            const t = i / this.sample_rate;
             const s = Math.sin(cTwoPi * cF1 * t) + Math.sin(cTwoPi * cF2 * t);
             let gain = 1;
             if (i < cFadeLen) gain = i / cFadeLen;
@@ -140,13 +145,14 @@ export class ConstructAudioMessage {
         return cOutput;
     }
 
+    @ConstructClassTimer
     private SetHeader(Header: string, Repeats: number, PreMarkSeconds: number = 0.3, GapSeconds: number = 0.1): Int16Array {
         const cBursts: Int16Array[] = [];
-        const cGap = new Int16Array(Math.floor(GapSeconds * this.pSampleRate));
+        const cGap = new Int16Array(Math.floor(GapSeconds * this.sample_rate));
         for (let i = 0; i < Repeats; i++) {
             const cBodyBits = this.SetAsciiToBits(Header);
             const body = this.SetASFK(cBodyBits);
-            const extendedBodyDuration = Math.round(PreMarkSeconds * this.pSampleRate);
+            const extendedBodyDuration = Math.round(PreMarkSeconds * this.sample_rate);
             const extendedBody = new Int16Array(extendedBodyDuration + cGap.length);
             for (let j = 0; j < extendedBodyDuration; j++) { 
                 extendedBody[j] = Math.round(body[j % body.length] * 0.2); 
@@ -164,6 +170,7 @@ export class ConstructAudioMessage {
         return cOutput;
     }
 
+    @ConstructClassTimer
     private SetASFK(Bits: number[]): Int16Array {
         const cBaud = 520.83;
         const cMarkFreq = 2083.3;
@@ -176,17 +183,17 @@ export class ConstructAudioMessage {
         for (let b = 0; b < Bits.length; b++) {
             const cBut = Bits[b];
             const cFrequency = cBut ? cMarkFreq : cSpaceFreq;
-            const cSamplesPerBit = this.pSampleRate / cBaud + lFrac;
+            const cSamplesPerBit = this.sample_rate / cBaud + lFrac;
             const n = Math.round(cSamplesPerBit);
             lFrac = cSamplesPerBit - n;
-            const cInc = cTwoPi * cFrequency / this.pSampleRate;
+            const cInc = cTwoPi * cFrequency / this.sample_rate;
             for (let i = 0; i < n; i++) {
                 cResult.push(Math.round(Math.sin(lPhase) * cAmplitude * 32767));
                 lPhase += cInc;
                 if (lPhase > cTwoPi) lPhase -= cTwoPi;
             }
         }
-        const cFadeSamples = Math.floor(this.pSampleRate * 0.002);
+        const cFadeSamples = Math.floor(this.sample_rate * 0.002);
         for (let i = 0; i < cFadeSamples; i++) {
             const gain = i / cFadeSamples;
             cResult[i] = Math.round(cResult[i] * gain);
@@ -195,6 +202,7 @@ export class ConstructAudioMessage {
         return Int16Array.from(cResult);
     }
 
+    @ConstructClassTimer
     private SetAsciiToBits(Message: string): number[] {
         const cBits = [];
         for (let i = 0; i < Message.length; i++) {
@@ -206,6 +214,7 @@ export class ConstructAudioMessage {
         return cBits;
     }
 
+    @ConstructClassTimer
     private GetWavPCM16(Buffer: Buffer): { Samples: Int16Array, NumChannels: number, BitsPerSample: number, SampleRate: number } | null {
         let lFMT, lData = null;
         let lChannels = 12;
@@ -234,9 +243,10 @@ export class ConstructAudioMessage {
         };
     }
 
+    @ConstructClassTimer
     private GetSampledPCM16(Int16: Int16Array, OriginalRate: number): Int16Array {
-        if (OriginalRate === this.pSampleRate) return Int16;
-        const cRatio = this.pSampleRate / OriginalRate;
+        if (OriginalRate === this.sample_rate) return Int16;
+        const cRatio = this.sample_rate / OriginalRate;
         const cOutputLength = Math.max(1, Math.round(Int16.length * cRatio));
         const cOutput = new Int16Array(cOutputLength);
         for (let i = 0; i < cOutputLength; i++) {
@@ -250,6 +260,7 @@ export class ConstructAudioMessage {
         return cOutput;
     }
 
+    @ConstructClassTimer
     private SetRadioEffect(Int16: Int16Array): Int16Array {
         let lHP = 0, lPrev = 0, lYLP = 0;
         const cGain = 2.0;
@@ -257,7 +268,7 @@ export class ConstructAudioMessage {
         const cHPCut = 3555;
         const cLPCut = 1600;
         const cFloat = this.GetPCMToFloat(Int16);
-        const cDT = 1 / this.pSampleRate;
+        const cDT = 1 / this.sample_rate;
         const cRCHP = 1 / (2 * Math.PI * cHPCut);
         const cAHP = cRCHP / (cRCHP + cDT);
         for (let i = 0; i < cFloat.length; i++) {
@@ -276,6 +287,7 @@ export class ConstructAudioMessage {
         return this.GetFloatPCM16(cFloat);
     }
 
+    @ConstructClassTimer
     private GetPCM16(Samples: Record<string, number>[], SampleRate: number): Buffer {
         let lOutput = 0;
         const cBytesPerSample = 2;
@@ -303,6 +315,7 @@ export class ConstructAudioMessage {
         return cBuffer;
     }
 
+    @ConstructClassTimer
     private GetFloatPCM16(Float32: Float32Array): Int16Array {
         const cOutput = new Int16Array(Float32.length);
         for (let i = 0; i < Float32.length; i++) {
@@ -312,18 +325,18 @@ export class ConstructAudioMessage {
         return cOutput;
     }
 
+    @ConstructClassTimer
     private GetPCMToFloat(Int16: Int16Array): Float32Array {
         const cOutput = new Float32Array(Int16.length);
         for (let i = 0; i < Int16.length; i++) cOutput[i] = Int16[i] / 32768;
         return cOutput;
     }
 
+    @ConstructClassTimer
     private async GenerateTextToSpeech(Message: string, OutputFile: string): Promise<void> {
         const cPS1 = require.resolve("@atmosx/event-product-parser/scripts/TextToSpeech.ps1");
         const cShell = require.resolve("@atmosx/event-product-parser/scripts/TextToSpeech.sh");
-
-
-        switch (this.pPlatform) {
+        switch (this.platform) {
             case `win32` : 
                 execFileSync("powershell", [ "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", cPS1, "-OutputPath", OutputFile], {
                     stdio: "inherit",
@@ -338,11 +351,12 @@ export class ConstructAudioMessage {
                 });
                 break;
             default: 
-                Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.pPlatform) });
+                Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.platform) });
                 break;
         }
     }
 
+    @ConstructClassTimer
     private GetCleanMessageOutput(Message: string): string { 
         const cCallClockMessage = (lMinute: number) =>  lMinute === 0 ? "" : lMinute < 10 ? `oh ${lMinute}` : `${lMinute}`;
         const cCallFMT = (lHour: number, lMinute: number, lAMPM: string) => `${ENUM_AUDIO_GENERATION_HOURS[lHour % 12]} ${cCallClockMessage(lMinute)} ${lAMPM}`;

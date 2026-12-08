@@ -15,6 +15,8 @@
 
 import { ENUM_EVENT_TYPES } from "@enum-post-processing/better-product-names.enum"
 
+import { DebugTimer } from "@classes/debug-timer"
+
 interface GET_UPGRADED_EVENT_NAME_OPTIONS {
     Product: string
     Description: string
@@ -24,6 +26,8 @@ interface GET_UPGRADED_EVENT_NAME_OPTIONS {
 }
     
 export const GetBestEventName = ({Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat}: GET_UPGRADED_EVENT_NAME_OPTIONS): string => {
+    using _ = new DebugTimer(`GetBestEventName:${DamageThreat}:${SnowSquallThreat}:${TornadoThreat}`);
+    
     const cHooks = ENUM_EVENT_TYPES[Product];
     if (!cHooks) return Product;
 

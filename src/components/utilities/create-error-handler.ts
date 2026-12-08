@@ -20,7 +20,7 @@ import { Logger } from "@utilities/logger"
 const ENUM_IGNORED_ERRORS: string[] = [
     'ETIMEDOUT', 'ECONNRESET', 'EHOSTUNREACH', 'ENOTFOUND', 'ECONNREFUSED', 
     'EPIPE', 'EADDRINUSE', 'EALREADY', 'EACCES', 'EAGAIN', 
-    'EHOSTDOWN', 'STARTTLS_FAILURE'
+    'EHOSTDOWN', 'STARTTLS_FAILURE', `worker exited with code: 0`
 ];
 
 export const CreateErrorHandler = (): void => {
@@ -33,9 +33,11 @@ export const CreateErrorHandler = (): void => {
             .filter((lLine) => lLine.includes('dist/') && /\.cjs:\d+:\d+/.test(lLine))
             .map((lLine) => lLine.replace(/\)?$/, ''));
         
-        if (ENUM_IGNORED_ERRORS.includes(cErrorCode)) {
+        if (ENUM_IGNORED_ERRORS.includes(cErrorCode) || ENUM_IGNORED_ERRORS.some((lError) => cMessage.includes(lError))) {
             return 
         }
+
+        console.log(`\n`.repeat(10));
         Logger({
             Type: `ERROR`,
             Message: `${ENUM_STRINGS.SERVICE.ERROR_OCCURED}\n\nTraces: ${cStackTraceLines.length > 0 ? cStackTraceLines.join(', ') : 'No stack trace available'}\n\n[${cErrorCode}]: ${cMessage}`

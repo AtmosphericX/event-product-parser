@@ -14,11 +14,14 @@
 */
 
 import { GetSha256 } from "@utilities/get-sha256"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_HEADER {
     Tracking: string
 }
 
 export const GetEventHeader = ({ Tracking }: GET_EVENT_HEADER): string => {
+    using _ = new DebugTimer(`GetEventHeader`);
+
     return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetSha256({ Input: Tracking })}-ATMSX`.toUpperCase()
 }

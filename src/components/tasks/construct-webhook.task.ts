@@ -19,6 +19,7 @@ import { ENUM_STRINGS } from "@enums/strings.enum"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
 import { Logger } from "@utilities/logger"
 import { SetTimeoutAction } from "@utilities/set-timeout-action"
+import { DebugTimer } from "@classes/debug-timer"
 
 import { readFile } from "fs/promises"
 
@@ -44,6 +45,8 @@ type TYPE_FIELDS = {
 }
 
 export const ConstructWebhook = async ({ Product, Webhook, Attachments }: CONSTRUCT_WEBHOOK_OPTIONS): Promise<void> => {
+    using _ = new DebugTimer(`ConstructNotification:${Webhook}`);
+    
     const { properties } = Product;
     const { event, status, components, attachments, status_parameters, description } = properties;
     const { expired } = status_parameters
@@ -113,14 +116,14 @@ export const ConstructWebhook = async ({ Product, Webhook, Attachments }: CONSTR
         embeds: [cCreateEmbed]
     }));
 
-    const { Error, StatusCode } = await CreateFetchRequest({
+    const { ErrorOccured, StatusCode } = await CreateFetchRequest({
         Destination: Webhook.URL,
         Timeout: 5e3,
         Method: `POST`,
         Body: cCreateForm
     });
 
-    if (Error) { 
+    if (ErrorOccured) { 
         Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.WEBHOOK_FAILED.replace(/%s/g, Webhook.URL).replace(/%d/g, String(StatusCode)) });
     }
 }

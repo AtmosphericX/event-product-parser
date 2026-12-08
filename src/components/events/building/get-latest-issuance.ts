@@ -13,7 +13,11 @@
 
 */
 
+import { DebugTimer } from "@classes/debug-timer";
+
 export const GetLatestIssuance = (): string => {
+    using _ = new DebugTimer(`GetLatestIssuance`);
+    
     const cTimestamp = new Date();
     const cCurrent = cTimestamp.getUTCHours() * 100 + cTimestamp.getUTCMinutes();
     const cEnums = [100, 600, 1300, 1630, 2000];

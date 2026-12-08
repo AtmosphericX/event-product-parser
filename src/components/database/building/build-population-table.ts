@@ -20,6 +20,7 @@ import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
 import { Logger } from "@utilities/logger"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
+import { DebugTimer } from "@classes/debug-timer"
 
 type TYPE_COUNT_RESULT = { count: number };
 type TYPE_CITY_ROW = {
@@ -33,7 +34,7 @@ type TYPE_CITY_ROW = {
 }
 
 export const BuildPopulationTable = async (): Promise<void> => {
-    const dbgTickA = performance.now();
+    using _ = new DebugTimer(`BuildPopulationTable`);
 
     const { Database, Settings } = Bootstrap;
     const { GIS } = Settings.Integrations;
@@ -45,7 +46,7 @@ export const BuildPopulationTable = async (): Promise<void> => {
             Timeout: 5e3,
         });
 
-        if (cResponse.Error) {
+        if (cResponse.ErrorOccured) {
             return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for population download (Status: ${cResponse.StatusCode})` })
         }
 
@@ -79,7 +80,6 @@ export const BuildPopulationTable = async (): Promise<void> => {
             }
         })
         callTransaction(cCityRows);
-        Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] BuildPopulationTable` })
     }  
 }
 

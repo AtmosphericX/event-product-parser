@@ -20,6 +20,7 @@ import { ENUM_STATES_FULL_NAMES } from "@enum-maps/us-states.enum"
 import { Bootstrap } from "@bootstrap"
 import { GetLatestIssuance } from "@product-building/get-latest-issuance"
 import { ExecuteQuery } from "@database/execute-query"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_ATTACHMENTS_OPTIONS {
     Product: string
@@ -45,6 +46,8 @@ const ENUM_DIRECTIONS: string[] = [`Northern`, `Southern`, `Eastern`, `Western`,
 const ENUM_BROADCASTIFY_TYPES: string[] = [`Other`, `Public Safety`]
     
 export const GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }: GET_EVENT_ATTACHMENTS_OPTIONS): GET_EVENT_ATTACHMENTS_RESPONSE[] => {
+    using _ = new DebugTimer(`GetEventAttachments`);
+    
     const { Broadcastify } = Bootstrap.Settings.Integrations
     const cAttachments: GET_EVENT_ATTACHMENTS_RESPONSE[] = [];
     const cIssuance = GetLatestIssuance();

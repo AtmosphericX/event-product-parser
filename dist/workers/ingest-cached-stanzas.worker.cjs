@@ -5,6 +5,10 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __knownSymbol = (name, symbol) => (symbol = Symbol[name]) ? symbol : /* @__PURE__ */ Symbol.for("Symbol." + name);
+var __typeError = (msg) => {
+  throw TypeError(msg);
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -26,6 +30,47 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+var __using = (stack, value, async) => {
+  if (value != null) {
+    if (typeof value !== "object" && typeof value !== "function") __typeError("Object expected");
+    var dispose, inner;
+    if (async) dispose = value[__knownSymbol("asyncDispose")];
+    if (dispose === void 0) {
+      dispose = value[__knownSymbol("dispose")];
+      if (async) inner = dispose;
+    }
+    if (typeof dispose !== "function") __typeError("Object not disposable");
+    if (inner) dispose = function() {
+      try {
+        inner.call(this);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
+    stack.push([async, dispose, value]);
+  } else if (async) {
+    stack.push([async]);
+  }
+  return value;
+};
+var __callDispose = (stack, error, hasError) => {
+  var E = typeof SuppressedError === "function" ? SuppressedError : function(e, s, m, _) {
+    return _ = Error(m), _.name = "SuppressedError", _.error = e, _.suppressed = s, _;
+  };
+  var fail = (e) => error = hasError ? new E(e, error, "An error was suppressed during disposal") : (hasError = true, e);
+  var next = (it) => {
+    while (it = stack.pop()) {
+      try {
+        var result = it[1] && it[1].call(it[2]);
+        if (it[0]) return Promise.resolve(result).then(next, (e) => (fail(e), next()));
+      } catch (e) {
+        fail(e);
+      }
+    }
+    if (hasError) throw error;
+  };
+  return next();
+};
 
 // src/workers/ingest-cached-stanzas.worker.ts
 var ingest_cached_stanzas_worker_exports = {};
@@ -88,7 +133,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0407 (Phase II)`,
+  Version: `b3.1-0408`,
   ServiceReady: false,
   ServiceMigration: true,
   Listener: new import_node_events.EventEmitter(),
@@ -97,7 +142,8 @@ var Bootstrap = {
   Database: null,
   Workers: {
     IngestStanzaWorker: null,
-    IngestCachedStanzaWorker: null
+    IngestCachedStanzaWorker: null,
+    NodeTrackingWorker: null
   },
   Colors: {
     Red: `\x1B[31m`,
@@ -123,7 +169,8 @@ var Bootstrap = {
     },
     Manager: {
       Nodes: { type: `FeatureCollection`, features: [] },
-      Cache: [],
+      StanzaProductsCache: [],
+      ProductCache: [],
       Zones: /* @__PURE__ */ new Map()
     }
   },
@@ -131,13 +178,13 @@ var Bootstrap = {
     Timezone: `UTC`,
     Database: (0, import_node_path.join)(process.cwd(), `database/event-product-parser.db`),
     DeveloperSettings: {
-      EnableWorkers: true,
       ConsoleMessages: true,
       DisableEvents: false,
       DebugSettings: {
         DebugConsole: false,
         DebugMessages: false,
         DebugWorkerThreads: false,
+        DebugFilter: [],
         DebugArguments: false,
         DebugMinimumTime: 10
       }
@@ -189,7 +236,6 @@ var Bootstrap = {
       CityPopulationAttachments: true,
       Nodes: {
         AlertNodeTTL: 60,
-        NodeMaxDistance: 100,
         DefinedNodes: []
       },
       AlertFiltering: {
@@ -250,6 +296,8 @@ var ENUM_STRINGS = {
   CALLBACKS: {
     SETTINGS_INVALID_KEY: `This configuration '%s' ${Bootstrap.Colors.Red}DOES NOT${Bootstrap.Colors.Reset} exist. Please check the documentation for valid configuration options.`,
     HTTP_REQUEST_FAILED: `HTTP Request Failed`,
+    CACHE_STARTING: `Retrieved %d cached stanzas from the database.`,
+    CACHE_COMPLETE: `Ingestion of cached stanzas complete.`,
     TRACKING_NODE_DELETED: `Tracking node with the identifier '%s' has been deleted.`,
     TRACKING_NODE_UPDATED: `Tracking node with the identifier '%s' has been updated. (%d)`,
     TRACKING_NODE_ADDED: `Tracking node with the identifier '%s' has been added. (%d)`
@@ -292,7 +340,7 @@ var ENUM_STRINGS = {
       POPULATION: `CREATE TABLE IF NOT EXISTS Population (ID TEXT PRIMARY KEY, Name TEXT, State TEXT, County TEXT, Population TEXT, Latitude REAL NOT NULL, Longitude REAL NOT NULL)`,
       BROADCASTIFY: `CREATE TABLE IF NOT EXISTS BroadcastifyFeeds (State TEXT, County TEXT, Feed TEXT, Type TEXT, Link TEXT)`,
       STANZA: `CREATE TABLE IF NOT EXISTS Stanzas (ID INTEGER PRIMARY KEY AUTOINCREMENT, Product TEXT, Issuance TEXT, Stanza TEXT)`,
-      ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
+      ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Zones TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
       ACTIVE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_ACTIVE_EVENTS_TRACKING ON Active (Tracking)`,
       SHAPEFILE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_SHAPEFILES_ID ON Shapefiles (ID)`
     },
@@ -301,7 +349,8 @@ var ENUM_STRINGS = {
       POPULATION: `INSERT INTO Population (ID, Name, State, County, Population, Latitude, Longitude) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       CONUS: `INSERT INTO Conus (ID, Type, State, Name, Geometry) VALUES (?, ?, ?, ?, ?)`,
       BROADCASTIFY: `INSERT INTO BroadcastifyFeeds (State, County, Feed, Type, Link) VALUES (?, ?, ?, ?, ?)`,
-      STANZA: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`
+      STANZA: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`,
+      PRODUCT: `INSERT INTO Active (Tracking, Event, GeoJSON, Geometry, Zones, Hashes, Issued, Expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     },
     EXISTS: {
       STANZA: `SELECT name FROM sqlite_master WHERE type='table' AND name='Stanzas';`,
@@ -329,7 +378,10 @@ var ENUM_STRINGS = {
       NEAREST_CITY_LOOKUP_2: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
       ZONE_LOOKUP: `SELECT Geometry FROM Shapefiles WHERE ID IN (%s)`,
       LOCATION_LOOKUP: `SELECT ID, Location FROM Shapefiles WHERE ID IN (%s)`,
-      BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`
+      BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`,
+      GET_ALL_ACTIVE_EVENTS: `SELECT * FROM Active`,
+      LOOKUP_TRACKING_BY_PRODUCT: `SELECT * FROM Active WHERE Tracking = ?`,
+      LOOKUP_TRACKING_BY_HASH: `SELECT * FROM Active WHERE Tracking = ? AND Hashes LIKE ?`
     }
   }
 };
@@ -360,6 +412,22 @@ var SetTimeoutAction = ({ Identifier, AddTime, Max, Interval, Expire }) => {
   return false;
 };
 
+// src/components/utilities/get-wildcard.ts
+var GetWildcard = ({ Wildcards, Reference }) => {
+  const cMatched = Wildcards.some((lPattern) => {
+    if (!lPattern) return false;
+    const cLowerP = lPattern.toLowerCase();
+    const cLowerS = Reference.toLowerCase();
+    if (cLowerP === "*" || cLowerP === cLowerS) return true;
+    if (cLowerP.includes("*")) {
+      const cRegex = "^" + cLowerP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$";
+      return new RegExp(cRegex).test(cLowerS);
+    }
+    return false;
+  });
+  return cMatched;
+};
+
 // src/components/utilities/logger.ts
 var import_worker_threads = require("worker_threads");
 var ENUM_LOGS_TYPES = {
@@ -369,36 +437,71 @@ var ENUM_LOGS_TYPES = {
 };
 var Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) => {
   const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
-  const { DebugMessages, DebugWorkerThreads, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+  const { DebugMessages, DebugWorkerThreads, DebugMinimumTime, DebugFilter } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
   const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
-  const cFullMessage = `[${cType.Title}] ${Message}`;
+  const cFullMessage = `${Message}`;
   const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
   const cEvent = Event ?? (cType.Debug ? `debug` : `log`);
   if (Limited) {
-    const cTimeout = SetTimeoutAction({ Identifier: `CE-${Event}`, AddTime: true, Max: 1, Interval: 1 });
+    const cTimeout = SetTimeoutAction({ Identifier: `Logger-${Event}`, AddTime: true, Max: 1, Interval: 1 });
     if (cTimeout) return;
   }
   if (!import_worker_threads.isMainThread) {
-    cType.Debug ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+    const cThreadName = process.env.WORKER_NAME ?? `worker:thread:0`;
+    cType.Debug ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message: `[${cThreadName}] ${Message}`, Event, Metadata, Limited, Hidden } }) : null;
     Hidden ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
     return;
   }
   if (DebugMessages && cType.Debug) {
-    const cDebugMatch = cCleanMessage.match(/^\[(\d+(?:\.\d+)?)ms\]/);
-    const cDebugWorkerTrhead = cCleanMessage.match(/^\[worker:thread\]/);
-    if (cDebugWorkerTrhead && !DebugWorkerThreads) {
+    const cDebugMatch = cCleanMessage.match(/\[(\d+(?:\.\d+)?)ms\]/);
+    const cDebugWorkerThread = cCleanMessage.match(/\[worker:thread(?:[:\]])/);
+    const cWhitelistedDebug = GetWildcard({ Reference: cCleanMessage, Wildcards: DebugFilter });
+    if (cDebugWorkerThread && !DebugWorkerThreads) {
       return;
     }
     if (cDebugMatch && parseFloat(cDebugMatch[1]) <= DebugMinimumTime) {
       return;
     }
-    console.log(cFullMessage);
+    if (!cWhitelistedDebug && DebugFilter.length > 0) {
+      return;
+    }
+    cDebugWorkerThread ? console.log(`[${cType.Title}] ${cFullMessage}`) : console.log(`[${cType.Title}] [main:thread] ${cFullMessage}`);
     return;
   }
   Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata });
   Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata });
   if (!cType.Debug && ConsoleMessages && !Hidden) {
-    console.log(cFullMessage);
+    const cTime = (/* @__PURE__ */ new Date()).toISOString().replace(`T`, ` `).replace(`Z`, ``);
+    console.log(`[${cTime}] [${cType.Title}] ${cFullMessage}`);
+  }
+};
+
+// src/components/classes/debug-timer.ts
+var DebugTimer = class _DebugTimer {
+  constructor(title = `Unknown Debug Timer`) {
+    this.tick = performance.now();
+    this.message = title;
+  }
+  async onDebuggingFinish() {
+    await Promise.resolve(
+      Logger({
+        Type: `DEBUG`,
+        Message: `[${(Math.round((performance.now() - this.tick) * 100) / 100).toFixed(1)}ms] ${this.message}`
+      })
+    );
+  }
+  [Symbol.dispose]() {
+    void this.onDebuggingFinish();
+  }
+  static wrap(Title, fn) {
+    return async (...args) => {
+      const cTimer = new _DebugTimer(Title);
+      try {
+        return await fn(...args);
+      } finally {
+        await cTimer.onDebuggingFinish();
+      }
+    };
   }
 };
 
@@ -407,33 +510,49 @@ var import_node_fs = require("node:fs");
 var import_node_path2 = require("node:path");
 var import_better_sqlite3 = __toESM(require("better-sqlite3"));
 var InitializeDatabase = async () => {
-  const { Database } = Bootstrap.Settings;
-  if (!(0, import_node_fs.existsSync)(Database)) {
-    (0, import_node_fs.mkdirSync)((0, import_node_path2.dirname)(Database), { recursive: true });
-    Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`InitializeDatabase`));
+    const { Database } = Bootstrap.Settings;
+    if (!(0, import_node_fs.existsSync)(Database)) {
+      (0, import_node_fs.mkdirSync)((0, import_node_path2.dirname)(Database), { recursive: true });
+      Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+    }
+    Bootstrap.Database = new import_better_sqlite3.default(Database);
+    Bootstrap.Database.pragma("journal_mode = WAL");
+    Bootstrap.Database.pragma("synchronous = NORMAL");
+    Bootstrap.Database.pragma("cache_size = -20000");
+    Bootstrap.Database.pragma("busy_timeout = 5000");
+    Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  Bootstrap.Database = new import_better_sqlite3.default(Database);
-  Bootstrap.Database.pragma("journal_mode = WAL");
-  Bootstrap.Database.pragma("synchronous = NORMAL");
-  Bootstrap.Database.pragma("cache_size = -20000");
-  Bootstrap.Database.pragma("busy_timeout = 5000");
-  Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
 };
 
 // src/components/database/execute-query.ts
 var ExecuteQuery = ({ Query, Parameters }) => {
+  var _stack = [];
   try {
-    if (!Bootstrap?.Database) {
-      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
-      return [];
-    }
-    const cParameters = Array.isArray(Parameters) ? Parameters : [];
-    const cStatement = Bootstrap?.Database?.prepare(Query);
-    return /^\s*select/i.test(Query) ? cStatement?.all(...cParameters) : cStatement?.run(...cParameters);
-  } catch (error) {
-    throw new Error(`${ENUM_STRINGS.DATABASE.QUERY_FAILED}: ${Query}
+    const _ = __using(_stack, new DebugTimer(`ExecuteQuery:${Query}`));
+    try {
+      if (!Bootstrap?.Database) {
+        Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
+        return [];
+      }
+      const cParameters = Array.isArray(Parameters) ? Parameters : [];
+      const cStatement = Bootstrap?.Database?.prepare(Query);
+      return /^\s*select/i.test(Query) ? cStatement?.all(...cParameters) : cStatement?.run(...cParameters);
+    } catch (error) {
+      throw new Error(`${ENUM_STRINGS.DATABASE.QUERY_FAILED}: ${Query}
 ${Parameters}
 Error: ${error}`);
+    }
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
 };
 
@@ -794,34 +913,54 @@ var ENUM_LEGACY_AWIPS = {
 
 // src/components/events/building/get-stanza-type.ts
 var GetStanzaType = ({ Attributes }) => {
-  if (!Attributes.awipsid) {
-    return {
-      LegacyAWIPS: Attributes.awipsid,
-      ID: Attributes.awipsid,
-      Product: null,
-      Discovered: false
-    };
-  }
-  for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
-    if (Attributes.awipsid.startsWith(cPrefix)) {
-      return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true };
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetStanzaType`));
+    if (!Attributes.awipsid) {
+      return {
+        LegacyAWIPS: Attributes.awipsid,
+        ID: Attributes.awipsid,
+        Product: null,
+        Discovered: false
+      };
     }
+    for (const [cPrefix, cName] of Object.entries(ENUM_LEGACY_AWIPS)) {
+      if (Attributes.awipsid.startsWith(cPrefix)) {
+        return { LegacyAWIPS: Attributes.awipsid, Product: cName, ID: cPrefix, Discovered: true };
+      }
+    }
+    return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return { LegacyAWIPS: Attributes.awipsid, Product: Attributes.awipsid, ID: Attributes.awipsid, Discovered: false };
 };
 
 // src/workers/ingest-cached-stanzas.worker.ts
-var import_worker_threads2 = require("worker_threads");
-Bootstrap.Settings = import_worker_threads2.workerData.Settings;
-async function ingest_cached_stanzas_worker_default({ MaxStartupStanzas }) {
-  await InitializeDatabase();
-  const cStanzas = [];
-  const cCache = await ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.QUERIES.GET_STANZAS, Parameters: [MaxStartupStanzas] });
-  for (const cStanza of cCache) {
-    const { Stanza } = cStanza;
-    const { Message, Attributes, Metadata } = JSON.parse(Stanza);
-    const StanzaInformation = GetStanzaType({ Attributes });
-    cStanzas.push({ Message, Attributes, Metadata, StanzaInformation });
+async function ingest_cached_stanzas_worker_default({ MaxStartupStanzas, Settings }) {
+  var _stack = [];
+  try {
+    process.env.WORKER_NAME = `worker:thread:${Math.floor(Math.random() * 1e5)}`;
+    const _ = __using(_stack, new DebugTimer(`ParentWorker:IngestCachedStanzas`));
+    Settings ? Bootstrap.Settings = Settings : null;
+    try {
+      await InitializeDatabase();
+      const cStanzas = [];
+      const cCache = await ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.QUERIES.GET_STANZAS, Parameters: [MaxStartupStanzas] });
+      for (const cStanza of cCache) {
+        const { Stanza } = cStanza;
+        const { Message, Attributes, Metadata } = JSON.parse(Stanza);
+        const StanzaInformation = GetStanzaType({ Attributes });
+        cStanzas.push({ Message, Attributes, Metadata, StanzaInformation });
+      }
+      return cStanzas;
+    } finally {
+      setTimeout(() => process.exit(0), 10).unref();
+    }
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return cStanzas;
 }

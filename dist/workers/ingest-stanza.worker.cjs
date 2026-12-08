@@ -77,6 +77,47 @@ var __privateIn = (member, obj) => Object(obj) !== obj ? __typeError('Cannot use
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
 var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
+var __using = (stack, value, async) => {
+  if (value != null) {
+    if (typeof value !== "object" && typeof value !== "function") __typeError("Object expected");
+    var dispose, inner;
+    if (async) dispose = value[__knownSymbol("asyncDispose")];
+    if (dispose === void 0) {
+      dispose = value[__knownSymbol("dispose")];
+      if (async) inner = dispose;
+    }
+    if (typeof dispose !== "function") __typeError("Object not disposable");
+    if (inner) dispose = function() {
+      try {
+        inner.call(this);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
+    stack.push([async, dispose, value]);
+  } else if (async) {
+    stack.push([async]);
+  }
+  return value;
+};
+var __callDispose = (stack, error, hasError) => {
+  var E = typeof SuppressedError === "function" ? SuppressedError : function(e, s, m, _) {
+    return _ = Error(m), _.name = "SuppressedError", _.error = e, _.suppressed = s, _;
+  };
+  var fail = (e) => error = hasError ? new E(e, error, "An error was suppressed during disposal") : (hasError = true, e);
+  var next = (it) => {
+    while (it = stack.pop()) {
+      try {
+        var result = it[1] && it[1].call(it[2]);
+        if (it[0]) return Promise.resolve(result).then(next, (e) => (fail(e), next()));
+      } catch (e) {
+        fail(e);
+      }
+    }
+    if (hasError) throw error;
+  };
+  return next();
+};
 
 // node_modules/.pnpm/xml2js@0.6.2/node_modules/xml2js/lib/defaults.js
 var require_defaults = __commonJS({
@@ -158,7 +199,7 @@ var require_defaults = __commonJS({
 var require_Utility = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/Utility.js"(exports2, module2) {
     (function() {
-      var assign, getValue, isArray, isEmpty, isFunction, isObject, isPlainObject, slice = [].slice, hasProp = {}.hasOwnProperty;
+      var assign, getValue, isArray, isEmpty, isFunction, isObject2, isPlainObject, slice = [].slice, hasProp = {}.hasOwnProperty;
       assign = function() {
         var i, key, len, source, sources, target;
         target = arguments[0], sources = 2 <= arguments.length ? slice.call(arguments, 1) : [];
@@ -180,7 +221,7 @@ var require_Utility = __commonJS({
       isFunction = function(val) {
         return !!val && Object.prototype.toString.call(val) === "[object Function]";
       };
-      isObject = function(val) {
+      isObject2 = function(val) {
         var ref;
         return !!val && ((ref = typeof val) === "function" || ref === "object");
       };
@@ -205,7 +246,7 @@ var require_Utility = __commonJS({
       };
       isPlainObject = function(val) {
         var ctor, proto;
-        return isObject(val) && (proto = Object.getPrototypeOf(val)) && (ctor = proto.constructor) && typeof ctor === "function" && ctor instanceof ctor && Function.prototype.toString.call(ctor) === Function.prototype.toString.call(Object);
+        return isObject2(val) && (proto = Object.getPrototypeOf(val)) && (ctor = proto.constructor) && typeof ctor === "function" && ctor instanceof ctor && Function.prototype.toString.call(ctor) === Function.prototype.toString.call(Object);
       };
       getValue = function(obj) {
         if (isFunction(obj.valueOf)) {
@@ -216,7 +257,7 @@ var require_Utility = __commonJS({
       };
       module2.exports.assign = assign;
       module2.exports.isFunction = isFunction;
-      module2.exports.isObject = isObject;
+      module2.exports.isObject = isObject2;
       module2.exports.isArray = isArray;
       module2.exports.isEmpty = isEmpty;
       module2.exports.isPlainObject = isPlainObject;
@@ -233,7 +274,7 @@ var require_XMLDOMImplementation = __commonJS({
       module2.exports = XMLDOMImplementation = (function() {
         function XMLDOMImplementation2() {
         }
-        XMLDOMImplementation2.prototype.hasFeature = function(feature, version) {
+        XMLDOMImplementation2.prototype.hasFeature = function(feature2, version) {
           return true;
         };
         XMLDOMImplementation2.prototype.createDocumentType = function(qualifiedName, publicId, systemId) {
@@ -245,7 +286,7 @@ var require_XMLDOMImplementation = __commonJS({
         XMLDOMImplementation2.prototype.createHTMLDocument = function(title) {
           throw new Error("This DOM method is not implemented.");
         };
-        XMLDOMImplementation2.prototype.getFeature = function(feature, version) {
+        XMLDOMImplementation2.prototype.getFeature = function(feature2, version) {
           throw new Error("This DOM method is not implemented.");
         };
         return XMLDOMImplementation2;
@@ -533,7 +574,7 @@ var require_XMLNamedNodeMap = __commonJS({
 var require_XMLElement = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLElement.js"(exports2, module2) {
     (function() {
-      var NodeType, XMLAttribute, XMLElement, XMLNamedNodeMap, XMLNode, getValue, isFunction, isObject, ref, extend = function(child, parent) {
+      var NodeType, XMLAttribute, XMLElement, XMLNamedNodeMap, XMLNode, getValue, isFunction, isObject2, ref, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -545,7 +586,7 @@ var require_XMLElement = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      ref = require_Utility(), isObject = ref.isObject, isFunction = ref.isFunction, getValue = ref.getValue;
+      ref = require_Utility(), isObject2 = ref.isObject, isFunction = ref.isFunction, getValue = ref.getValue;
       XMLNode = require_XMLNode();
       NodeType = require_NodeType();
       XMLAttribute = require_XMLAttribute();
@@ -651,7 +692,7 @@ var require_XMLElement = __commonJS({
           if (name != null) {
             name = getValue(name);
           }
-          if (isObject(name)) {
+          if (isObject2(name)) {
             for (attName in name) {
               if (!hasProp.call(name, attName)) continue;
               attValue = name[attName];
@@ -959,7 +1000,7 @@ var require_XMLComment = __commonJS({
 var require_XMLDeclaration = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLDeclaration.js"(exports2, module2) {
     (function() {
-      var NodeType, XMLDeclaration, XMLNode, isObject, extend = function(child, parent) {
+      var NodeType, XMLDeclaration, XMLNode, isObject2, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -971,7 +1012,7 @@ var require_XMLDeclaration = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject = require_Utility().isObject;
+      isObject2 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       NodeType = require_NodeType();
       module2.exports = XMLDeclaration = (function(superClass) {
@@ -979,7 +1020,7 @@ var require_XMLDeclaration = __commonJS({
         function XMLDeclaration2(parent, version, encoding, standalone) {
           var ref;
           XMLDeclaration2.__super__.constructor.call(this, parent);
-          if (isObject(version)) {
+          if (isObject2(version)) {
             ref = version, version = ref.version, encoding = ref.encoding, standalone = ref.standalone;
           }
           if (!version) {
@@ -1068,7 +1109,7 @@ var require_XMLDTDAttList = __commonJS({
 var require_XMLDTDEntity = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLDTDEntity.js"(exports2, module2) {
     (function() {
-      var NodeType, XMLDTDEntity, XMLNode, isObject, extend = function(child, parent) {
+      var NodeType, XMLDTDEntity, XMLNode, isObject2, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -1080,7 +1121,7 @@ var require_XMLDTDEntity = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject = require_Utility().isObject;
+      isObject2 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       NodeType = require_NodeType();
       module2.exports = XMLDTDEntity = (function(superClass) {
@@ -1096,7 +1137,7 @@ var require_XMLDTDEntity = __commonJS({
           this.pe = !!pe;
           this.name = this.stringify.name(name);
           this.type = NodeType.EntityDeclaration;
-          if (!isObject(value)) {
+          if (!isObject2(value)) {
             this.value = this.stringify.dtdEntityValue(value);
             this.internal = true;
           } else {
@@ -1264,7 +1305,7 @@ var require_XMLDTDNotation = __commonJS({
 var require_XMLDocType = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLDocType.js"(exports2, module2) {
     (function() {
-      var NodeType, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDocType, XMLNamedNodeMap, XMLNode, isObject, extend = function(child, parent) {
+      var NodeType, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDocType, XMLNamedNodeMap, XMLNode, isObject2, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -1276,7 +1317,7 @@ var require_XMLDocType = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject = require_Utility().isObject;
+      isObject2 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       NodeType = require_NodeType();
       XMLDTDAttList = require_XMLDTDAttList();
@@ -1301,7 +1342,7 @@ var require_XMLDocType = __commonJS({
             }
           }
           this.documentObject = parent;
-          if (isObject(pubID)) {
+          if (isObject2(pubID)) {
             ref1 = pubID, pubID = ref1.pubID, sysID = ref1.sysID;
           }
           if (sysID == null) {
@@ -1674,8 +1715,8 @@ var require_DocumentPosition = __commonJS({
 var require_XMLNode = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLNode.js"(exports2, module2) {
     (function() {
-      var DocumentPosition, NodeType, XMLCData, XMLComment, XMLDeclaration, XMLDocType, XMLDummy, XMLElement, XMLNamedNodeMap, XMLNode, XMLNodeList, XMLProcessingInstruction, XMLRaw, XMLText, getValue, isEmpty, isFunction, isObject, ref1, hasProp = {}.hasOwnProperty;
-      ref1 = require_Utility(), isObject = ref1.isObject, isFunction = ref1.isFunction, isEmpty = ref1.isEmpty, getValue = ref1.getValue;
+      var DocumentPosition, NodeType, XMLCData, XMLComment, XMLDeclaration, XMLDocType, XMLDummy, XMLElement, XMLNamedNodeMap, XMLNode, XMLNodeList, XMLProcessingInstruction, XMLRaw, XMLText, getValue, isEmpty, isFunction, isObject2, ref1, hasProp = {}.hasOwnProperty;
+      ref1 = require_Utility(), isObject2 = ref1.isObject, isFunction = ref1.isFunction, isEmpty = ref1.isEmpty, getValue = ref1.getValue;
       XMLElement = null;
       XMLCData = null;
       XMLComment = null;
@@ -1818,7 +1859,7 @@ var require_XMLNode = __commonJS({
             attributes = {};
           }
           attributes = getValue(attributes);
-          if (!isObject(attributes)) {
+          if (!isObject2(attributes)) {
             ref3 = [attributes, text], text = ref3[0], attributes = ref3[1];
           }
           if (name != null) {
@@ -1831,7 +1872,7 @@ var require_XMLNode = __commonJS({
             }
           } else if (isFunction(name)) {
             lastChild = this.element(name.apply());
-          } else if (isObject(name)) {
+          } else if (isObject2(name)) {
             for (key in name) {
               if (!hasProp.call(name, key)) continue;
               val = name[key];
@@ -1842,7 +1883,7 @@ var require_XMLNode = __commonJS({
                 lastChild = this.attribute(key.substr(this.stringify.convertAttKey.length), val);
               } else if (!this.options.separateArrayItems && Array.isArray(val) && isEmpty(val)) {
                 lastChild = this.dummy();
-              } else if (isObject(val) && isEmpty(val)) {
+              } else if (isObject2(val) && isEmpty(val)) {
                 lastChild = this.element(key);
               } else if (!this.options.keepNullNodes && val == null) {
                 lastChild = this.dummy();
@@ -1853,7 +1894,7 @@ var require_XMLNode = __commonJS({
                   childNode[key] = item;
                   lastChild = this.element(childNode);
                 }
-              } else if (isObject(val)) {
+              } else if (isObject2(val)) {
                 if (!this.options.ignoreDecorators && this.stringify.convertTextKey && key.indexOf(this.stringify.convertTextKey) === 0) {
                   lastChild = this.element(val);
                 } else {
@@ -1939,7 +1980,7 @@ var require_XMLNode = __commonJS({
           }
           attributes || (attributes = {});
           attributes = getValue(attributes);
-          if (!isObject(attributes)) {
+          if (!isObject2(attributes)) {
             ref2 = [attributes, text], text = ref2[0], attributes = ref2[1];
           }
           child = new XMLElement(this, name, attributes);
@@ -1951,7 +1992,7 @@ var require_XMLNode = __commonJS({
         };
         XMLNode2.prototype.text = function(value) {
           var child;
-          if (isObject(value)) {
+          if (isObject2(value)) {
             this.element(value);
           }
           child = new XMLText(this, value);
@@ -2010,7 +2051,7 @@ var require_XMLNode = __commonJS({
               insTarget = target[j];
               this.instruction(insTarget);
             }
-          } else if (isObject(target)) {
+          } else if (isObject2(target)) {
             for (insTarget in target) {
               if (!hasProp.call(target, insTarget)) continue;
               insValue = target[insTarget];
@@ -2216,7 +2257,7 @@ var require_XMLNode = __commonJS({
         XMLNode2.prototype.normalize = function() {
           throw new Error("This DOM method is not implemented." + this.debugInfo());
         };
-        XMLNode2.prototype.isSupported = function(feature, version) {
+        XMLNode2.prototype.isSupported = function(feature2, version) {
           return true;
         };
         XMLNode2.prototype.hasAttributes = function() {
@@ -2272,7 +2313,7 @@ var require_XMLNode = __commonJS({
           }
           return true;
         };
-        XMLNode2.prototype.getFeature = function(feature, version) {
+        XMLNode2.prototype.getFeature = function(feature2, version) {
           throw new Error("This DOM method is not implemented." + this.debugInfo());
         };
         XMLNode2.prototype.setUserData = function(key, data, handler) {
@@ -3240,8 +3281,8 @@ var require_XMLDocument = __commonJS({
 var require_XMLDocumentCB = __commonJS({
   "node_modules/.pnpm/xmlbuilder@11.0.1/node_modules/xmlbuilder/lib/XMLDocumentCB.js"(exports2, module2) {
     (function() {
-      var NodeType, WriterState, XMLAttribute, XMLCData, XMLComment, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDeclaration, XMLDocType, XMLDocument, XMLDocumentCB, XMLElement, XMLProcessingInstruction, XMLRaw, XMLStringWriter, XMLStringifier, XMLText, getValue, isFunction, isObject, isPlainObject, ref, hasProp = {}.hasOwnProperty;
-      ref = require_Utility(), isObject = ref.isObject, isFunction = ref.isFunction, isPlainObject = ref.isPlainObject, getValue = ref.getValue;
+      var NodeType, WriterState, XMLAttribute, XMLCData, XMLComment, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDeclaration, XMLDocType, XMLDocument, XMLDocumentCB, XMLElement, XMLProcessingInstruction, XMLRaw, XMLStringWriter, XMLStringifier, XMLText, getValue, isFunction, isObject2, isPlainObject, ref, hasProp = {}.hasOwnProperty;
+      ref = require_Utility(), isObject2 = ref.isObject, isFunction = ref.isFunction, isPlainObject = ref.isPlainObject, getValue = ref.getValue;
       NodeType = require_NodeType();
       XMLDocument = require_XMLDocument();
       XMLElement = require_XMLElement();
@@ -3349,7 +3390,7 @@ var require_XMLDocumentCB = __commonJS({
             attributes = {};
           }
           attributes = getValue(attributes);
-          if (!isObject(attributes)) {
+          if (!isObject2(attributes)) {
             ref1 = [attributes, text], text = ref1[0], attributes = ref1[1];
           }
           this.currentNode = new XMLElement(this, name, attributes);
@@ -3366,7 +3407,7 @@ var require_XMLDocumentCB = __commonJS({
           if (this.currentNode && this.currentNode.type === NodeType.DocType) {
             this.dtdElement.apply(this, arguments);
           } else {
-            if (Array.isArray(name) || isObject(name) || isFunction(name)) {
+            if (Array.isArray(name) || isObject2(name) || isFunction(name)) {
               oldValidationFlag = this.options.noValidation;
               this.options.noValidation = true;
               root = new XMLDocument(this.options).element("TEMP_ROOT");
@@ -3394,7 +3435,7 @@ var require_XMLDocumentCB = __commonJS({
           if (name != null) {
             name = getValue(name);
           }
-          if (isObject(name)) {
+          if (isObject2(name)) {
             for (attName in name) {
               if (!hasProp.call(name, attName)) continue;
               attValue = name[attName];
@@ -3454,7 +3495,7 @@ var require_XMLDocumentCB = __commonJS({
               insTarget = target[i];
               this.instruction(insTarget);
             }
-          } else if (isObject(target)) {
+          } else if (isObject2(target)) {
             for (insTarget in target) {
               if (!hasProp.call(target, insTarget)) continue;
               insValue = target[insTarget];
@@ -6130,7 +6171,7 @@ var require_splaytree_umd = __commonJS({
       function c(n, t) {
         return n > t ? 1 : n < t ? -1 : 0;
       }
-      function u(n, t, e) {
+      function u4(n, t, e) {
         const r = new h(null, null);
         let i = r, l = r;
         for (; ; ) {
@@ -6156,21 +6197,21 @@ var require_splaytree_umd = __commonJS({
       function _(n, t, e, r) {
         const i = new h(n, t);
         if (e === null) return i.left = i.right = null, i;
-        e = u(n, e, r);
+        e = u4(n, e, r);
         const l = r(n, e.key);
         return l < 0 ? (i.left = e.left, i.right = e, e.left = null) : l >= 0 && (i.right = e.right, i.left = e, e.right = null), i;
       }
       function d(n, t, e) {
         let r = null, i = null;
         if (t) {
-          t = u(n, t, e);
+          t = u4(n, t, e);
           const l = e(t.key, n);
           l === 0 ? (r = t.left, i = t.right) : l < 0 ? (i = t.right, t.right = null, r = t) : (r = t.left, t.left = null, i = t);
         }
         return { left: r, right: i };
       }
       function w(n, t, e) {
-        return t === null ? n : (n === null || (t = u(n.key, t, e), t.left = n), t);
+        return t === null ? n : (n === null || (t = u4(n.key, t, e), t.left = n), t);
       }
       function a(n, t, e, r, i) {
         if (n) {
@@ -6190,7 +6231,7 @@ var require_splaytree_umd = __commonJS({
         add(t, e) {
           const r = new h(t, e);
           this._root === null && (r.left = r.right = null, this._size++, this._root = r);
-          const i = this._comparator, l = u(t, this._root, i), o = i(t, l.key);
+          const i = this._comparator, l = u4(t, this._root, i), o = i(t, l.key);
           return o === 0 ? this._root = l : (o < 0 ? (r.left = l.left, r.right = l, l.left = null) : o > 0 && (r.right = l.right, r.left = l, l.right = null), this._size++, this._root = r), this._root;
         }
         remove(t) {
@@ -6198,13 +6239,13 @@ var require_splaytree_umd = __commonJS({
         }
         _remove(t, e, r) {
           let i;
-          return e === null ? null : (e = u(t, e, r), r(t, e.key) === 0 ? (e.left === null ? i = e.right : (i = u(t, e.left, r), i.right = e.right), this._size--, i) : e);
+          return e === null ? null : (e = u4(t, e, r), r(t, e.key) === 0 ? (e.left === null ? i = e.right : (i = u4(t, e.left, r), i.right = e.right), this._size--, i) : e);
         }
         pop() {
           let t = this._root;
           if (t) {
             for (; t.left; ) t = t.left;
-            return this._root = u(t.key, this._root, this._comparator), this._root = this._remove(t.key, this._root, this._comparator), { key: t.key, data: t.data };
+            return this._root = u4(t.key, this._root, this._comparator), this._root = this._remove(t.key, this._root, this._comparator), { key: t.key, data: t.data };
           }
           return null;
         }
@@ -6219,7 +6260,7 @@ var require_splaytree_umd = __commonJS({
           return null;
         }
         find(t) {
-          return this._root && (this._root = u(t, this._root, this._comparator), this._comparator(t, this._root.key) !== 0) ? null : this._root;
+          return this._root && (this._root = u4(t, this._root, this._comparator), this._comparator(t, this._root.key) !== 0) ? null : this._root;
         }
         contains(t) {
           let e = this._root;
@@ -6425,8 +6466,8 @@ var require_polygon_clipping_cjs = __commonJS({
       return e && typeof e === "object" && "default" in e ? e : { "default": e };
     }
     var SplayTree__default = /* @__PURE__ */ _interopDefaultLegacy(SplayTree);
-    var isInBbox = (bbox, point) => {
-      return bbox.ll.x <= point.x && point.x <= bbox.ur.x && bbox.ll.y <= point.y && point.y <= bbox.ur.y;
+    var isInBbox = (bbox, point2) => {
+      return bbox.ll.x <= point2.x && point2.x <= bbox.ur.x && bbox.ll.y <= point2.y && point2.y <= bbox.ur.y;
     };
     var getBboxOverlap = (b1, b2) => {
       if (b2.ur.x < b1.ll.x || b1.ur.x < b2.ll.x || b2.ur.y < b1.ll.y || b1.ur.y < b2.ll.y) return null;
@@ -6454,8 +6495,8 @@ var require_polygon_clipping_cjs = __commonJS({
           return 0;
         }
       }
-      const ab = a - b;
-      if (ab * ab < EPSILON_SQ * a * b) {
+      const ab4 = a - b;
+      if (ab4 * ab4 < EPSILON_SQ * a * b) {
         return 0;
       }
       return a < b ? -1 : 1;
@@ -6503,10 +6544,10 @@ var require_polygon_clipping_cjs = __commonJS({
       }
     };
     var rounder = new PtRounder();
-    var epsilon = 11102230246251565e-32;
-    var splitter = 134217729;
-    var resulterrbound = (3 + 8 * epsilon) * epsilon;
-    function sum(elen, e, flen, f, h) {
+    var epsilon2 = 11102230246251565e-32;
+    var splitter2 = 134217729;
+    var resulterrbound2 = (3 + 8 * epsilon2) * epsilon2;
+    function sum2(elen, e, flen, f, h) {
       let Q, Qnew, hh, bvirt;
       let enow = e[0];
       let fnow = f[0];
@@ -6577,60 +6618,60 @@ var require_polygon_clipping_cjs = __commonJS({
       }
       return hindex;
     }
-    function estimate(elen, e) {
+    function estimate2(elen, e) {
       let Q = e[0];
       for (let i = 1; i < elen; i++) Q += e[i];
       return Q;
     }
-    function vec(n) {
+    function vec2(n) {
       return new Float64Array(n);
     }
-    var ccwerrboundA = (3 + 16 * epsilon) * epsilon;
-    var ccwerrboundB = (2 + 12 * epsilon) * epsilon;
-    var ccwerrboundC = (9 + 64 * epsilon) * epsilon * epsilon;
-    var B = vec(4);
-    var C1 = vec(8);
-    var C2 = vec(12);
-    var D = vec(16);
-    var u = vec(4);
-    function orient2dadapt(ax, ay, bx, by, cx, cy, detsum) {
+    var ccwerrboundA2 = (3 + 16 * epsilon2) * epsilon2;
+    var ccwerrboundB2 = (2 + 12 * epsilon2) * epsilon2;
+    var ccwerrboundC2 = (9 + 64 * epsilon2) * epsilon2 * epsilon2;
+    var B2 = vec2(4);
+    var C12 = vec2(8);
+    var C22 = vec2(12);
+    var D2 = vec2(16);
+    var u4 = vec2(4);
+    function orient2dadapt2(ax, ay, bx, by, cx, cy, detsum) {
       let acxtail, acytail, bcxtail, bcytail;
-      let bvirt, c, ahi, alo, bhi, blo, _i, _j, _0, s1, s0, t1, t0, u3;
+      let bvirt, c, ahi, alo, bhi, blo, _i, _j, _0, s1, s0, t1, t0, u32;
       const acx = ax - cx;
       const bcx = bx - cx;
       const acy = ay - cy;
       const bcy = by - cy;
       s1 = acx * bcy;
-      c = splitter * acx;
+      c = splitter2 * acx;
       ahi = c - (c - acx);
       alo = acx - ahi;
-      c = splitter * bcy;
+      c = splitter2 * bcy;
       bhi = c - (c - bcy);
       blo = bcy - bhi;
       s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
       t1 = acy * bcx;
-      c = splitter * acy;
+      c = splitter2 * acy;
       ahi = c - (c - acy);
       alo = acy - ahi;
-      c = splitter * bcx;
+      c = splitter2 * bcx;
       bhi = c - (c - bcx);
       blo = bcx - bhi;
       t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
       _i = s0 - t0;
       bvirt = s0 - _i;
-      B[0] = s0 - (_i + bvirt) + (bvirt - t0);
+      B2[0] = s0 - (_i + bvirt) + (bvirt - t0);
       _j = s1 + _i;
       bvirt = _j - s1;
       _0 = s1 - (_j - bvirt) + (_i - bvirt);
       _i = _0 - t1;
       bvirt = _0 - _i;
-      B[1] = _0 - (_i + bvirt) + (bvirt - t1);
-      u3 = _j + _i;
-      bvirt = u3 - _j;
-      B[2] = _j - (u3 - bvirt) + (_i - bvirt);
-      B[3] = u3;
-      let det = estimate(4, B);
-      let errbound = ccwerrboundB * detsum;
+      B2[1] = _0 - (_i + bvirt) + (bvirt - t1);
+      u32 = _j + _i;
+      bvirt = u32 - _j;
+      B2[2] = _j - (u32 - bvirt) + (_i - bvirt);
+      B2[3] = u32;
+      let det = estimate2(4, B2);
+      let errbound = ccwerrboundB2 * detsum;
       if (det >= errbound || -det >= errbound) {
         return det;
       }
@@ -6645,118 +6686,118 @@ var require_polygon_clipping_cjs = __commonJS({
       if (acxtail === 0 && acytail === 0 && bcxtail === 0 && bcytail === 0) {
         return det;
       }
-      errbound = ccwerrboundC * detsum + resulterrbound * Math.abs(det);
+      errbound = ccwerrboundC2 * detsum + resulterrbound2 * Math.abs(det);
       det += acx * bcytail + bcy * acxtail - (acy * bcxtail + bcx * acytail);
       if (det >= errbound || -det >= errbound) return det;
       s1 = acxtail * bcy;
-      c = splitter * acxtail;
+      c = splitter2 * acxtail;
       ahi = c - (c - acxtail);
       alo = acxtail - ahi;
-      c = splitter * bcy;
+      c = splitter2 * bcy;
       bhi = c - (c - bcy);
       blo = bcy - bhi;
       s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
       t1 = acytail * bcx;
-      c = splitter * acytail;
+      c = splitter2 * acytail;
       ahi = c - (c - acytail);
       alo = acytail - ahi;
-      c = splitter * bcx;
+      c = splitter2 * bcx;
       bhi = c - (c - bcx);
       blo = bcx - bhi;
       t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
       _i = s0 - t0;
       bvirt = s0 - _i;
-      u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+      u4[0] = s0 - (_i + bvirt) + (bvirt - t0);
       _j = s1 + _i;
       bvirt = _j - s1;
       _0 = s1 - (_j - bvirt) + (_i - bvirt);
       _i = _0 - t1;
       bvirt = _0 - _i;
-      u[1] = _0 - (_i + bvirt) + (bvirt - t1);
-      u3 = _j + _i;
-      bvirt = u3 - _j;
-      u[2] = _j - (u3 - bvirt) + (_i - bvirt);
-      u[3] = u3;
-      const C1len = sum(4, B, 4, u, C1);
+      u4[1] = _0 - (_i + bvirt) + (bvirt - t1);
+      u32 = _j + _i;
+      bvirt = u32 - _j;
+      u4[2] = _j - (u32 - bvirt) + (_i - bvirt);
+      u4[3] = u32;
+      const C1len = sum2(4, B2, 4, u4, C12);
       s1 = acx * bcytail;
-      c = splitter * acx;
+      c = splitter2 * acx;
       ahi = c - (c - acx);
       alo = acx - ahi;
-      c = splitter * bcytail;
+      c = splitter2 * bcytail;
       bhi = c - (c - bcytail);
       blo = bcytail - bhi;
       s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
       t1 = acy * bcxtail;
-      c = splitter * acy;
+      c = splitter2 * acy;
       ahi = c - (c - acy);
       alo = acy - ahi;
-      c = splitter * bcxtail;
+      c = splitter2 * bcxtail;
       bhi = c - (c - bcxtail);
       blo = bcxtail - bhi;
       t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
       _i = s0 - t0;
       bvirt = s0 - _i;
-      u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+      u4[0] = s0 - (_i + bvirt) + (bvirt - t0);
       _j = s1 + _i;
       bvirt = _j - s1;
       _0 = s1 - (_j - bvirt) + (_i - bvirt);
       _i = _0 - t1;
       bvirt = _0 - _i;
-      u[1] = _0 - (_i + bvirt) + (bvirt - t1);
-      u3 = _j + _i;
-      bvirt = u3 - _j;
-      u[2] = _j - (u3 - bvirt) + (_i - bvirt);
-      u[3] = u3;
-      const C2len = sum(C1len, C1, 4, u, C2);
+      u4[1] = _0 - (_i + bvirt) + (bvirt - t1);
+      u32 = _j + _i;
+      bvirt = u32 - _j;
+      u4[2] = _j - (u32 - bvirt) + (_i - bvirt);
+      u4[3] = u32;
+      const C2len = sum2(C1len, C12, 4, u4, C22);
       s1 = acxtail * bcytail;
-      c = splitter * acxtail;
+      c = splitter2 * acxtail;
       ahi = c - (c - acxtail);
       alo = acxtail - ahi;
-      c = splitter * bcytail;
+      c = splitter2 * bcytail;
       bhi = c - (c - bcytail);
       blo = bcytail - bhi;
       s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
       t1 = acytail * bcxtail;
-      c = splitter * acytail;
+      c = splitter2 * acytail;
       ahi = c - (c - acytail);
       alo = acytail - ahi;
-      c = splitter * bcxtail;
+      c = splitter2 * bcxtail;
       bhi = c - (c - bcxtail);
       blo = bcxtail - bhi;
       t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
       _i = s0 - t0;
       bvirt = s0 - _i;
-      u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+      u4[0] = s0 - (_i + bvirt) + (bvirt - t0);
       _j = s1 + _i;
       bvirt = _j - s1;
       _0 = s1 - (_j - bvirt) + (_i - bvirt);
       _i = _0 - t1;
       bvirt = _0 - _i;
-      u[1] = _0 - (_i + bvirt) + (bvirt - t1);
-      u3 = _j + _i;
-      bvirt = u3 - _j;
-      u[2] = _j - (u3 - bvirt) + (_i - bvirt);
-      u[3] = u3;
-      const Dlen = sum(C2len, C2, 4, u, D);
-      return D[Dlen - 1];
+      u4[1] = _0 - (_i + bvirt) + (bvirt - t1);
+      u32 = _j + _i;
+      bvirt = u32 - _j;
+      u4[2] = _j - (u32 - bvirt) + (_i - bvirt);
+      u4[3] = u32;
+      const Dlen = sum2(C2len, C22, 4, u4, D2);
+      return D2[Dlen - 1];
     }
-    function orient2d(ax, ay, bx, by, cx, cy) {
+    function orient2d2(ax, ay, bx, by, cx, cy) {
       const detleft = (ay - cy) * (bx - cx);
       const detright = (ax - cx) * (by - cy);
       const det = detleft - detright;
       const detsum = Math.abs(detleft + detright);
-      if (Math.abs(det) >= ccwerrboundA * detsum) return det;
-      return -orient2dadapt(ax, ay, bx, by, cx, cy, detsum);
+      if (Math.abs(det) >= ccwerrboundA2 * detsum) return det;
+      return -orient2dadapt2(ax, ay, bx, by, cx, cy, detsum);
     }
     var crossProduct = (a, b) => a.x * b.y - a.y * b.x;
     var dotProduct = (a, b) => a.x * b.x + a.y * b.y;
     var compareVectorAngles = (basePt, endPt1, endPt2) => {
-      const res = orient2d(basePt.x, basePt.y, endPt1.x, endPt1.y, endPt2.x, endPt2.y);
+      const res = orient2d2(basePt.x, basePt.y, endPt1.x, endPt1.y, endPt2.x, endPt2.y);
       if (res > 0) return -1;
       if (res < 0) return 1;
       return 0;
     };
-    var length = (v) => Math.sqrt(dotProduct(v, v));
+    var length = (v2) => Math.sqrt(dotProduct(v2, v2));
     var sineOfAngle = (pShared, pBase, pAngle) => {
       const vBase = {
         x: pBase.x - pShared.x,
@@ -6779,18 +6820,18 @@ var require_polygon_clipping_cjs = __commonJS({
       };
       return dotProduct(vAngle, vBase) / length(vAngle) / length(vBase);
     };
-    var horizontalIntersection = (pt, v, y) => {
-      if (v.y === 0) return null;
+    var horizontalIntersection = (pt, v2, y) => {
+      if (v2.y === 0) return null;
       return {
-        x: pt.x + v.x / v.y * (y - pt.y),
+        x: pt.x + v2.x / v2.y * (y - pt.y),
         y
       };
     };
-    var verticalIntersection = (pt, v, x) => {
-      if (v.x === 0) return null;
+    var verticalIntersection = (pt, v2, x) => {
+      if (v2.x === 0) return null;
       return {
         x,
-        y: pt.y + v.y / v.x * (x - pt.x)
+        y: pt.y + v2.y / v2.x * (x - pt.x)
       };
     };
     var intersection$1 = (pt1, v1, pt2, v2) => {
@@ -6833,10 +6874,10 @@ var require_polygon_clipping_cjs = __commonJS({
         return 0;
       }
       // Warning: 'point' input will be modified and re-used (for performance)
-      constructor(point, isLeft) {
-        if (point.events === void 0) point.events = [this];
-        else point.events.push(this);
-        this.point = point;
+      constructor(point2, isLeft) {
+        if (point2.events === void 0) point2.events = [this];
+        else point2.events.push(this);
+        this.point = point2;
         this.isLeft = isLeft;
       }
       link(other) {
@@ -7068,22 +7109,22 @@ var require_polygon_clipping_cjs = __commonJS({
        *   0: point is colinear to segment
        *  -1: point lies below the segment (to the right of vertical)
        */
-      comparePoint(point) {
-        if (this.isAnEndpoint(point)) return 0;
+      comparePoint(point2) {
+        if (this.isAnEndpoint(point2)) return 0;
         const lPt = this.leftSE.point;
         const rPt = this.rightSE.point;
-        const v = this.vector();
+        const v2 = this.vector();
         if (lPt.x === rPt.x) {
-          if (point.x === lPt.x) return 0;
-          return point.x < lPt.x ? 1 : -1;
+          if (point2.x === lPt.x) return 0;
+          return point2.x < lPt.x ? 1 : -1;
         }
-        const yDist = (point.y - lPt.y) / v.y;
-        const xFromYDist = lPt.x + yDist * v.x;
-        if (point.x === xFromYDist) return 0;
-        const xDist = (point.x - lPt.x) / v.x;
-        const yFromXDist = lPt.y + xDist * v.y;
-        if (point.y === yFromXDist) return 0;
-        return point.y < yFromXDist ? -1 : 1;
+        const yDist = (point2.y - lPt.y) / v2.y;
+        const xFromYDist = lPt.x + yDist * v2.x;
+        if (point2.x === xFromYDist) return 0;
+        const xDist = (point2.x - lPt.x) / v2.x;
+        const yFromXDist = lPt.y + xDist * v2.y;
+        if (point2.y === yFromXDist) return 0;
+        return point2.y < yFromXDist ? -1 : 1;
       }
       /**
        * Given another segment, returns the first non-trivial intersection
@@ -7150,11 +7191,11 @@ var require_polygon_clipping_cjs = __commonJS({
        *
        * Warning: input array of points is modified
        */
-      split(point) {
+      split(point2) {
         const newEvents = [];
-        const alreadyLinked = point.events !== void 0;
-        const newLeftSE = new SweepEvent(point, true);
-        const newRightSE = new SweepEvent(point, false);
+        const alreadyLinked = point2.events !== void 0;
+        const newLeftSE = new SweepEvent(point2, true);
+        const newRightSE = new SweepEvent(point2, false);
         const oldRightSE = this.rightSE;
         this.replaceRightSE(newRightSE);
         newEvents.push(newRightSE);
@@ -7347,14 +7388,14 @@ var require_polygon_clipping_cjs = __commonJS({
           if (typeof geomRing[i][0] !== "number" || typeof geomRing[i][1] !== "number") {
             throw new Error("Input geometry is not a valid Polygon or MultiPolygon");
           }
-          let point = rounder.round(geomRing[i][0], geomRing[i][1]);
-          if (point.x === prevPoint.x && point.y === prevPoint.y) continue;
-          this.segments.push(Segment.fromRing(prevPoint, point, this));
-          if (point.x < this.bbox.ll.x) this.bbox.ll.x = point.x;
-          if (point.y < this.bbox.ll.y) this.bbox.ll.y = point.y;
-          if (point.x > this.bbox.ur.x) this.bbox.ur.x = point.x;
-          if (point.y > this.bbox.ur.y) this.bbox.ur.y = point.y;
-          prevPoint = point;
+          let point2 = rounder.round(geomRing[i][0], geomRing[i][1]);
+          if (point2.x === prevPoint.x && point2.y === prevPoint.y) continue;
+          this.segments.push(Segment.fromRing(prevPoint, point2, this));
+          if (point2.x < this.bbox.ll.x) this.bbox.ll.x = point2.x;
+          if (point2.y < this.bbox.ll.y) this.bbox.ll.y = point2.y;
+          if (point2.x > this.bbox.ur.x) this.bbox.ur.x = point2.x;
+          if (point2.y > this.bbox.ur.y) this.bbox.ur.y = point2.y;
+          prevPoint = point2;
         }
         if (firstPoint.x !== prevPoint.x || firstPoint.y !== prevPoint.y) {
           this.segments.push(Segment.fromRing(prevPoint, firstPoint, this));
@@ -7896,7 +7937,7 @@ var ENUM_THEMES = [
 var import_node_events = require("node:events");
 var import_node_path = require("node:path");
 var Bootstrap = {
-  Version: `b3.1-0407 (Phase II)`,
+  Version: `b3.1-0408`,
   ServiceReady: false,
   ServiceMigration: true,
   Listener: new import_node_events.EventEmitter(),
@@ -7905,7 +7946,8 @@ var Bootstrap = {
   Database: null,
   Workers: {
     IngestStanzaWorker: null,
-    IngestCachedStanzaWorker: null
+    IngestCachedStanzaWorker: null,
+    NodeTrackingWorker: null
   },
   Colors: {
     Red: `\x1B[31m`,
@@ -7931,7 +7973,8 @@ var Bootstrap = {
     },
     Manager: {
       Nodes: { type: `FeatureCollection`, features: [] },
-      Cache: [],
+      StanzaProductsCache: [],
+      ProductCache: [],
       Zones: /* @__PURE__ */ new Map()
     }
   },
@@ -7939,13 +7982,13 @@ var Bootstrap = {
     Timezone: `UTC`,
     Database: (0, import_node_path.join)(process.cwd(), `database/event-product-parser.db`),
     DeveloperSettings: {
-      EnableWorkers: true,
       ConsoleMessages: true,
       DisableEvents: false,
       DebugSettings: {
         DebugConsole: false,
         DebugMessages: false,
         DebugWorkerThreads: false,
+        DebugFilter: [],
         DebugArguments: false,
         DebugMinimumTime: 10
       }
@@ -7997,7 +8040,6 @@ var Bootstrap = {
       CityPopulationAttachments: true,
       Nodes: {
         AlertNodeTTL: 60,
-        NodeMaxDistance: 100,
         DefinedNodes: []
       },
       AlertFiltering: {
@@ -8058,6 +8100,8 @@ var ENUM_STRINGS = {
   CALLBACKS: {
     SETTINGS_INVALID_KEY: `This configuration '%s' ${Bootstrap.Colors.Red}DOES NOT${Bootstrap.Colors.Reset} exist. Please check the documentation for valid configuration options.`,
     HTTP_REQUEST_FAILED: `HTTP Request Failed`,
+    CACHE_STARTING: `Retrieved %d cached stanzas from the database.`,
+    CACHE_COMPLETE: `Ingestion of cached stanzas complete.`,
     TRACKING_NODE_DELETED: `Tracking node with the identifier '%s' has been deleted.`,
     TRACKING_NODE_UPDATED: `Tracking node with the identifier '%s' has been updated. (%d)`,
     TRACKING_NODE_ADDED: `Tracking node with the identifier '%s' has been added. (%d)`
@@ -8100,7 +8144,7 @@ var ENUM_STRINGS = {
       POPULATION: `CREATE TABLE IF NOT EXISTS Population (ID TEXT PRIMARY KEY, Name TEXT, State TEXT, County TEXT, Population TEXT, Latitude REAL NOT NULL, Longitude REAL NOT NULL)`,
       BROADCASTIFY: `CREATE TABLE IF NOT EXISTS BroadcastifyFeeds (State TEXT, County TEXT, Feed TEXT, Type TEXT, Link TEXT)`,
       STANZA: `CREATE TABLE IF NOT EXISTS Stanzas (ID INTEGER PRIMARY KEY AUTOINCREMENT, Product TEXT, Issuance TEXT, Stanza TEXT)`,
-      ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
+      ACTIVE: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Zones TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)`,
       ACTIVE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_ACTIVE_EVENTS_TRACKING ON Active (Tracking)`,
       SHAPEFILE_INDEX: `CREATE INDEX IF NOT EXISTS IDX_SHAPEFILES_ID ON Shapefiles (ID)`
     },
@@ -8109,7 +8153,8 @@ var ENUM_STRINGS = {
       POPULATION: `INSERT INTO Population (ID, Name, State, County, Population, Latitude, Longitude) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       CONUS: `INSERT INTO Conus (ID, Type, State, Name, Geometry) VALUES (?, ?, ?, ?, ?)`,
       BROADCASTIFY: `INSERT INTO BroadcastifyFeeds (State, County, Feed, Type, Link) VALUES (?, ?, ?, ?, ?)`,
-      STANZA: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`
+      STANZA: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`,
+      PRODUCT: `INSERT INTO Active (Tracking, Event, GeoJSON, Geometry, Zones, Hashes, Issued, Expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     },
     EXISTS: {
       STANZA: `SELECT name FROM sqlite_master WHERE type='table' AND name='Stanzas';`,
@@ -8137,7 +8182,10 @@ var ENUM_STRINGS = {
       NEAREST_CITY_LOOKUP_2: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
       ZONE_LOOKUP: `SELECT Geometry FROM Shapefiles WHERE ID IN (%s)`,
       LOCATION_LOOKUP: `SELECT ID, Location FROM Shapefiles WHERE ID IN (%s)`,
-      BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`
+      BROADCASTIFY_LOOKUP: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`,
+      GET_ALL_ACTIVE_EVENTS: `SELECT * FROM Active`,
+      LOOKUP_TRACKING_BY_PRODUCT: `SELECT * FROM Active WHERE Tracking = ?`,
+      LOOKUP_TRACKING_BY_HASH: `SELECT * FROM Active WHERE Tracking = ? AND Hashes LIKE ?`
     }
   }
 };
@@ -8168,6 +8216,22 @@ var SetTimeoutAction = ({ Identifier, AddTime, Max, Interval, Expire }) => {
   return false;
 };
 
+// src/components/utilities/get-wildcard.ts
+var GetWildcard = ({ Wildcards, Reference }) => {
+  const cMatched = Wildcards.some((lPattern) => {
+    if (!lPattern) return false;
+    const cLowerP = lPattern.toLowerCase();
+    const cLowerS = Reference.toLowerCase();
+    if (cLowerP === "*" || cLowerP === cLowerS) return true;
+    if (cLowerP.includes("*")) {
+      const cRegex = "^" + cLowerP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$";
+      return new RegExp(cRegex).test(cLowerS);
+    }
+    return false;
+  });
+  return cMatched;
+};
+
 // src/components/utilities/logger.ts
 var import_worker_threads = require("worker_threads");
 var ENUM_LOGS_TYPES = {
@@ -8177,36 +8241,71 @@ var ENUM_LOGS_TYPES = {
 };
 var Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hidden }) => {
   const { ConsoleMessages } = Bootstrap.Settings.DeveloperSettings;
-  const { DebugMessages, DebugWorkerThreads, DebugMinimumTime } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
+  const { DebugMessages, DebugWorkerThreads, DebugMinimumTime, DebugFilter } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
   const cType = ENUM_LOGS_TYPES[Type] ?? ENUM_LOGS_TYPES.DEFAULT;
-  const cFullMessage = `[${cType.Title}] ${Message}`;
+  const cFullMessage = `${Message}`;
   const cCleanMessage = String(Message)?.replace(/\x1b\[[0-9;]*m/g, ``);
   const cEvent = Event ?? (cType.Debug ? `debug` : `log`);
   if (Limited) {
-    const cTimeout = SetTimeoutAction({ Identifier: `CE-${Event}`, AddTime: true, Max: 1, Interval: 1 });
+    const cTimeout = SetTimeoutAction({ Identifier: `Logger-${Event}`, AddTime: true, Max: 1, Interval: 1 });
     if (cTimeout) return;
   }
   if (!import_worker_threads.isMainThread) {
-    cType.Debug ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
+    const cThreadName = process.env.WORKER_NAME ?? `worker:thread:0`;
+    cType.Debug ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message: `[${cThreadName}] ${Message}`, Event, Metadata, Limited, Hidden } }) : null;
     Hidden ? import_worker_threads.parentPort?.postMessage({ type: `main:thread:logger`, payload: { Type, Message, Event, Metadata, Limited, Hidden } }) : null;
     return;
   }
   if (DebugMessages && cType.Debug) {
-    const cDebugMatch = cCleanMessage.match(/^\[(\d+(?:\.\d+)?)ms\]/);
-    const cDebugWorkerTrhead = cCleanMessage.match(/^\[worker:thread\]/);
-    if (cDebugWorkerTrhead && !DebugWorkerThreads) {
+    const cDebugMatch = cCleanMessage.match(/\[(\d+(?:\.\d+)?)ms\]/);
+    const cDebugWorkerThread = cCleanMessage.match(/\[worker:thread(?:[:\]])/);
+    const cWhitelistedDebug = GetWildcard({ Reference: cCleanMessage, Wildcards: DebugFilter });
+    if (cDebugWorkerThread && !DebugWorkerThreads) {
       return;
     }
     if (cDebugMatch && parseFloat(cDebugMatch[1]) <= DebugMinimumTime) {
       return;
     }
-    console.log(cFullMessage);
+    if (!cWhitelistedDebug && DebugFilter.length > 0) {
+      return;
+    }
+    cDebugWorkerThread ? console.log(`[${cType.Title}] ${cFullMessage}`) : console.log(`[${cType.Title}] [main:thread] ${cFullMessage}`);
     return;
   }
   Bootstrap.Listener.emit(cEvent, { Message: cCleanMessage, Headers: Metadata });
   Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata });
   if (!cType.Debug && ConsoleMessages && !Hidden) {
-    console.log(cFullMessage);
+    const cTime = (/* @__PURE__ */ new Date()).toISOString().replace(`T`, ` `).replace(`Z`, ``);
+    console.log(`[${cTime}] [${cType.Title}] ${cFullMessage}`);
+  }
+};
+
+// src/components/classes/debug-timer.ts
+var DebugTimer = class _DebugTimer {
+  constructor(title = `Unknown Debug Timer`) {
+    this.tick = performance.now();
+    this.message = title;
+  }
+  async onDebuggingFinish() {
+    await Promise.resolve(
+      Logger({
+        Type: `DEBUG`,
+        Message: `[${(Math.round((performance.now() - this.tick) * 100) / 100).toFixed(1)}ms] ${this.message}`
+      })
+    );
+  }
+  [Symbol.dispose]() {
+    void this.onDebuggingFinish();
+  }
+  static wrap(Title, fn) {
+    return async (...args) => {
+      const cTimer = new _DebugTimer(Title);
+      try {
+        return await fn(...args);
+      } finally {
+        await cTimer.onDebuggingFinish();
+      }
+    };
   }
 };
 
@@ -8215,17 +8314,25 @@ var import_node_fs = require("node:fs");
 var import_node_path2 = require("node:path");
 var import_better_sqlite3 = __toESM(require("better-sqlite3"));
 var InitializeDatabase = async () => {
-  const { Database } = Bootstrap.Settings;
-  if (!(0, import_node_fs.existsSync)(Database)) {
-    (0, import_node_fs.mkdirSync)((0, import_node_path2.dirname)(Database), { recursive: true });
-    Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`InitializeDatabase`));
+    const { Database } = Bootstrap.Settings;
+    if (!(0, import_node_fs.existsSync)(Database)) {
+      (0, import_node_fs.mkdirSync)((0, import_node_path2.dirname)(Database), { recursive: true });
+      Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+    }
+    Bootstrap.Database = new import_better_sqlite3.default(Database);
+    Bootstrap.Database.pragma("journal_mode = WAL");
+    Bootstrap.Database.pragma("synchronous = NORMAL");
+    Bootstrap.Database.pragma("cache_size = -20000");
+    Bootstrap.Database.pragma("busy_timeout = 5000");
+    Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  Bootstrap.Database = new import_better_sqlite3.default(Database);
-  Bootstrap.Database.pragma("journal_mode = WAL");
-  Bootstrap.Database.pragma("synchronous = NORMAL");
-  Bootstrap.Database.pragma("cache_size = -20000");
-  Bootstrap.Database.pragma("busy_timeout = 5000");
-  Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` });
 };
 
 // src/enums/products/cap1.2/keys.enum.ts
@@ -8258,6 +8365,8 @@ function ConstructClassTimer(Target, Context) {
     const cStart = performance.now();
     try {
       return Target.apply(this, args);
+    } catch (error) {
+      throw error;
     } finally {
       const dbgTickA = performance.now() - cStart;
       const { DebugArguments } = Bootstrap.Settings.DeveloperSettings.DebugSettings;
@@ -8273,16 +8382,16 @@ _GetXML2JSON_dec = [ConstructClassTimer], _GetFilteredMessage_dec = [ConstructCl
 var CommonAlertingProtocolParsing = class {
   constructor({ Message }) {
     __runInitializers(_init, 5, this);
-    this.pMessage = void 0;
-    this.pMessage = Message;
+    this.message = void 0;
+    this.message = Message;
     return this;
   }
-  async GetXML2JSON({ Message = this.pMessage }) {
+  async GetXML2JSON({ Message = this.message }) {
     const cParser = new import_xml2js.Parser({ explicitArray: false, mergeAttrs: false, trim: true });
     const cPromise = await cParser.parseStringPromise(Message);
     return cPromise;
   }
-  GetFilteredMessage({ Message = this.pMessage }) {
+  GetFilteredMessage({ Message = this.message }) {
     const cXMLIndex = Message.indexOf(`<?xml version="1.0"`);
     const cXMLLastIndex = Message.lastIndexOf(`>`);
     const cFilter = Message.substring(cXMLIndex, cXMLLastIndex + 1);
@@ -8293,20 +8402,20 @@ var CommonAlertingProtocolParsing = class {
     const callFindValue = (lObject, lKey) => {
       if (!lObject || typeof lObject !== "object") return [];
       const cLowerKey = lKey.toLowerCase();
-      const cCurrent = Object.entries(lObject).flatMap(([k, v]) => {
-        if (k.toLowerCase() === cLowerKey) return [v];
-        if (v && typeof v === "object" && !Array.isArray(v)) {
-          const cValueObject = v;
+      const cCurrent = Object.entries(lObject).flatMap(([k, v2]) => {
+        if (k.toLowerCase() === cLowerKey) return [v2];
+        if (v2 && typeof v2 === "object" && !Array.isArray(v2)) {
+          const cValueObject = v2;
           if (typeof cValueObject.valueName === "string" && cValueObject.valueName.toLowerCase() === cLowerKey && cValueObject.value !== void 0) {
             return [cValueObject.value];
           }
         }
         return [];
       });
-      const cChildren = Object.values(lObject).flatMap((v) => callFindValue(v, lKey));
+      const cChildren = Object.values(lObject).flatMap((v2) => callFindValue(v2, lKey));
       return [...cCurrent, ...cChildren];
     };
-    const cMappings = Array.isArray(ENUM_CAP_KEYS) ? ENUM_CAP_KEYS : Object.entries(ENUM_CAP_KEYS).map(([k, v]) => ({ Keys: [k], Path: v, Array: Array.isArray(v) }));
+    const cMappings = Array.isArray(ENUM_CAP_KEYS) ? ENUM_CAP_KEYS : Object.entries(ENUM_CAP_KEYS).map(([k, v2]) => ({ Keys: [k], Path: v2, Array: Array.isArray(v2) }));
     for (const { Keys, Path, Array: isArr } of cMappings) {
       if (typeof Path !== "string" || !Path) continue;
       const cFound = Keys.flatMap((k) => callFindValue(JSON2, k));
@@ -8481,15 +8590,15 @@ var ENUM_VTEC_TYPES = {
 var _GetExpiryDate_dec, _GetReferences_dec, _init2;
 _GetReferences_dec = [ConstructClassTimer], _GetExpiryDate_dec = [ConstructClassTimer];
 var ValidTimeEventCodeParsing = class {
-  constructor({ Message, ReturnOne }) {
+  constructor({ Message, ReturnOne = false }) {
     __runInitializers(_init2, 5, this);
-    this.pMessage = void 0;
-    this.pReturnOne = void 0;
-    this.pMessage = Message;
-    this.pReturnOne = ReturnOne ?? false;
+    this.message = void 0;
+    this.return_one = void 0;
+    this.message = Message;
+    this.return_one = ReturnOne;
     return this;
   }
-  GetReferences({ Message = this.pMessage, ReturnOne = this.pReturnOne }) {
+  GetReferences({ Message = this.message, ReturnOne = this.return_one }) {
     if (!Message) return null;
     const cCollection = [];
     const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.VTEC) ?? [];
@@ -8551,34 +8660,50 @@ var GetSha256 = ({ Input, Salt = "" }) => {
 
 // src/components/events/building/get-event-tracking.ts
 var GetEventTracking = ({ Type, Stanza, Properties, WMO, VTEC, ID }) => {
-  const cVTEC = Array.isArray(VTEC) ? VTEC?.[0]?.Tracking : VTEC?.Tracking;
-  const cWMO = Array.isArray(WMO) ? WMO?.[0] : WMO;
-  if (Type === `CAP`) {
-    if (VTEC) {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventTracking`));
+    const cVTEC = Array.isArray(VTEC) ? VTEC?.[0]?.Tracking : VTEC?.Tracking;
+    const cWMO = Array.isArray(WMO) ? WMO?.[0] : WMO;
+    if (Type === `CAP`) {
+      if (VTEC) {
+        return cVTEC;
+      }
+      const cAbbreviation = cWMO?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/)?.[2] ?? `---`;
+      const cHash = GetSha256({ Input: JSON.stringify(Stanza ?? Properties) });
+      return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash.slice(0, 8)}`;
+    }
+    if (Type == `TEXT`) {
+      const { number } = Properties?.watch_parameters;
+      const { abbreviation } = Properties?.geography?.office;
+      const { ttaaii, id } = Stanza?.Attributes;
+      const { ID: ID2 } = Stanza?.StanzaInformation;
+      if (number) {
+        return `${abbreviation}.${ID2}.A.${number}`;
+      }
+      return `${abbreviation}.${ttaaii}.${id.slice(-4).replace(`.`, ``) ?? "0"}`;
+    }
+    if (Type == `VTEC`) {
       return cVTEC;
     }
-    const cAbbreviation = cWMO?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/)?.[2] ?? `---`;
-    const cHash = GetSha256({ Input: JSON.stringify(Stanza ?? Properties) });
-    return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
-  }
-  if (Type == `TEXT`) {
-    const { number } = Properties?.watch_parameters;
-    const { abbreviation } = Properties?.geography?.office;
-    const { ttaaii, id } = Stanza?.Attributes;
-    const { ID: ID2 } = Stanza?.StanzaInformation;
-    if (number) {
-      return `${abbreviation}.${ID2}.A.${number}`;
-    }
-    return `${abbreviation}.${ttaaii}.${id.slice(-4).replace(`.`, ``) ?? "0"}`;
-  }
-  if (Type == `VTEC`) {
-    return cVTEC;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
 };
 
 // src/components/events/building/get-event-header.ts
 var GetEventHeader = ({ Tracking }) => {
-  return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetSha256({ Input: Tracking })}-ATMSX`.toUpperCase();
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventHeader`));
+    return `ZCZC-ATMSX-${Tracking}-ATMSX-${GetSha256({ Input: Tracking })}-ATMSX`.toUpperCase();
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/enums/maps/forecast-offices.enum.ts
@@ -8878,12 +9003,12 @@ _GetTextReference_dec = [ConstructClassTimer], _GetPolygon_dec = [ConstructClass
 var TextProductParsing = class {
   constructor({ Message }) {
     __runInitializers(_init3, 5, this);
-    this.pMessage = void 0;
+    this.message = void 0;
     this.ENUM_END_MARKERS = ["&&", "LAT..."];
-    this.pMessage = Message;
+    this.message = Message;
     return this;
   }
-  GetTextReference({ Message = this.pMessage, Grep, Append, Exclude }) {
+  GetTextReference({ Message = this.message, Grep, Append, Exclude }) {
     const cSplitter = Message.split(`
 `);
     for (const cLine of cSplitter) {
@@ -8900,21 +9025,21 @@ var TextProductParsing = class {
       }
     }
   }
-  GetPolygon({ Message = this.pMessage }) {
+  GetPolygon({ Message = this.message }) {
     const cCoordinates = [];
     const cPoints = [];
     const cMatch = Message.match(ENUM_REGULAR_EXPRESSIONS.POLYGON_INDEX);
     const cRegion = cMatch?.[1]?.split(/\r?\n/).map((l) => l.trim())?.filter((l) => l && !/[A-Za-z]/.test(l))?.join(" ").trim();
     const cValues = cRegion?.match(ENUM_REGULAR_EXPRESSIONS.POLYGON_COORDINATES);
     if (!cRegion || !cValues || cValues.length === 0) return cCoordinates;
-    if (cValues.every((v) => v.length === 8)) {
+    if (cValues.every((v2) => v2.length === 8)) {
       for (const value of cValues) {
         let lLatitude = Number(value.slice(0, 4)) / 100;
         let lLongitude = Number(value.slice(4, 8)) / 100;
         if (lLongitude < 30) lLongitude += 100;
         cPoints.push({ lat: lLatitude, lon: lLongitude });
       }
-    } else if (cValues.every((v) => v.length === 4)) {
+    } else if (cValues.every((v2) => v2.length === 4)) {
       for (let i = 0; i + 1 < cValues.length; i += 2) {
         let lLatitude = Number(cValues[i]) / 100;
         let lLongitude = Number(cValues[i + 1]) / 100;
@@ -8943,7 +9068,7 @@ var TextProductParsing = class {
     }
     return cCoordinates;
   }
-  GetDescription({ Message = this.pMessage, Handle }) {
+  GetDescription({ Message = this.message, Handle }) {
     const cMessage = Message;
     if (cMessage == "" || cMessage == null) return `This product did not contain a valid description. Please check the product for more information`;
     const cDates = Array.from(Message.matchAll(ENUM_REGULAR_EXPRESSIONS.DATE));
@@ -8990,7 +9115,7 @@ var TextProductParsing = class {
     }
     return Message.trim();
   }
-  GetExpiry({ Message = this.pMessage }) {
+  GetExpiry({ Message = this.message }) {
     const cMatch = Message.match(ENUM_REGULAR_EXPRESSIONS.TEXT_EXPIRY);
     if (!cMatch) return null;
     const [, cExpiry] = cMatch;
@@ -9001,7 +9126,7 @@ var TextProductParsing = class {
     const cExpires = new Date(Date.UTC(cTimestamp.getUTCFullYear(), cTimestamp.getUTCMonth(), cDay, dHour, cMinute));
     return cExpires;
   }
-  GetTextProductEvent({ Message = this.pMessage, Stanza, Issuance, Expiration }) {
+  GetTextProductEvent({ Message = this.message, Stanza, Issuance, Expiration }) {
     const { StanzaInformation } = Stanza;
     const { ID, Product, Discovered } = StanzaInformation;
     const { Label, Statement } = ENUM_REGEX_EVENTS[ID]?.find((A) => A.Match.test(Message)) ?? { Label: `${Discovered ? Product : `${ID} (Unknown)`}`, Statement: true };
@@ -9026,47 +9151,61 @@ __decoratorMetadata(_init3, TextProductParsing);
 
 // src/components/database/execute-query.ts
 var ExecuteQuery = ({ Query, Parameters }) => {
+  var _stack = [];
   try {
-    if (!Bootstrap?.Database) {
-      Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
-      return [];
-    }
-    const cParameters = Array.isArray(Parameters) ? Parameters : [];
-    const cStatement = Bootstrap?.Database?.prepare(Query);
-    return /^\s*select/i.test(Query) ? cStatement?.all(...cParameters) : cStatement?.run(...cParameters);
-  } catch (error) {
-    throw new Error(`${ENUM_STRINGS.DATABASE.QUERY_FAILED}: ${Query}
+    const _ = __using(_stack, new DebugTimer(`ExecuteQuery:${Query}`));
+    try {
+      if (!Bootstrap?.Database) {
+        Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
+        return [];
+      }
+      const cParameters = Array.isArray(Parameters) ? Parameters : [];
+      const cStatement = Bootstrap?.Database?.prepare(Query);
+      return /^\s*select/i.test(Query) ? cStatement?.all(...cParameters) : cStatement?.run(...cParameters);
+    } catch (error) {
+      throw new Error(`${ENUM_STRINGS.DATABASE.QUERY_FAILED}: ${Query}
 ${Parameters}
 Error: ${error}`);
+    }
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
 };
 
 // src/components/geometry/get-unioned-polygon.ts
 var import_polygon_clipping = __toESM(require_polygon_clipping_cjs());
 var GetUnionedPolygon = ({ Polygons }) => {
-  const dbgTickA = performance.now();
-  if (!Polygons || Polygons.length == 0) return null;
-  const cUnionFN = import_polygon_clipping.union;
-  const cUnioned = cUnionFN(...Polygons);
-  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] GetUnionedPolygon` });
-  return {
-    type: `MultiPolygon`,
-    coordinates: cUnioned
-  };
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetUnionedPolygon`));
+    if (!Polygons || Polygons.length == 0) return null;
+    const cUnionFN = import_polygon_clipping.union;
+    const cUnioned = cUnionFN(...Polygons);
+    return {
+      type: `MultiPolygon`,
+      coordinates: cUnioned
+    };
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/events/parsing/univeral-geographical-code.parsing.ts
-var import_node_crypto2 = require("node:crypto");
-var _GetLocationMetadata_dec, _GetPolygon_dec2, _GetExpiry_dec2, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec2, _init4;
-_GetReferences_dec2 = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec2 = [ConstructClassTimer], _GetPolygon_dec2 = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
+var import_node_v8 = require("node:v8");
+var _GetLocationMetadata_dec, _GetPolygon2_dec, _GetPolygon_dec2, _GetExpiry_dec2, _GetHeader_dec, _GetZones_dec, _GetZoneLocations_dec, _GetReferences_dec2, _init4;
+_GetReferences_dec2 = [ConstructClassTimer], _GetZoneLocations_dec = [ConstructClassTimer], _GetZones_dec = [ConstructClassTimer], _GetHeader_dec = [ConstructClassTimer], _GetExpiry_dec2 = [ConstructClassTimer], _GetPolygon_dec2 = [ConstructClassTimer], _GetPolygon2_dec = [ConstructClassTimer], _GetLocationMetadata_dec = [ConstructClassTimer];
 var GeographicalCodeParsing = class {
   constructor({ Message }) {
     __runInitializers(_init4, 5, this);
-    this.pMessage = void 0;
-    this.pMessage = Message;
+    this.message = void 0;
+    this.message = Message;
     return this;
   }
-  GetReferences({ Message = this.pMessage }) {
+  GetReferences({ Message = this.message }) {
     if (!Message) return null;
     const cExpires = this.GetExpiry({ Message });
     const cHeader = this.GetHeader({ Message });
@@ -9082,24 +9221,13 @@ var GeographicalCodeParsing = class {
   GetZoneLocations({ Zones }) {
     const cUnique = Array.from(new Set(Zones));
     const cDiscoveredZones = [];
-    const cMissingZones = [];
-    for (const cZone of cUnique) {
-      const cCached = this.GetCachedZone({ Zone: cZone, Location: [] });
-      if (cCached) {
-        cCached.forEach((lLocation) => cDiscoveredZones.push(lLocation));
-      }
-      if (!cCached) {
-        cMissingZones.push(cZone);
-      }
-    }
-    if (cMissingZones.length > 0) {
+    if (cUnique.length > 0) {
       const cRows = ExecuteQuery({
-        Query: ENUM_STRINGS.DB_STRINGS.QUERIES.LOCATION_LOOKUP.replace(/%s/, cMissingZones.map(() => `?`).join(`,`)),
-        Parameters: cMissingZones
+        Query: ENUM_STRINGS.DB_STRINGS.QUERIES.LOCATION_LOOKUP.replace(/%s/, cUnique.map(() => `?`).join(`,`)),
+        Parameters: cUnique
       });
       cRows.forEach((cRow) => {
         cDiscoveredZones.push(cRow.Location);
-        this.SetCachedZone({ Zone: cRow.ID, Location: [cRow.Location] });
       });
     }
     return Array.from(new Set(cDiscoveredZones));
@@ -9133,14 +9261,14 @@ var GeographicalCodeParsing = class {
     }
     return Array.from(new Set(cZones));
   }
-  GetHeader({ Message = this.pMessage }) {
+  GetHeader({ Message = this.message }) {
     const cStart = Message.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT1);
     const cSub = Message.substring(cStart);
     const cEnd = cSub.search(ENUM_REGULAR_EXPRESSIONS.UGC_PT2);
     const cFinal = cSub.substring(0, cEnd).replace(/\s+/g, "").slice(0, -1);
     return cFinal ?? null;
   }
-  GetExpiry({ Message = this.pMessage }) {
+  GetExpiry({ Message = this.message }) {
     const cRegex = Message.match(ENUM_REGULAR_EXPRESSIONS.UGC_PT3);
     if (!cRegex) return null;
     const [, cExpiry] = cRegex;
@@ -9152,6 +9280,32 @@ var GeographicalCodeParsing = class {
     return cExpires;
   }
   GetPolygon({ Zones, Union }) {
+    let cPolygons = [];
+    const cUniqueZones = [...new Set(Zones.map((z) => z.trim()))].filter((z) => z !== "XX000");
+    const cPlaceholders = cUniqueZones.map(() => `?`).join(`,`);
+    const cQuery = ExecuteQuery({
+      Query: ENUM_STRINGS.DB_STRINGS.QUERIES.ZONE_LOOKUP.replace(/%s/, cPlaceholders),
+      Parameters: cUniqueZones
+    });
+    for (const cRow of cQuery) {
+      const { Geometry } = cRow;
+      const cJSON = (0, import_node_v8.deserialize)(Buffer.from(Geometry, "base64"));
+      const { type, coordinates } = cJSON;
+      if (type == `Polygon`) {
+        cPolygons.push(coordinates);
+      }
+      if (type == `MultiPolygon`) {
+        cPolygons.push(...coordinates);
+      }
+    }
+    if (cPolygons.length == 0) return null;
+    if (Union) {
+      return GetUnionedPolygon({ Polygons: cPolygons });
+    } else {
+      return { type: `MultiPolygon`, coordinates: cPolygons };
+    }
+  }
+  GetPolygon2({ Zones, Union }) {
     const cPolygons = [];
     const cGeometryHashes = /* @__PURE__ */ new Set();
     const cUnique = [...new Set(Zones.map((z) => z.trim()))].filter((z) => z === "XX000" ? false : true);
@@ -9163,7 +9317,7 @@ var GeographicalCodeParsing = class {
     for (const cRow of cRows) {
       const { Geometry } = cRow;
       if (!Geometry) continue;
-      const cHash = (0, import_node_crypto2.createHash)(`Sha256`).update(Geometry).digest(`hex`);
+      const cHash = GetSha256({ Input: Geometry });
       if (cGeometryHashes.has(cHash)) continue;
       cGeometryHashes.add(cHash);
       const cGetometry = JSON.parse(Geometry);
@@ -9200,18 +9354,6 @@ var GeographicalCodeParsing = class {
       )]
     };
   }
-  SetCachedZone({ Zone, Location }) {
-    const { Zones } = Bootstrap.CacheControl.Manager;
-    if (Zones.size >= 5e3) {
-      const cFirstKey = Zones.keys().next().value;
-      Bootstrap.CacheControl.Manager.Zones.delete(cFirstKey);
-    }
-    Bootstrap.CacheControl.Manager.Zones.set(Zone, Location);
-  }
-  GetCachedZone({ Zone }) {
-    const { Zones } = Bootstrap.CacheControl.Manager;
-    return Zones.get(Zone);
-  }
 };
 _init4 = __decoratorStart(null);
 __decorateElement(_init4, 1, "GetReferences", _GetReferences_dec2, GeographicalCodeParsing);
@@ -9220,6 +9362,7 @@ __decorateElement(_init4, 1, "GetZones", _GetZones_dec, GeographicalCodeParsing)
 __decorateElement(_init4, 1, "GetHeader", _GetHeader_dec, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetExpiry", _GetExpiry_dec2, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetPolygon", _GetPolygon_dec2, GeographicalCodeParsing);
+__decorateElement(_init4, 1, "GetPolygon2", _GetPolygon2_dec, GeographicalCodeParsing);
 __decorateElement(_init4, 1, "GetLocationMetadata", _GetLocationMetadata_dec, GeographicalCodeParsing);
 __decoratorMetadata(_init4, GeographicalCodeParsing);
 
@@ -9369,25 +9512,49 @@ var ENUM_TAGS = {
 
 // src/components/events/building/get-event-tags.ts
 var GetEventTags = ({ Message }) => {
-  return [...new Set(
-    Object.values(ENUM_TAGS).flat().filter(({ Match }) => Match.test(Message)).map(({ Label }) => Label)
-  )];
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventTags`));
+    return [...new Set(
+      Object.values(ENUM_TAGS).flat().filter(({ Match }) => Match.test(Message)).map(({ Label }) => Label)
+    )];
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/events/building/get-storm-motion.ts
 var GetStormMotion = ({ Message }) => {
-  const cDirection = Message.replace(/\s+/g, " ").match(/moving\s+(north|south|east|west|northeast|northwest|southeast|southwest)\s+at\s+(\d+)\s+mph/i);
-  if (cDirection) {
-    return cDirection[1].charAt(0).toUpperCase() + cDirection[1].slice(1).toLowerCase() + ` @ ${cDirection[2]} MPH`;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetStormMotion`));
+    const cDirection = Message.replace(/\s+/g, " ").match(/moving\s+(north|south|east|west|northeast|northwest|southeast|southwest)\s+at\s+(\d+)\s+mph/i);
+    if (cDirection) {
+      return cDirection[1].charAt(0).toUpperCase() + cDirection[1].slice(1).toLowerCase() + ` @ ${cDirection[2]} MPH`;
+    }
+    return null;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return null;
 };
 
 // src/components/events/building/get-event-office.ts
 var GetEventOffice = ({ Attributes, WMO, VTEC }) => {
-  const cOffice = VTEC != null ? VTEC?.Tracking?.split(`.`)[0] : Attributes?.cccc ?? (WMO != null ? Array.isArray(WMO) ? WMO?.[0] : WMO : null);
-  const cName = ENUM_FORECAST_OFFICES?.[cOffice] ?? null;
-  return { office: cOffice, name: cName };
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventOffice`));
+    const cOffice = VTEC != null ? VTEC?.Tracking?.split(`.`)[0] : Attributes?.cccc ?? (WMO != null ? Array.isArray(WMO) ? WMO?.[0] : WMO : null);
+    const cName = ENUM_FORECAST_OFFICES?.[cOffice] ?? null;
+    return { office: cOffice, name: cName };
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/utilities/get-base64.ts
@@ -9400,239 +9567,207 @@ var GetBase64 = ({ Input, Encoded = true }) => {
 
 // src/components/events/building/get-event-properties.ts
 var GetEventProperties = ({ Message, Attributes, VTEC, HVTEC, UGC, CapPropertyValues }) => {
-  const cTextProductParsing = new TextProductParsing({ Message });
-  const cGeoParser = new GeographicalCodeParsing({ Message });
-  const cCapParser = new CommonAlertingProtocolParsing({});
-  const { temp, properties } = CapPropertyValues ?? {};
-  const { polygon } = temp ?? {};
-  const { geography, parameters } = properties ?? {};
-  const { zones, wmo } = geography ?? {};
-  const {
-    hail_size,
-    wind_gusts,
-    damage_indicator,
-    snow_squall_indicator,
-    tornado_indicator,
-    flood_indicator,
-    wind_indicator,
-    hail_indicator
-  } = parameters ?? {};
-  const cPolygons = polygon ? cCapParser.GetPolygonGeojson({ Polygon: polygon })?.coordinates : cTextProductParsing.GetPolygon({});
-  const cOffice = CapPropertyValues ? GetEventOffice({ WMO: wmo, VTEC }).office : VTEC?.Office ?? Attributes?.cccc ?? null;
-  const cProperties = {
-    ...cGeoParser.GetLocationMetadata({ Zones: zones ?? UGC?.Zones ?? [], UGC }),
-    description: cTextProductParsing.GetDescription({}),
-    geography: {
-      office: {
-        abbreviation: cOffice,
-        name: ENUM_FORECAST_OFFICES[cOffice] ?? null
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventProperties`));
+    const cTextProductParsing = new TextProductParsing({ Message });
+    const cGeoParser = new GeographicalCodeParsing({ Message });
+    const cCapParser = new CommonAlertingProtocolParsing({});
+    const { temp, properties } = CapPropertyValues ?? {};
+    const { polygon } = temp ?? {};
+    const { geography, parameters } = properties ?? {};
+    const { zones, wmo } = geography ?? {};
+    const {
+      hail_size,
+      wind_gusts,
+      damage_indicator,
+      snow_squall_indicator,
+      tornado_indicator,
+      flood_indicator,
+      wind_indicator,
+      hail_indicator
+    } = parameters ?? {};
+    const cPolygons = polygon ? cCapParser.GetPolygonGeojson({ Polygon: polygon })?.coordinates : cTextProductParsing.GetPolygon({});
+    const cOffice = CapPropertyValues ? GetEventOffice({ WMO: wmo, VTEC }).office : VTEC?.Office ?? Attributes?.cccc ?? null;
+    const cProperties = {
+      ...cGeoParser.GetLocationMetadata({ Zones: zones ?? UGC?.Zones ?? [], UGC }),
+      description: cTextProductParsing.GetDescription({}),
+      geography: {
+        office: {
+          abbreviation: cOffice,
+          name: ENUM_FORECAST_OFFICES[cOffice] ?? null
+        },
+        wmo: wmo ?? Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
+        zones: zones ?? UGC?.Zones ?? [],
+        population: {},
+        polygon_hash: cPolygons.length > 0 ? GetBase64({ Input: JSON.stringify(cPolygons), Encoded: true }) : null
       },
-      wmo: wmo ?? Message.match(ENUM_REGULAR_EXPRESSIONS.OFFICE)?.[0] ?? null,
-      zones: zones ?? UGC?.Zones ?? [],
-      population: {},
-      polygon_hash: cPolygons.length > 0 ? GetBase64({ Input: JSON.stringify(cPolygons), Encoded: true }) : null
-    },
-    parameters: {
-      tags: GetEventTags({ Message }),
-      instructions: cTextProductParsing.GetTextReference({ Grep: [`For your protection`, `do not`, `use extreme caution`], Append: `...`, Exclude: [`.`] }) ?? null,
-      source: cTextProductParsing.GetTextReference({ Grep: [`SOURCE...`], Exclude: [`.`] }) ?? null,
-      hazards: cTextProductParsing.GetTextReference({ Grep: [`HAZARD...`], Exclude: [`.`] }) ?? null,
-      impacts: cTextProductParsing.GetTextReference({ Grep: [`IMPACTS...`], Exclude: [`.`] }) ?? null,
-      hail_size: hail_size ?? cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL SIZE...`, `HAIL...`], Exclude: [`in`] }) ?? null,
-      wind_gusts: wind_gusts ?? cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUST...`, `WIND...`], Exclude: [`mph`] }) ?? null,
-      damage_indicator: damage_indicator ?? snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`DAMAGE THREAT...`, `SNOW SQUALL IMPACT...`], Exclude: [] }) ?? null,
-      snow_squall_indicator: snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: [] }) ?? null,
-      tornado_indicator: tornado_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: [] }) ?? null,
-      flood_indicator: flood_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: [] }) ?? null,
-      flood_rate: cTextProductParsing.GetTextReference({ Grep: [`EXPECTED RAINFALL RATE...`], Exclude: [] }) ?? null,
-      wind_indicator: wind_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: [] }) ?? null,
-      hail_indicator: hail_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: [] }) ?? null,
-      storm_motion: GetStormMotion({ Message }) ?? null
-    },
-    flood_parameters: {
-      severity: HVTEC?.Severity ?? null,
-      cause: HVTEC?.Cause ?? null,
-      record: HVTEC?.Record ?? null
-    },
-    discussion_parameters: {
-      number: cTextProductParsing.GetTextReference({ Grep: [`Mesoscale Discussion `], Exclude: [`Mesoscale Discussion`, `Number`, `...`] })?.toString()?.padStart(4, "0") ?? null,
-      issuance: cTextProductParsing.GetTextReference({ Grep: [`Probability of Watch Issuance...`], Exclude: [`percent`] }) ?? null,
-      concerning: cTextProductParsing.GetTextReference({ Grep: [`Concerning...`], Exclude: [] }) ?? null,
-      max_tornado: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK TORNADO INTENSITY...`], Exclude: [] }) ?? null,
-      max_hail: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK HAIL SIZE...`], Exclude: [] }) ?? null,
-      max_gust: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK WIND GUST...`], Exclude: [] }) ?? null
-    },
-    earthquake_parameters: {
-      magnitude: cTextProductParsing.GetTextReference({ Grep: [`* Magnitude      `, `* MAGNITUDE      `], Exclude: [] }) ?? null,
-      depth: cTextProductParsing.GetTextReference({ Grep: [`* Depth          `, `* DEPTH          `], Exclude: [] }) ?? null,
-      coordinates: cTextProductParsing.GetTextReference({ Grep: [`* Coordinates    `, `* COORDINATES    `], Exclude: [] }) ?? null,
-      location: cTextProductParsing.GetTextReference({ Grep: [`* Location       `, `* LOCATION       `], Exclude: [] }) ?? null,
-      time: cTextProductParsing.GetTextReference({ Grep: [`* Origin Time    `, `* ORIGIN TIME    `], Exclude: [] }) ?? null
-    },
-    watch_parameters: {
-      number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`] })?.replace(/(WT|WS|)/g, "")?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
-      type: Message.includes(`TORNADO WATCH`) ? `TORNADO` : Message.includes(`SEVERE THUNDERSTORM WATCH`) ? `SEVERE THUNDERSTORM` : null,
-      tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 2 OR MORE TORNADOES`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      strong_tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 1 OR MORE STRONG /EF2-EF5/ TORNADOES`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      severe_wind_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 10 OR MORE SEVERE WIND EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      severe_hail_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 10 OR MORE SEVERE HAIL EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      hail_2in_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 1 OR MORE HAIL EVENTS >= 2 INCHES`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      combined_hail_wind_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 6 OR MORE COMBINED SEVERE HAIL/WIND EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      max_hail_inches: cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL /INCHES/`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      max_wind_surface: cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUSTS SURFACE /KNOTS/`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      max_tops_x100feet: cTextProductParsing.GetTextReference({ Grep: [`MAX TOPS /X 100 FEET/`], Exclude: [`%`, `<`, `:`] }) ?? null,
-      pds: cTextProductParsing.GetTextReference({ Grep: [`PARTICULARLY DANGEROUS SITUATION`], Exclude: [`%`, `<`, `:`] }) === `YES` ? true : null
+      parameters: {
+        tags: GetEventTags({ Message }),
+        instructions: cTextProductParsing.GetTextReference({ Grep: [`For your protection`, `do not`, `use extreme caution`], Append: `...`, Exclude: [`.`] }) ?? null,
+        source: cTextProductParsing.GetTextReference({ Grep: [`SOURCE...`], Exclude: [`.`] }) ?? null,
+        hazards: cTextProductParsing.GetTextReference({ Grep: [`HAZARD...`], Exclude: [`.`] }) ?? null,
+        impacts: cTextProductParsing.GetTextReference({ Grep: [`IMPACTS...`], Exclude: [`.`] }) ?? null,
+        hail_size: hail_size ?? cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL SIZE...`, `HAIL...`], Exclude: [`in`] }) ?? null,
+        wind_gusts: wind_gusts ?? cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUST...`, `WIND...`], Exclude: [`mph`] }) ?? null,
+        damage_indicator: damage_indicator ?? snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`DAMAGE THREAT...`, `SNOW SQUALL IMPACT...`], Exclude: [] }) ?? null,
+        snow_squall_indicator: snow_squall_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`SNOW SQUALL...`], Exclude: [] }) ?? null,
+        tornado_indicator: tornado_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`TORNADO...`, `WATERSPOUT...`], Exclude: [] }) ?? null,
+        flood_indicator: flood_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`FLASH FLOOD...`], Exclude: [] }) ?? null,
+        flood_rate: cTextProductParsing.GetTextReference({ Grep: [`EXPECTED RAINFALL RATE...`], Exclude: [] }) ?? null,
+        wind_indicator: wind_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`WIND THREAT...`], Exclude: [] }) ?? null,
+        hail_indicator: hail_indicator ?? cTextProductParsing.GetTextReference({ Grep: [`HAIL THREAT...`], Exclude: [] }) ?? null,
+        storm_motion: GetStormMotion({ Message }) ?? null
+      },
+      flood_parameters: {
+        severity: HVTEC?.Severity ?? null,
+        cause: HVTEC?.Cause ?? null,
+        record: HVTEC?.Record ?? null
+      },
+      discussion_parameters: {
+        number: cTextProductParsing.GetTextReference({ Grep: [`Mesoscale Discussion `], Exclude: [`Mesoscale Discussion`, `Number`, `...`] })?.toString()?.padStart(4, "0") ?? null,
+        issuance: cTextProductParsing.GetTextReference({ Grep: [`Probability of Watch Issuance...`], Exclude: [`percent`] }) ?? null,
+        concerning: cTextProductParsing.GetTextReference({ Grep: [`Concerning...`], Exclude: [] }) ?? null,
+        max_tornado: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK TORNADO INTENSITY...`], Exclude: [] }) ?? null,
+        max_hail: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK HAIL SIZE...`], Exclude: [] }) ?? null,
+        max_gust: cTextProductParsing.GetTextReference({ Grep: [`MOST PROBABLE PEAK WIND GUST...`], Exclude: [] }) ?? null
+      },
+      earthquake_parameters: {
+        magnitude: cTextProductParsing.GetTextReference({ Grep: [`* Magnitude      `, `* MAGNITUDE      `], Exclude: [] }) ?? null,
+        depth: cTextProductParsing.GetTextReference({ Grep: [`* Depth          `, `* DEPTH          `], Exclude: [] }) ?? null,
+        coordinates: cTextProductParsing.GetTextReference({ Grep: [`* Coordinates    `, `* COORDINATES    `], Exclude: [] }) ?? null,
+        location: cTextProductParsing.GetTextReference({ Grep: [`* Location       `, `* LOCATION       `], Exclude: [] }) ?? null,
+        time: cTextProductParsing.GetTextReference({ Grep: [`* Origin Time    `, `* ORIGIN TIME    `], Exclude: [] }) ?? null
+      },
+      watch_parameters: {
+        number: VTEC?.Watch?.Status ? cTextProductParsing.GetTextReference({ Grep: [`ITIES FOR`, `UPDATE FOR`, `Watch Number `], Exclude: [`%`, `<`, `:`] })?.replace(/(WT|WS|)/g, "")?.toString()?.padStart(4, "0") ?? VTEC?.Tracking?.slice(-4)?.toString()?.padStart(4, "0") ?? null : null,
+        type: Message.includes(`TORNADO WATCH`) ? `TORNADO` : Message.includes(`SEVERE THUNDERSTORM WATCH`) ? `SEVERE THUNDERSTORM` : null,
+        tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 2 OR MORE TORNADOES`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        strong_tornado_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 1 OR MORE STRONG /EF2-EF5/ TORNADOES`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        severe_wind_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 10 OR MORE SEVERE WIND EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        severe_hail_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 10 OR MORE SEVERE HAIL EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        hail_2in_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 1 OR MORE HAIL EVENTS >= 2 INCHES`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        combined_hail_wind_probability: cTextProductParsing.GetTextReference({ Grep: [`PROB OF 6 OR MORE COMBINED SEVERE HAIL/WIND EVENTS`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        max_hail_inches: cTextProductParsing.GetTextReference({ Grep: [`MAX HAIL /INCHES/`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        max_wind_surface: cTextProductParsing.GetTextReference({ Grep: [`MAX WIND GUSTS SURFACE /KNOTS/`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        max_tops_x100feet: cTextProductParsing.GetTextReference({ Grep: [`MAX TOPS /X 100 FEET/`], Exclude: [`%`, `<`, `:`] }) ?? null,
+        pds: cTextProductParsing.GetTextReference({ Grep: [`PARTICULARLY DANGEROUS SITUATION`], Exclude: [`%`, `<`, `:`] }) === `YES` ? true : null
+      }
+    };
+    if (isNaN(Number(cProperties.watch_parameters?.number))) {
+      cProperties.watch_parameters.number = null;
     }
-  };
-  if (isNaN(Number(cProperties.watch_parameters?.number))) {
-    cProperties.watch_parameters.number = null;
+    return cProperties;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return cProperties;
-};
-
-// src/components/utilities/get-wildcard.ts
-var GetWildcard = ({ Wildcards, Reference }) => {
-  const cMatched = Wildcards.some((lPattern) => {
-    if (!lPattern) return false;
-    const cLowerP = lPattern.toLowerCase();
-    const cLowerS = Reference.toLowerCase();
-    if (cLowerP === "*" || cLowerP === cLowerS) return true;
-    if (cLowerP.includes("*")) {
-      const cRegex = "^" + cLowerP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$";
-      return new RegExp(cRegex).test(cLowerS);
-    }
-    return false;
-  });
-  return cMatched;
 };
 
 // src/components/events/building/get-event-theme.ts
 var GetEventTheme = ({ Event }) => {
-  const { Themes } = Bootstrap.Settings.GlobalSettings;
-  return Themes.find((lTheme) => GetWildcard({ Wildcards: [lTheme.Event], Reference: Event }))?.RGB ?? `rgb(56, 72, 88)`;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventTheme`));
+    const { Themes } = Bootstrap.Settings.GlobalSettings;
+    return Themes.find((lTheme) => GetWildcard({ Wildcards: [lTheme.Event], Reference: Event }))?.RGB ?? `rgb(56, 72, 88)`;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/events/products/common-alerting-protocol.ts
-var IngestProduct = async (Stanza) => {
-  let lProducts = [];
-  const cParsing = new CommonAlertingProtocolParsing({});
-  const cValidTimeParsing = new ValidTimeEventCodeParsing({});
-  const cGeoJSON = Stanza.Message?.startsWith(`{`) && Stanza.Message?.endsWith(`}`) && JSON.parse(Stanza.Message)?.type === `FeatureCollection`;
-  const cMessages = !cGeoJSON ? Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25) : Object.values(JSON.parse(Stanza.Message).features);
-  if (!cMessages?.length) return;
-  for (const cMessage of cMessages) {
-    const cFilter = !cGeoJSON ? cParsing.GetFilteredMessage({ Message: String(cMessage) }) : cMessage;
-    const cXML2JSON = !cGeoJSON ? await cParsing.GetXML2JSON({ Message: String(cFilter) }) : cMessage;
-    const cPropertyValues = cParsing.GetPropertyValues({ JSON: cXML2JSON });
-    const { temp, properties } = cPropertyValues;
-    const { event, status, issued, expires, geography, description } = properties;
-    const { zones, wmo } = geography;
-    const { id, vtec } = temp;
-    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: String(vtec), ReturnOne: true });
-    const cTracking = GetEventTracking({ Type: `CAP`, Stanza, ID: String(id), VTEC: cVTECRefs, WMO: String(wmo) });
-    const cHeader = GetEventHeader({ Tracking: cTracking });
-    const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
-    lProducts.push({
-      type: `Feature`,
-      geometry: null,
-      properties: {
-        event: event ?? null,
-        parent: event ?? null,
-        status: status ?? null,
-        issued: issued ?? null,
-        expires: expires ?? null,
-        description: description ?? null,
-        theme: GetEventTheme({ Event: event }),
-        source: !cGeoJSON ? ENUM_STRINGS.PRODUCT_TYPES.CAP : ENUM_STRINGS.PRODUCT_TYPES.API,
-        ...cProperties,
-        components: {
-          vtec: cVTECRefs ?? null,
-          ugc: zones?.join(`, `) ?? null,
-          tracking: cTracking,
-          header: cHeader
-        },
-        tracking: {},
-        history: [],
-        attachments: []
-      }
-    });
-  }
-  return lProducts;
-};
-
-// src/components/events/products/text-product.ts
-var IngestProduct2 = async (Stanza) => {
-  let lProducts = [];
-  const cGeoParser = new GeographicalCodeParsing({});
-  const cTextParser = new TextProductParsing({});
-  const { Message, Attributes, StanzaInformation } = Stanza;
-  const { ID } = StanzaInformation;
-  const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
-  if (!cMessages?.length) return;
-  for (const cMessage of cMessages) {
-    const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
-    const cIssuance = new Date(Attributes.issue);
-    const cExpiration = cGeoRefs?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1e3);
-    const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs });
-    const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
-    const cHeader = GetEventHeader({ Tracking: cTracking });
-    const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza, Issuance: cIssuance, Expiration: cExpiration });
-    lProducts.push({
-      type: `Feature`,
-      geometry: null,
-      properties: {
-        event: Label ?? null,
-        parent: Label ?? null,
-        status: Status ?? null,
-        issued: new Date(Issuance).toISOString() ?? null,
-        expires: new Date(Expiry).toISOString() ?? null,
-        theme: GetEventTheme({ Event: Label }),
-        source: cGeoRefs?.Expires ? ENUM_STRINGS.PRODUCT_TYPES.UGC : ENUM_STRINGS.PRODUCT_TYPES.TEXT,
-        ...cProperties,
-        components: {
-          ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
-          tracking: cTracking ?? null,
-          header: cHeader ?? null
-        },
-        tracking: {},
-        history: [],
-        attachments: []
-      }
-    });
-  }
-  return lProducts;
-};
-
-// src/components/events/products/valid-time-event.ts
-var IngestProduct3 = async (Stanza) => {
-  let lProducts = [];
-  const cGeoParser = new GeographicalCodeParsing({});
-  const cValidTimeParsing = new ValidTimeEventCodeParsing({});
-  const { Message, Attributes } = Stanza;
-  const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
-  if (!cMessages?.length) return;
-  for (const cMessage of cMessages) {
-    const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
-    const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage, ReturnOne: false });
-    const cIssuance = new Date(Attributes.issue);
-    for (const cVTEC of Object.values(cVTECRefs)) {
-      const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
-      const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, VTEC: cVTEC });
+var IngestProduct = async (Stanza, isWire) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`IngestCommonAlertingProtocolProduct`));
+    let lProducts = [];
+    const cParsing = new CommonAlertingProtocolParsing({});
+    const cValidTimeParsing = new ValidTimeEventCodeParsing({});
+    const cGeoJSON = !isWire;
+    const cMessages = !cGeoJSON ? Stanza.Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25) : [Stanza.Message];
+    if (!cMessages?.length) return;
+    for (const cMessage of cMessages) {
+      const cFilter = !cGeoJSON ? cParsing.GetFilteredMessage({ Message: String(cMessage) }) : cMessage;
+      const cXML2JSON = !cGeoJSON ? await cParsing.GetXML2JSON({ Message: String(cFilter) }) : cMessage;
+      const cPropertyValues = cParsing.GetPropertyValues({ JSON: cXML2JSON });
+      const { temp, properties } = cPropertyValues;
+      const { event, status, issued, expires, geography, description } = properties;
+      const { zones, wmo } = geography;
+      const { id, vtec } = temp;
+      const cVTECRefs = cValidTimeParsing.GetReferences({ Message: String(vtec), ReturnOne: true });
+      const cTracking = GetEventTracking({ Type: `CAP`, Stanza, ID: String(id), VTEC: cVTECRefs, WMO: String(wmo) });
       const cHeader = GetEventHeader({ Tracking: cTracking });
+      const cProperties = GetEventProperties({ Message: description, VTEC: cVTECRefs, CapPropertyValues: cPropertyValues });
       lProducts.push({
         type: `Feature`,
         geometry: null,
         properties: {
-          event: cVTEC.Name ?? null,
-          parent: cVTEC.Name ?? null,
-          status: cVTEC.Status ?? null,
-          issued: new Date(cIssuance).toISOString() ?? null,
-          expires: new Date(cVTEC.Expires).toISOString() ?? null,
-          theme: GetEventTheme({ Event: cVTEC.Name }),
-          source: ENUM_STRINGS.PRODUCT_TYPES.VTEC,
+          event: event ?? null,
+          parent: event ?? null,
+          status: status ?? null,
+          issued: issued ?? null,
+          expires: expires ?? null,
+          description: description ?? null,
+          theme: GetEventTheme({ Event: event }),
+          source: !cGeoJSON ? ENUM_STRINGS.PRODUCT_TYPES.CAP : ENUM_STRINGS.PRODUCT_TYPES.API,
           ...cProperties,
           components: {
-            vtec: cVTEC ?? null,
+            vtec: cVTECRefs ?? null,
+            ugc: zones?.join(`, `) ?? null,
+            tracking: cTracking,
+            header: cHeader
+          },
+          tracking: {},
+          history: [],
+          attachments: []
+        }
+      });
+    }
+    return lProducts;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
+};
+
+// src/components/events/products/text-product.ts
+var IngestProduct2 = async (Stanza) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`IngestTextProduct`));
+    let lProducts = [];
+    const cGeoParser = new GeographicalCodeParsing({});
+    const cTextParser = new TextProductParsing({});
+    const { Message, Attributes, StanzaInformation } = Stanza;
+    const { ID } = StanzaInformation;
+    const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
+    if (!cMessages?.length) return;
+    for (const cMessage of cMessages) {
+      const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
+      const cIssuance = new Date(Attributes.issue);
+      const cExpiration = cGeoRefs?.Expires ?? new Date(Date.now() + 12 * 60 * 60 * 1e3);
+      const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs });
+      const cTracking = GetEventTracking({ Type: `TEXT`, Stanza, Properties: cProperties, ID });
+      const cHeader = GetEventHeader({ Tracking: cTracking });
+      const { Label, Status, Issuance, Expiry } = cTextParser.GetTextProductEvent({ Message: cMessage, Stanza, Issuance: cIssuance, Expiration: cExpiration });
+      lProducts.push({
+        type: `Feature`,
+        geometry: null,
+        properties: {
+          event: Label ?? null,
+          parent: Label ?? null,
+          status: Status ?? null,
+          issued: new Date(Issuance).toISOString() ?? null,
+          expires: new Date(Expiry).toISOString() ?? null,
+          theme: GetEventTheme({ Event: Label }),
+          source: cGeoRefs?.Expires ? ENUM_STRINGS.PRODUCT_TYPES.UGC : ENUM_STRINGS.PRODUCT_TYPES.TEXT,
+          ...cProperties,
+          components: {
             ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
             tracking: cTracking ?? null,
             header: cHeader ?? null
@@ -9643,96 +9778,164 @@ var IngestProduct3 = async (Stanza) => {
         }
       });
     }
+    return lProducts;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return lProducts;
+};
+
+// src/components/events/products/valid-time-event.ts
+var IngestProduct3 = async (Stanza) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`IngestValidTimeEventProduct`));
+    let lProducts = [];
+    const cGeoParser = new GeographicalCodeParsing({});
+    const cValidTimeParsing = new ValidTimeEventCodeParsing({});
+    const { Message, Attributes } = Stanza;
+    const cMessages = Message?.split(/(?=\$\$)/g)?.map((lMsg) => lMsg.trim())?.filter((lMsg) => lMsg && lMsg !== "$$")?.filter((lMsg) => lMsg.length > 25);
+    if (!cMessages?.length) return;
+    for (const cMessage of cMessages) {
+      const cGeoRefs = cGeoParser.GetReferences({ Message: cMessage });
+      const cVTECRefs = cValidTimeParsing.GetReferences({ Message: cMessage, ReturnOne: false });
+      const cIssuance = new Date(Attributes.issue);
+      for (const cVTEC of Object.values(cVTECRefs)) {
+        const cProperties = GetEventProperties({ Message: cMessage, Attributes, UGC: cGeoRefs, VTEC: cVTEC });
+        const cTracking = GetEventTracking({ Type: `VTEC`, Stanza, Properties: cProperties, VTEC: cVTEC });
+        const cHeader = GetEventHeader({ Tracking: cTracking });
+        lProducts.push({
+          type: `Feature`,
+          geometry: null,
+          properties: {
+            event: cVTEC.Name ?? null,
+            parent: cVTEC.Name ?? null,
+            status: cVTEC.Status ?? null,
+            issued: new Date(cIssuance).toISOString() ?? null,
+            expires: new Date(cVTEC.Expires).toISOString() ?? null,
+            theme: GetEventTheme({ Event: cVTEC.Name }),
+            source: ENUM_STRINGS.PRODUCT_TYPES.VTEC,
+            ...cProperties,
+            components: {
+              vtec: cVTEC ?? null,
+              ugc: cGeoRefs?.Zones?.join(`, `) ?? null,
+              tracking: cTracking ?? null,
+              header: cHeader ?? null
+            },
+            tracking: {},
+            history: [],
+            attachments: []
+          }
+        });
+      }
+    }
+    return lProducts;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/events/filters/get-filtered-stanza.ts
 var GetFilteredStanza = ({ StanzaProduct, StanzaID, Cap }) => {
-  const dbgTickA = performance.now();
-  const { EnableCAP } = Bootstrap.Settings.WeatherWireServiceSettings;
-  const { IgnoredLegacyAWIPS, IgnoredLegacyProducts, ListeningLegacyAWIPS, ListeningLegacyProducts } = Bootstrap.Settings.GlobalSettings.StanzaFiltering;
-  const cWildcardRules = {
-    IGNORED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: IgnoredLegacyProducts, Reference: StanzaProduct, FailValue: true },
-    IGNORED_STANZA_AWIPS: { MinCount: 1, Wildcard: IgnoredLegacyAWIPS, Reference: StanzaID, FailValue: true },
-    ACCEPTED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: ListeningLegacyProducts, Reference: StanzaProduct, FailValue: false },
-    ACCEPTED_STANZA_AWIPS: { MinCount: 1, Wildcard: ListeningLegacyAWIPS, Reference: StanzaID, FailValue: false }
-  };
-  if (!EnableCAP && Cap) {
-    Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: `CAP_DISABLED`, Reference: StanzaProduct, Wildcard: StanzaID } });
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
-    return true;
-  }
-  for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
-    if (Wildcard.length < MinCount) continue;
-    const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
-    if (cResult === FailValue) {
-      Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
-      Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetFilteredStanza`));
+    const { EnableCAP } = Bootstrap.Settings.WeatherWireServiceSettings;
+    const { IgnoredLegacyAWIPS, IgnoredLegacyProducts, ListeningLegacyAWIPS, ListeningLegacyProducts } = Bootstrap.Settings.GlobalSettings.StanzaFiltering;
+    const cWildcardRules = {
+      IGNORED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: IgnoredLegacyProducts, Reference: StanzaProduct, FailValue: true },
+      IGNORED_STANZA_AWIPS: { MinCount: 1, Wildcard: IgnoredLegacyAWIPS, Reference: StanzaID, FailValue: true },
+      ACCEPTED_STANZA_PRODUCTS: { MinCount: 1, Wildcard: ListeningLegacyProducts, Reference: StanzaProduct, FailValue: false },
+      ACCEPTED_STANZA_AWIPS: { MinCount: 1, Wildcard: ListeningLegacyAWIPS, Reference: StanzaID, FailValue: false }
+    };
+    if (!EnableCAP && Cap) {
+      Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: `CAP_DISABLED`, Reference: StanzaProduct, Wildcard: StanzaID } });
       return true;
     }
+    for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
+      if (Wildcard.length < MinCount) continue;
+      const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
+      if (cResult === FailValue) {
+        Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onDeniedStanzaProduct`, Metadata: { Rule: rule, Reference, Wildcard } });
+        return true;
+      }
+    }
+    Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` });
+    return false;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  Logger({ Hidden: true, Message: `${StanzaProduct} (${StanzaID})`, Event: `onAcceptedStanzaProduct` });
-  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] FilterStanza` });
-  return false;
 };
 
 // src/components/events/filters/get-product-wildcard-filtered.ts
 var GetProductWildcardFiltered = ({ Product }) => {
-  const { GlobalSettings } = Bootstrap.Settings;
-  const {
-    ListeningProducts,
-    ListeningOffice,
-    ListeningUGC,
-    ListeningStates,
-    IgnoredOffice,
-    IgnoredUGC,
-    IgnoredStates,
-    TestProducts,
-    ExpiredProducts
-  } = GlobalSettings.AlertFiltering;
-  const { properties } = Product;
-  const { status_parameters, geography, components, source, status, event, states } = properties;
-  const { office, zones } = geography;
-  const { abbreviation } = office;
-  const { test, expired } = status_parameters;
-  const { vtec, tracking } = components;
-  const { SPC, NHC, Status } = vtec?.Watch ?? {};
-  const cWildcardRules = {
-    ACCEPTED_PRODUCTS: { MinCount: 1, Wildcard: ListeningProducts, Reference: event, FailValue: false },
-    ACCEPTED_OFFICE: { MinCount: 1, Wildcard: ListeningOffice, Reference: abbreviation, FailValue: false },
-    ACCEPTED_UGC: { MinCount: 1, Wildcard: ListeningUGC, Reference: zones?.join(`,`), FailValue: false },
-    ACCEPTED_STATES: { MinCount: 1, Wildcard: ListeningStates, Reference: states?.join(`,`), FailValue: false },
-    IGNORED_OFFICE: { MinCount: 1, Wildcard: IgnoredOffice, Reference: abbreviation, FailValue: true },
-    IGNORED_STATES: { MinCount: 1, Wildcard: IgnoredStates, Reference: states?.join(`,`), FailValue: true },
-    IGNORED_UGC: { MinCount: 1, Wildcard: IgnoredUGC, Reference: zones?.join(`,`), FailValue: true }
-  };
-  if (test) {
-    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onTestProduct` });
-    if (!TestProducts) return true;
-  }
-  if (expired) {
-    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onExpiredProduct` });
-    if (!ExpiredProducts) return true;
-  }
-  if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) {
-    const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`;
-    if (!Status) {
-      const cSplit = tracking.split(`.`)?.[0];
-      components.tracking = tracking.replace(cSplit, cCenter);
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetProductWildcardFiltered`));
+    const { GlobalSettings } = Bootstrap.Settings;
+    const {
+      ListeningProducts,
+      ListeningOffice,
+      ListeningUGC,
+      ListeningStates,
+      IgnoredOffice,
+      IgnoredUGC,
+      IgnoredStates,
+      TestProducts,
+      ExpiredProducts
+    } = GlobalSettings.AlertFiltering;
+    const { properties } = Product;
+    const { status_parameters, geography, components, source, status, event, states } = properties;
+    const { office, zones } = geography;
+    const { abbreviation } = office;
+    const { test, expired } = status_parameters;
+    const { vtec, tracking } = components;
+    const { SPC, NHC, Status } = vtec?.Watch ?? {};
+    const cWildcardRules = {
+      ACCEPTED_PRODUCTS: { MinCount: 1, Wildcard: ListeningProducts, Reference: event, FailValue: false },
+      ACCEPTED_OFFICE: { MinCount: 1, Wildcard: ListeningOffice, Reference: abbreviation, FailValue: false },
+      ACCEPTED_UGC: { MinCount: 1, Wildcard: ListeningUGC, Reference: zones?.join(`,`), FailValue: false },
+      ACCEPTED_STATES: { MinCount: 1, Wildcard: ListeningStates, Reference: states?.join(`,`), FailValue: false },
+      IGNORED_OFFICE: { MinCount: 1, Wildcard: IgnoredOffice, Reference: abbreviation, FailValue: true },
+      IGNORED_STATES: { MinCount: 1, Wildcard: IgnoredStates, Reference: states?.join(`,`), FailValue: true },
+      IGNORED_UGC: { MinCount: 1, Wildcard: IgnoredUGC, Reference: zones?.join(`,`), FailValue: true }
+    };
+    if (test) {
+      Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onTestProduct` });
+      if (!TestProducts) return true;
     }
-    Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onWatchProduct` });
-  }
-  for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
-    if (Wildcard.length < MinCount) continue;
-    const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
-    if (cResult === FailValue) {
-      Logger({ Hidden: true, Message: `${event} (${status}) - denied by ${rule}`, Event: `onDeniedProduct`, Metadata: { Product, Rule: rule, Reference, Wildcard } });
-      return true;
+    if (expired) {
+      Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onExpiredProduct` });
+      if (!ExpiredProducts) return true;
     }
+    if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) {
+      const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`;
+      if (!Status) {
+        const cSplit = tracking.split(`.`)?.[0];
+        components.tracking = tracking.replace(cSplit, cCenter);
+      }
+      Logger({ Hidden: true, Message: `${event} (${status})`, Metadata: { Product }, Event: `onWatchProduct` });
+    }
+    for (const [rule, { MinCount, Wildcard, Reference, FailValue }] of Object.entries(cWildcardRules)) {
+      if (Wildcard.length < MinCount) continue;
+      const cResult = GetWildcard({ Wildcards: Wildcard, Reference });
+      if (cResult === FailValue) {
+        Logger({ Hidden: true, Message: `${event} (${status}) - denied by ${rule}`, Event: `onDeniedProduct`, Metadata: { Product, Rule: rule, Reference, Wildcard } });
+        return true;
+      }
+    }
+    Logger({ Hidden: true, Message: `${event} (${status}) - accepted`, Event: `onAcceptedProduct`, Metadata: { Product } });
+    return false;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  Logger({ Hidden: true, Message: `${event} (${status}) - accepted`, Event: `onAcceptedProduct`, Metadata: { Product } });
-  return false;
 };
 
 // src/enums/ingestion/parsing/status-types.enum.ts
@@ -9796,34 +9999,42 @@ var ENUM_HAIL = {
 
 // src/components/events/building/get-event-signature.ts
 var GetEventSignature = ({ Product }) => {
-  const { properties } = Product;
-  const { description, status, expires, parameters, components } = properties;
-  const { hail_size } = parameters;
-  const { vtec } = components;
-  const cTestProduct = ENUM_VTEC_TYPES[vtec?.Product] === `Test Product`;
-  const cStatus = ENUM_STATUS_CORRELATIONS.find((lColumn) => lColumn.Type === status);
-  const cCancellation = ENUM_PRODUCT_CANCELLATION_STRINGS.find((lColumn) => description?.toLowerCase().includes(lColumn));
-  const cTesting = ENUM_TEST_MESSAGES.some(
-    (lColumn) => properties.description?.toLowerCase().includes(lColumn.toLowerCase()) ?? properties?.parameters?.instructions?.toLowerCase().includes(lColumn.toLowerCase())
-  );
-  const statusName = cStatus?.Name ?? status;
-  const isCancelled = Boolean(cCancellation);
-  const isTest = cTestProduct || cTesting;
-  const isExpired = new Date(expires).getTime() < Date.now() || Boolean(cStatus?.Cancel);
-  properties.status = statusName;
-  properties.status_parameters = {
-    ...properties.status_parameters,
-    issued: cStatus?.Issued,
-    updated: cStatus?.Update,
-    statement: cStatus?.Statement,
-    test: isTest,
-    expired: isExpired || isCancelled,
-    ...cStatus?.Cancel && { expired: true }
-  };
-  if (hail_size) {
-    properties.parameters.hail_size += ` (${ENUM_HAIL[hail_size] ?? "--"})`;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventSignature`));
+    const { properties } = Product;
+    const { description, status, expires, parameters, components } = properties;
+    const { hail_size } = parameters;
+    const { vtec } = components;
+    const cTestProduct = ENUM_VTEC_TYPES[vtec?.Product] === `Test Product`;
+    const cStatus = ENUM_STATUS_CORRELATIONS.find((lColumn) => lColumn.Type === status);
+    const cCancellation = ENUM_PRODUCT_CANCELLATION_STRINGS.find((lColumn) => description?.toLowerCase().includes(lColumn));
+    const cTesting = ENUM_TEST_MESSAGES.some(
+      (lColumn) => properties.description?.toLowerCase().includes(lColumn.toLowerCase()) ?? properties?.parameters?.instructions?.toLowerCase().includes(lColumn.toLowerCase())
+    );
+    const statusName = cStatus?.Name ?? status;
+    const isCancelled = Boolean(cCancellation);
+    const isTest = cTestProduct || cTesting;
+    const isExpired = new Date(expires).getTime() < Date.now() || Boolean(cStatus?.Cancel);
+    properties.status = statusName;
+    properties.status_parameters = {
+      ...properties.status_parameters,
+      issued: cStatus?.Issued,
+      updated: cStatus?.Update,
+      statement: cStatus?.Statement,
+      test: isTest,
+      expired: isExpired || isCancelled,
+      ...cStatus?.Cancel && { expired: true }
+    };
+    if (hail_size) {
+      properties.parameters.hail_size += ` (${ENUM_HAIL[hail_size] ?? "--"})`;
+    }
+    return Product;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return Product;
 };
 
 // src/enums/ingestion/post-processing/better-product-names.enum.ts
@@ -9880,93 +10091,117 @@ var ENUM_EVENT_TYPES = {
 
 // src/components/events/building/get-best-event-name.ts
 var GetBestEventName = ({ Product, Description, DamageThreat, SnowSquallThreat, TornadoThreat }) => {
-  const cHooks = ENUM_EVENT_TYPES[Product];
-  if (!cHooks) return Product;
-  let cBestLabel = Product;
-  let cHighestScore = 0;
-  for (const lHook of cHooks) {
-    if (lHook.DamageMatch && (!DamageThreat || !new RegExp(lHook.DamageMatch, "i").test(DamageThreat))) continue;
-    if (lHook.SnowSquallMatch && (!SnowSquallThreat || !new RegExp(lHook.SnowSquallMatch, "i").test(SnowSquallThreat))) continue;
-    if (lHook.TornadoMatch && (!TornadoThreat || !new RegExp(lHook.TornadoMatch, "i").test(TornadoThreat))) continue;
-    if (lHook.Match && (!Description || !lHook.Match.test(Description))) continue;
-    let lScore = lHook.Default ? 1 : 0;
-    if (lHook.DamageMatch) lScore += 2;
-    if (lHook.SnowSquallMatch) lScore += 2;
-    if (lHook.TornadoMatch) lScore += 2;
-    if (lHook.Match) lScore += 3;
-    if (lScore > cHighestScore) {
-      cHighestScore = lScore;
-      cBestLabel = lHook.Label;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetBestEventName:${DamageThreat}:${SnowSquallThreat}:${TornadoThreat}`));
+    const cHooks = ENUM_EVENT_TYPES[Product];
+    if (!cHooks) return Product;
+    let cBestLabel = Product;
+    let cHighestScore = 0;
+    for (const lHook of cHooks) {
+      if (lHook.DamageMatch && (!DamageThreat || !new RegExp(lHook.DamageMatch, "i").test(DamageThreat))) continue;
+      if (lHook.SnowSquallMatch && (!SnowSquallThreat || !new RegExp(lHook.SnowSquallMatch, "i").test(SnowSquallThreat))) continue;
+      if (lHook.TornadoMatch && (!TornadoThreat || !new RegExp(lHook.TornadoMatch, "i").test(TornadoThreat))) continue;
+      if (lHook.Match && (!Description || !lHook.Match.test(Description))) continue;
+      let lScore = lHook.Default ? 1 : 0;
+      if (lHook.DamageMatch) lScore += 2;
+      if (lHook.SnowSquallMatch) lScore += 2;
+      if (lHook.TornadoMatch) lScore += 2;
+      if (lHook.Match) lScore += 3;
+      if (lScore > cHighestScore) {
+        cHighestScore = lScore;
+        cBestLabel = lHook.Label;
+      }
     }
+    return cBestLabel;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return cBestLabel;
 };
 
 // src/components/events/building/get-event-geometry.ts
 var GetEventGeometry = ({ Product, Union = false }) => {
-  const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
-  const { properties } = Product;
-  const { polygon_hash, zones } = properties?.geography;
-  let lGeometry = {
-    type: `Polygon`,
-    coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
-  };
-  if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
-    const cGeometry = new GeographicalCodeParsing({}).GetPolygon({ Zones: zones, Union });
-    if (cGeometry?.type === `Polygon` || cGeometry?.type === `MultiPolygon`) {
-      lGeometry = cGeometry;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventGeometry`));
+    const { GeometryShapefileFallback } = Bootstrap.Settings.GlobalSettings;
+    const { properties } = Product;
+    const { polygon_hash, zones } = properties?.geography;
+    let lGeometry = {
+      type: `Polygon`,
+      coordinates: polygon_hash != null ? JSON.parse(GetBase64({ Input: polygon_hash, Encoded: false })) : []
+    };
+    if (GeometryShapefileFallback && polygon_hash == null && zones?.length > 0) {
+      const cGeometry = new GeographicalCodeParsing({}).GetPolygon({ Zones: zones, Union });
+      if (cGeometry?.type === `Polygon` || cGeometry?.type === `MultiPolygon`) {
+        lGeometry = cGeometry;
+      }
     }
+    return lGeometry;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return lGeometry;
 };
 
 // src/components/events/building/get-event-population.ts
 var GetEventPopulation = ({ Geometry }) => {
-  const callPoints = (cCoordinates) => {
-    if (!Array.isArray(cCoordinates)) return;
-    if (typeof cCoordinates[0] === `number` && typeof cCoordinates[1] === `number`) {
-      cPoints.push(cCoordinates);
-      return;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventPopulation`));
+    const callPoints = (cCoordinates) => {
+      if (!Array.isArray(cCoordinates)) return;
+      if (typeof cCoordinates[0] === `number` && typeof cCoordinates[1] === `number`) {
+        cPoints.push(cCoordinates);
+        return;
+      }
+      cCoordinates.forEach(callPoints);
+    };
+    const cPoints = [];
+    let lMinimumLatitude = Infinity;
+    let lMaximumLatitude = -Infinity;
+    let lMinimumLongitude = Infinity;
+    let lMaximumLongitude = -Infinity;
+    const { CityPopulationAttachments } = Bootstrap.Settings.GlobalSettings;
+    const { coordinates } = Geometry;
+    if (!CityPopulationAttachments || !Array.isArray(coordinates) || coordinates.length === 0) {
+      return { population: 0, towns: [] };
     }
-    cCoordinates.forEach(callPoints);
-  };
-  const cPoints = [];
-  let lMinimumLatitude = Infinity;
-  let lMaximumLatitude = -Infinity;
-  let lMinimumLongitude = Infinity;
-  let lMaximumLongitude = -Infinity;
-  const { CityPopulationAttachments } = Bootstrap.Settings.GlobalSettings;
-  const { coordinates } = Geometry;
-  if (!CityPopulationAttachments || !Array.isArray(coordinates) || coordinates.length === 0) {
-    return { population: 0, towns: [] };
+    callPoints(Geometry.coordinates);
+    for (const [cLongitude, cLatitude] of cPoints) {
+      lMinimumLongitude = Math.min(lMinimumLongitude, cLongitude);
+      lMaximumLongitude = Math.max(lMaximumLongitude, cLongitude);
+      lMinimumLatitude = Math.min(lMinimumLatitude, cLatitude);
+      lMaximumLatitude = Math.max(lMaximumLatitude, cLatitude);
+    }
+    const cQuery = ExecuteQuery({
+      Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP_2,
+      Parameters: [
+        lMinimumLatitude,
+        lMaximumLatitude,
+        lMinimumLongitude,
+        lMaximumLongitude
+      ]
+    });
+    const cPopulation = cQuery.reduce((lAcc, lRow) => {
+      const cCensus = Number(lRow.population);
+      return lAcc + (isNaN(cCensus) ? 0 : cCensus);
+    }, 0);
+    const cCities = cQuery.map((lRow) => ({
+      name: lRow.name,
+      state: lRow.state,
+      county: lRow.county,
+      population: lRow.population
+    }));
+    return { population: cPopulation, towns: cCities };
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  callPoints(Geometry.coordinates);
-  for (const [cLongitude, cLatitude] of cPoints) {
-    lMinimumLongitude = Math.min(lMinimumLongitude, cLongitude);
-    lMaximumLongitude = Math.max(lMaximumLongitude, cLongitude);
-    lMinimumLatitude = Math.min(lMinimumLatitude, cLatitude);
-    lMaximumLatitude = Math.max(lMaximumLatitude, cLatitude);
-  }
-  const cQuery = ExecuteQuery({
-    Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP_2,
-    Parameters: [
-      lMinimumLatitude,
-      lMaximumLatitude,
-      lMinimumLongitude,
-      lMaximumLongitude
-    ]
-  });
-  const cPopulation = cQuery.reduce((lAcc, lRow) => {
-    const cCensus = Number(lRow.population);
-    return lAcc + (isNaN(cCensus) ? 0 : cCensus);
-  }, 0);
-  const cCities = cQuery.map((lRow) => ({
-    name: lRow.name,
-    state: lRow.state,
-    county: lRow.county,
-    population: lRow.population
-  }));
-  return { population: cPopulation, towns: cCities };
 };
 
 // src/enums/maps/us-states.enum.ts
@@ -10026,144 +10261,1267 @@ var ENUM_STATES_FULL_NAMES = {
 
 // src/components/events/building/get-latest-issuance.ts
 var GetLatestIssuance = () => {
-  const cTimestamp = /* @__PURE__ */ new Date();
-  const cCurrent = cTimestamp.getUTCHours() * 100 + cTimestamp.getUTCMinutes();
-  const cEnums = [100, 600, 1300, 1630, 2e3];
-  let lLatest = cEnums[0];
-  for (const cIssuance of cEnums) {
-    if (cCurrent >= cIssuance) {
-      lLatest = cIssuance;
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetLatestIssuance`));
+    const cTimestamp = /* @__PURE__ */ new Date();
+    const cCurrent = cTimestamp.getUTCHours() * 100 + cTimestamp.getUTCMinutes();
+    const cEnums = [100, 600, 1300, 1630, 2e3];
+    let lLatest = cEnums[0];
+    for (const cIssuance of cEnums) {
+      if (cCurrent >= cIssuance) {
+        lLatest = cIssuance;
+      }
     }
+    return lLatest.toString().padStart(4, "0");
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return lLatest.toString().padStart(4, "0");
 };
 
 // src/components/events/building/get-event-attachments.ts
 var ENUM_DIRECTIONS = [`Northern`, `Southern`, `Eastern`, `Western`, `Inland`, `Costal`, `County`];
 var ENUM_BROADCASTIFY_TYPES = [`Other`, `Public Safety`];
 var GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Locations }) => {
-  const { Broadcastify } = Bootstrap.Settings.Integrations;
-  const cAttachments = [];
-  const cIssuance = GetLatestIssuance();
-  const cEvents = [
-    { name: `Image: SPC Day 1 Outlook`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1otlk_${cIssuance}.png` },
-    { name: `Image: SPC Day 1 Outlook (Tornado)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_torn.png` },
-    { name: `Image: SPC Day 1 Outlook (Hail)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_hail.png` },
-    { name: `Image: SPC Day 1 Outlook (Wind)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_wind.png` },
-    { name: `Image: SPC Day 2 Outlook`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2otlk.png` },
-    { name: `Image: SPC Day 2 Outlook (Tornado)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_torn.png` },
-    { name: `Image: SPC Day 2 Outlook (Hail)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_hail.png` },
-    { name: `Image: SPC Day 2 Outlook (Wind)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_wind.png` },
-    { name: `Image: SPC Day 3 Outlook`, target: "Storm Prediction Center Day 3 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day3otlk.png` },
-    { name: `Image: Mesoscale Discussion`, target: "Mesoscale Discussion", attachment: `https://www.spc.noaa.gov/products/md/mcd${DiscussionNumber}.png` },
-    { name: `Image: Tornado Watch`, target: "Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
-    { name: `Image: PDS Tornado Watch`, target: "PDS Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
-    { name: `Image: Severe Thunderstorm Watch`, target: "Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
-    { name: `Image: PDS Severe Thunderstorm Watch`, target: "PDS Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` }
-  ];
-  cAttachments.push(...cEvents.filter(({ target }) => target.toLowerCase() === Product.toLowerCase()).map(({ name, attachment }) => ({ name, link: attachment })));
-  if (Broadcastify.Attachments && Locations?.length > 0) {
-    for (const cLocation of Locations) {
-      if (ENUM_REGULAR_EXPRESSIONS.Location.test(cLocation)) {
-        const cCount = cLocation?.split(",")[0]?.trim().replace(new RegExp(`^(${ENUM_DIRECTIONS.join("|")}) `), "");
-        const cState = ENUM_STATES_FULL_NAMES[cLocation?.split(",")[1]?.trim()];
-        const cFeeds = ExecuteQuery({
-          Query: ENUM_STRINGS.DB_STRINGS.QUERIES.BROADCASTIFY_LOOKUP,
-          Parameters: [cState, cCount]
-        });
-        const cTypes = cFeeds.sort((A, B) => {
-          const indexA = ENUM_BROADCASTIFY_TYPES.indexOf(A.Type);
-          const indexB = ENUM_BROADCASTIFY_TYPES.indexOf(B.Type);
-          return (indexA === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexA) - (indexB === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexB);
-        });
-        const cFiltered = cTypes.filter((cFeed) => Broadcastify.FilteredTags.includes(cFeed.Type));
-        if (cFiltered.length > 0) {
-          cAttachments.push(...cFiltered.map((cBroadcastify) => ({
-            name: `[${cBroadcastify.Type}] ${cBroadcastify.Feed}`,
-            link: cBroadcastify.Link
-          })));
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventAttachments`));
+    const { Broadcastify } = Bootstrap.Settings.Integrations;
+    const cAttachments = [];
+    const cIssuance = GetLatestIssuance();
+    const cEvents = [
+      { name: `Image: SPC Day 1 Outlook`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1otlk_${cIssuance}.png` },
+      { name: `Image: SPC Day 1 Outlook (Tornado)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_torn.png` },
+      { name: `Image: SPC Day 1 Outlook (Hail)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_hail.png` },
+      { name: `Image: SPC Day 1 Outlook (Wind)`, target: "Storm Prediction Center Day 1 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day1probotlk_${cIssuance}_wind.png` },
+      { name: `Image: SPC Day 2 Outlook`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2otlk.png` },
+      { name: `Image: SPC Day 2 Outlook (Tornado)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_torn.png` },
+      { name: `Image: SPC Day 2 Outlook (Hail)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_hail.png` },
+      { name: `Image: SPC Day 2 Outlook (Wind)`, target: "Storm Prediction Center Day 2 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day2probotlk_wind.png` },
+      { name: `Image: SPC Day 3 Outlook`, target: "Storm Prediction Center Day 3 Outlook", attachment: `https://www.spc.noaa.gov/products/outlook/day3otlk.png` },
+      { name: `Image: Mesoscale Discussion`, target: "Mesoscale Discussion", attachment: `https://www.spc.noaa.gov/products/md/mcd${DiscussionNumber}.png` },
+      { name: `Image: Tornado Watch`, target: "Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+      { name: `Image: PDS Tornado Watch`, target: "PDS Tornado Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+      { name: `Image: Severe Thunderstorm Watch`, target: "Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` },
+      { name: `Image: PDS Severe Thunderstorm Watch`, target: "PDS Severe Thunderstorm Watch", attachment: `https://www.spc.noaa.gov/products/watch/ww${WatchNumber}_radar_big.gif` }
+    ];
+    cAttachments.push(...cEvents.filter(({ target }) => target.toLowerCase() === Product.toLowerCase()).map(({ name, attachment }) => ({ name, link: attachment })));
+    if (Broadcastify.Attachments && Locations?.length > 0) {
+      for (const cLocation of Locations) {
+        if (ENUM_REGULAR_EXPRESSIONS.Location.test(cLocation)) {
+          const cCount = cLocation?.split(",")[0]?.trim().replace(new RegExp(`^(${ENUM_DIRECTIONS.join("|")}) `), "");
+          const cState = ENUM_STATES_FULL_NAMES[cLocation?.split(",")[1]?.trim()];
+          const cFeeds = ExecuteQuery({
+            Query: ENUM_STRINGS.DB_STRINGS.QUERIES.BROADCASTIFY_LOOKUP,
+            Parameters: [cState, cCount]
+          });
+          const cTypes = cFeeds.sort((A, B2) => {
+            const indexA = ENUM_BROADCASTIFY_TYPES.indexOf(A.Type);
+            const indexB = ENUM_BROADCASTIFY_TYPES.indexOf(B2.Type);
+            return (indexA === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexA) - (indexB === -1 ? ENUM_BROADCASTIFY_TYPES.length : indexB);
+          });
+          const cFiltered = cTypes.filter((cFeed) => Broadcastify.FilteredTags.includes(cFeed.Type));
+          if (cFiltered.length > 0) {
+            cAttachments.push(...cFiltered.map((cBroadcastify) => ({
+              name: `[${cBroadcastify.Type}] ${cBroadcastify.Feed}`,
+              link: cBroadcastify.Link
+            })));
+          }
         }
       }
     }
+    return cAttachments;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  return cAttachments;
 };
 
-// src/components/events/filters/get-product-filtered.ts
-var GetProductFiltered = ({ Product }) => {
-  const dbgTickA = performance.now();
-  const { GlobalSettings } = Bootstrap.Settings;
-  const { ProductGeometryParsing } = GlobalSettings;
-  const { description, event, discussion_parameters, watch_parameters, locations } = Product?.properties;
-  const { damage_indicator, snow_squall_indicator, tornado_indicator } = Product?.properties?.parameters;
-  const cSignature = Product = GetEventSignature({ Product });
-  const cFilter = GetProductWildcardFiltered({ Product: cSignature });
-  if (!cFilter) {
-    const cGeometry = cSignature.geometry = ProductGeometryParsing ? GetEventGeometry({ Product: cSignature }) : null;
-    cSignature.properties.geography.population = cGeometry ? GetEventPopulation({ Geometry: cGeometry }) : null;
-    cSignature.properties.attachments = GetEventAttachments({ Product: event, DiscussionNumber: discussion_parameters?.number, WatchNumber: watch_parameters?.number, Locations: locations });
-    cSignature.properties.event = GetBestEventName({
-      Product: event,
-      Description: description,
-      DamageThreat: damage_indicator,
-      SnowSquallThreat: snow_squall_indicator,
-      TornadoThreat: tornado_indicator
-    });
-    cSignature.properties.components.event_hash = GetSha256({ Input: JSON.stringify(cSignature.properties) });
+// src/components/geometry/get-normalized-geometry.ts
+var GetNormalizedGeometry = ({ Geometry }) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetNormalizedGeometry`));
+    return Geometry.type === "Polygon" && typeof Geometry.coordinates?.[0]?.[0] === "number" ? { ...Geometry, coordinates: [Geometry.coordinates] } : Geometry;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
-  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] Product Filtering: ${cSignature.properties.event} (${cSignature.properties.status}) - ${cSignature.properties.components.tracking} | Filtered: ${cFilter}` });
-  return !cFilter;
+};
+
+// node_modules/.pnpm/@turf+helpers@7.4.0/node_modules/@turf/helpers/dist/esm/index.js
+var earthRadius = 63710088e-1;
+var factors = {
+  centimeters: earthRadius * 100,
+  centimetres: earthRadius * 100,
+  cm: earthRadius * 100,
+  degrees: 360 / (2 * Math.PI),
+  deg: 360 / (2 * Math.PI),
+  feet: earthRadius * 3.28084,
+  ft: earthRadius * 3.28084,
+  inches: earthRadius * 39.37,
+  in: earthRadius * 39.37,
+  kilometers: earthRadius / 1e3,
+  kilometres: earthRadius / 1e3,
+  km: earthRadius / 1e3,
+  meters: earthRadius,
+  metres: earthRadius,
+  m: earthRadius,
+  miles: earthRadius / 1609.344,
+  mi: earthRadius / 1609.344,
+  millimeters: earthRadius * 1e3,
+  millimetres: earthRadius * 1e3,
+  mm: earthRadius * 1e3,
+  nauticalmiles: earthRadius / 1852,
+  nmi: earthRadius / 1852,
+  radians: 1,
+  rad: 1,
+  yards: earthRadius * 1.0936,
+  yd: earthRadius * 1.0936
+};
+function feature(geom, properties, options = {}) {
+  const feat = { type: "Feature" };
+  if (options.id === 0 || options.id) {
+    feat.id = options.id;
+  }
+  if (options.bbox) {
+    feat.bbox = options.bbox;
+  }
+  feat.properties = properties || {};
+  feat.geometry = geom;
+  return feat;
+}
+function point(coordinates, properties, options = {}) {
+  if (!coordinates) {
+    throw new Error("coordinates is required");
+  }
+  if (!Array.isArray(coordinates)) {
+    throw new Error("coordinates must be an Array");
+  }
+  if (coordinates.length < 2) {
+    throw new Error("coordinates must be at least 2 numbers long");
+  }
+  if (!isNumber(coordinates[0]) || !isNumber(coordinates[1])) {
+    throw new Error("coordinates must contain numbers");
+  }
+  const geom = {
+    type: "Point",
+    coordinates
+  };
+  return feature(geom, properties, options);
+}
+function lineString(coordinates, properties, options = {}) {
+  if (coordinates.length < 2) {
+    throw new Error("coordinates must be an array of two or more positions");
+  }
+  const geom = {
+    type: "LineString",
+    coordinates
+  };
+  return feature(geom, properties, options);
+}
+function featureCollection(features, options = {}) {
+  const fc = { type: "FeatureCollection" };
+  if (options.id) {
+    fc.id = options.id;
+  }
+  if (options.bbox) {
+    fc.bbox = options.bbox;
+  }
+  fc.features = features;
+  return fc;
+}
+function multiLineString(coordinates, properties, options = {}) {
+  const geom = {
+    type: "MultiLineString",
+    coordinates
+  };
+  return feature(geom, properties, options);
+}
+function radiansToLength(radians, units = "kilometers") {
+  const factor = factors[units];
+  if (!factor) {
+    throw new Error(units + " units is invalid");
+  }
+  return radians * factor;
+}
+function radiansToDegrees(radians) {
+  const normalisedRadians = radians % (2 * Math.PI);
+  return normalisedRadians * 180 / Math.PI;
+}
+function degreesToRadians(degrees) {
+  const normalisedDegrees = degrees % 360;
+  return normalisedDegrees * Math.PI / 180;
+}
+function isNumber(num) {
+  return !isNaN(num) && num !== null && !Array.isArray(num);
+}
+
+// node_modules/.pnpm/@turf+invariant@7.4.0/node_modules/@turf/invariant/dist/esm/index.js
+function getCoord(coord) {
+  if (!coord) {
+    throw new Error("coord is required");
+  }
+  if (!Array.isArray(coord)) {
+    if (coord.type === "Feature" && coord.geometry !== null && coord.geometry.type === "Point") {
+      return [...coord.geometry.coordinates];
+    }
+    if (coord.type === "Point") {
+      return [...coord.coordinates];
+    }
+  }
+  if (Array.isArray(coord) && coord.length >= 2 && !Array.isArray(coord[0]) && !Array.isArray(coord[1])) {
+    return [...coord];
+  }
+  throw new Error("coord must be GeoJSON Point or an Array of numbers");
+}
+function getCoords(coords) {
+  if (Array.isArray(coords)) {
+    return coords;
+  }
+  if (coords.type === "Feature") {
+    if (coords.geometry !== null) {
+      return coords.geometry.coordinates;
+    }
+  } else {
+    if (coords.coordinates) {
+      return coords.coordinates;
+    }
+  }
+  throw new Error(
+    "coords must be GeoJSON Feature, Geometry Object or an Array"
+  );
+}
+function getGeom(geojson) {
+  if (geojson.type === "Feature") {
+    return geojson.geometry;
+  }
+  return geojson;
+}
+
+// node_modules/.pnpm/@turf+distance@7.4.0/node_modules/@turf/distance/dist/esm/index.js
+function distance(from, to, options = {}) {
+  var coordinates1 = getCoord(from);
+  var coordinates2 = getCoord(to);
+  var dLat = degreesToRadians(coordinates2[1] - coordinates1[1]);
+  var dLon = degreesToRadians(coordinates2[0] - coordinates1[0]);
+  var lat1 = degreesToRadians(coordinates1[1]);
+  var lat2 = degreesToRadians(coordinates2[1]);
+  var a = Math.pow(Math.sin(dLat / 2), 2) + Math.pow(Math.sin(dLon / 2), 2) * Math.cos(lat1) * Math.cos(lat2);
+  return radiansToLength(
+    2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)),
+    options.units
+  );
+}
+
+// node_modules/.pnpm/@turf+meta@7.4.0/node_modules/@turf/meta/dist/esm/index.js
+function geomEach(geojson, callback) {
+  var i, j, g, geometry, stopG, geometryMaybeCollection, isGeometryCollection, featureProperties, featureBBox, featureId, featureIndex = 0, isFeatureCollection = geojson.type === "FeatureCollection", isFeature = geojson.type === "Feature", stop = isFeatureCollection ? geojson.features.length : 1;
+  for (i = 0; i < stop; i++) {
+    geometryMaybeCollection = isFeatureCollection ? (
+      // @ts-expect-error: Known type conflict
+      geojson.features[i].geometry
+    ) : isFeature ? (
+      // @ts-expect-error: Known type conflict
+      geojson.geometry
+    ) : geojson;
+    featureProperties = isFeatureCollection ? (
+      // @ts-expect-error: Known type conflict
+      geojson.features[i].properties
+    ) : isFeature ? (
+      // @ts-expect-error: Known type conflict
+      geojson.properties
+    ) : {};
+    featureBBox = isFeatureCollection ? (
+      // @ts-expect-error: Known type conflict
+      geojson.features[i].bbox
+    ) : isFeature ? (
+      // @ts-expect-error: Known type conflict
+      geojson.bbox
+    ) : void 0;
+    featureId = isFeatureCollection ? (
+      // @ts-expect-error: Known type conflict
+      geojson.features[i].id
+    ) : isFeature ? (
+      // @ts-expect-error: Known type conflict
+      geojson.id
+    ) : void 0;
+    isGeometryCollection = geometryMaybeCollection ? geometryMaybeCollection.type === "GeometryCollection" : false;
+    stopG = isGeometryCollection ? geometryMaybeCollection.geometries.length : 1;
+    for (g = 0; g < stopG; g++) {
+      geometry = isGeometryCollection ? geometryMaybeCollection.geometries[g] : geometryMaybeCollection;
+      if (geometry === null) {
+        if (
+          // @ts-expect-error: Known type conflict
+          callback(
+            // @ts-expect-error: Known type conflict
+            null,
+            featureIndex,
+            featureProperties,
+            featureBBox,
+            featureId
+          ) === false
+        )
+          return false;
+        continue;
+      }
+      switch (geometry.type) {
+        case "Point":
+        case "LineString":
+        case "MultiPoint":
+        case "Polygon":
+        case "MultiLineString":
+        case "MultiPolygon": {
+          if (
+            // @ts-expect-error: Known type conflict
+            callback(
+              geometry,
+              featureIndex,
+              featureProperties,
+              featureBBox,
+              featureId
+            ) === false
+          )
+            return false;
+          break;
+        }
+        case "GeometryCollection": {
+          for (j = 0; j < geometry.geometries.length; j++) {
+            if (
+              // @ts-expect-error: Known type conflict
+              callback(
+                geometry.geometries[j],
+                featureIndex,
+                featureProperties,
+                featureBBox,
+                featureId
+              ) === false
+            )
+              return false;
+          }
+          break;
+        }
+        default:
+          throw new Error("Unknown Geometry Type");
+      }
+    }
+    featureIndex++;
+  }
+}
+function flattenEach(geojson, callback) {
+  geomEach(geojson, function(geometry, featureIndex, properties, bbox, id) {
+    var type = geometry === null ? null : geometry.type;
+    switch (type) {
+      case null:
+      case "Point":
+      case "LineString":
+      case "Polygon":
+        if (
+          // @ts-expect-error: Known type conflict
+          callback(
+            feature(geometry, properties, { bbox, id }),
+            featureIndex,
+            0
+          ) === false
+        )
+          return false;
+        return;
+    }
+    var geomType;
+    switch (type) {
+      case "MultiPoint":
+        geomType = "Point";
+        break;
+      case "MultiLineString":
+        geomType = "LineString";
+        break;
+      case "MultiPolygon":
+        geomType = "Polygon";
+        break;
+    }
+    for (
+      var multiFeatureIndex = 0;
+      // @ts-expect-error: Known type conflict
+      multiFeatureIndex < geometry.coordinates.length;
+      multiFeatureIndex++
+    ) {
+      var coordinate = geometry.coordinates[multiFeatureIndex];
+      var geom = {
+        type: geomType,
+        coordinates: coordinate
+      };
+      if (
+        // @ts-expect-error: Known type conflict
+        callback(feature(geom, properties), featureIndex, multiFeatureIndex) === false
+      )
+        return false;
+    }
+  });
+}
+
+// node_modules/.pnpm/robust-predicates@3.0.3/node_modules/robust-predicates/esm/util.js
+var epsilon = 11102230246251565e-32;
+var splitter = 134217729;
+var resulterrbound = (3 + 8 * epsilon) * epsilon;
+function sum(elen, e, flen, f, h) {
+  let Q, Qnew, hh, bvirt;
+  let enow = e[0];
+  let fnow = f[0];
+  let eindex = 0;
+  let findex = 0;
+  if (fnow > enow === fnow > -enow) {
+    Q = enow;
+    enow = e[++eindex];
+  } else {
+    Q = fnow;
+    fnow = f[++findex];
+  }
+  let hindex = 0;
+  if (eindex < elen && findex < flen) {
+    if (fnow > enow === fnow > -enow) {
+      Qnew = enow + Q;
+      hh = Q - (Qnew - enow);
+      enow = e[++eindex];
+    } else {
+      Qnew = fnow + Q;
+      hh = Q - (Qnew - fnow);
+      fnow = f[++findex];
+    }
+    Q = Qnew;
+    if (hh !== 0) {
+      h[hindex++] = hh;
+    }
+    while (eindex < elen && findex < flen) {
+      if (fnow > enow === fnow > -enow) {
+        Qnew = Q + enow;
+        bvirt = Qnew - Q;
+        hh = Q - (Qnew - bvirt) + (enow - bvirt);
+        enow = e[++eindex];
+      } else {
+        Qnew = Q + fnow;
+        bvirt = Qnew - Q;
+        hh = Q - (Qnew - bvirt) + (fnow - bvirt);
+        fnow = f[++findex];
+      }
+      Q = Qnew;
+      if (hh !== 0) {
+        h[hindex++] = hh;
+      }
+    }
+  }
+  while (eindex < elen) {
+    Qnew = Q + enow;
+    bvirt = Qnew - Q;
+    hh = Q - (Qnew - bvirt) + (enow - bvirt);
+    enow = e[++eindex];
+    Q = Qnew;
+    if (hh !== 0) {
+      h[hindex++] = hh;
+    }
+  }
+  while (findex < flen) {
+    Qnew = Q + fnow;
+    bvirt = Qnew - Q;
+    hh = Q - (Qnew - bvirt) + (fnow - bvirt);
+    fnow = f[++findex];
+    Q = Qnew;
+    if (hh !== 0) {
+      h[hindex++] = hh;
+    }
+  }
+  if (Q !== 0 || hindex === 0) {
+    h[hindex++] = Q;
+  }
+  return hindex;
+}
+function estimate(elen, e) {
+  let Q = e[0];
+  for (let i = 1; i < elen; i++) Q += e[i];
+  return Q;
+}
+function vec(n) {
+  return new Float64Array(n);
+}
+
+// node_modules/.pnpm/robust-predicates@3.0.3/node_modules/robust-predicates/esm/orient2d.js
+var ccwerrboundA = (3 + 16 * epsilon) * epsilon;
+var ccwerrboundB = (2 + 12 * epsilon) * epsilon;
+var ccwerrboundC = (9 + 64 * epsilon) * epsilon * epsilon;
+var B = vec(4);
+var C1 = vec(8);
+var C2 = vec(12);
+var D = vec(16);
+var u = vec(4);
+function orient2dadapt(ax, ay, bx, by, cx, cy, detsum) {
+  let acxtail, acytail, bcxtail, bcytail;
+  let bvirt, c, ahi, alo, bhi, blo, _i, _j, _0, s1, s0, t1, t0, u32;
+  const acx = ax - cx;
+  const bcx = bx - cx;
+  const acy = ay - cy;
+  const bcy = by - cy;
+  s1 = acx * bcy;
+  c = splitter * acx;
+  ahi = c - (c - acx);
+  alo = acx - ahi;
+  c = splitter * bcy;
+  bhi = c - (c - bcy);
+  blo = bcy - bhi;
+  s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
+  t1 = acy * bcx;
+  c = splitter * acy;
+  ahi = c - (c - acy);
+  alo = acy - ahi;
+  c = splitter * bcx;
+  bhi = c - (c - bcx);
+  blo = bcx - bhi;
+  t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
+  _i = s0 - t0;
+  bvirt = s0 - _i;
+  B[0] = s0 - (_i + bvirt) + (bvirt - t0);
+  _j = s1 + _i;
+  bvirt = _j - s1;
+  _0 = s1 - (_j - bvirt) + (_i - bvirt);
+  _i = _0 - t1;
+  bvirt = _0 - _i;
+  B[1] = _0 - (_i + bvirt) + (bvirt - t1);
+  u32 = _j + _i;
+  bvirt = u32 - _j;
+  B[2] = _j - (u32 - bvirt) + (_i - bvirt);
+  B[3] = u32;
+  let det = estimate(4, B);
+  let errbound = ccwerrboundB * detsum;
+  if (det >= errbound || -det >= errbound) {
+    return det;
+  }
+  bvirt = ax - acx;
+  acxtail = ax - (acx + bvirt) + (bvirt - cx);
+  bvirt = bx - bcx;
+  bcxtail = bx - (bcx + bvirt) + (bvirt - cx);
+  bvirt = ay - acy;
+  acytail = ay - (acy + bvirt) + (bvirt - cy);
+  bvirt = by - bcy;
+  bcytail = by - (bcy + bvirt) + (bvirt - cy);
+  if (acxtail === 0 && acytail === 0 && bcxtail === 0 && bcytail === 0) {
+    return det;
+  }
+  errbound = ccwerrboundC * detsum + resulterrbound * Math.abs(det);
+  det += acx * bcytail + bcy * acxtail - (acy * bcxtail + bcx * acytail);
+  if (det >= errbound || -det >= errbound) return det;
+  s1 = acxtail * bcy;
+  c = splitter * acxtail;
+  ahi = c - (c - acxtail);
+  alo = acxtail - ahi;
+  c = splitter * bcy;
+  bhi = c - (c - bcy);
+  blo = bcy - bhi;
+  s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
+  t1 = acytail * bcx;
+  c = splitter * acytail;
+  ahi = c - (c - acytail);
+  alo = acytail - ahi;
+  c = splitter * bcx;
+  bhi = c - (c - bcx);
+  blo = bcx - bhi;
+  t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
+  _i = s0 - t0;
+  bvirt = s0 - _i;
+  u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+  _j = s1 + _i;
+  bvirt = _j - s1;
+  _0 = s1 - (_j - bvirt) + (_i - bvirt);
+  _i = _0 - t1;
+  bvirt = _0 - _i;
+  u[1] = _0 - (_i + bvirt) + (bvirt - t1);
+  u32 = _j + _i;
+  bvirt = u32 - _j;
+  u[2] = _j - (u32 - bvirt) + (_i - bvirt);
+  u[3] = u32;
+  const C1len = sum(4, B, 4, u, C1);
+  s1 = acx * bcytail;
+  c = splitter * acx;
+  ahi = c - (c - acx);
+  alo = acx - ahi;
+  c = splitter * bcytail;
+  bhi = c - (c - bcytail);
+  blo = bcytail - bhi;
+  s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
+  t1 = acy * bcxtail;
+  c = splitter * acy;
+  ahi = c - (c - acy);
+  alo = acy - ahi;
+  c = splitter * bcxtail;
+  bhi = c - (c - bcxtail);
+  blo = bcxtail - bhi;
+  t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
+  _i = s0 - t0;
+  bvirt = s0 - _i;
+  u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+  _j = s1 + _i;
+  bvirt = _j - s1;
+  _0 = s1 - (_j - bvirt) + (_i - bvirt);
+  _i = _0 - t1;
+  bvirt = _0 - _i;
+  u[1] = _0 - (_i + bvirt) + (bvirt - t1);
+  u32 = _j + _i;
+  bvirt = u32 - _j;
+  u[2] = _j - (u32 - bvirt) + (_i - bvirt);
+  u[3] = u32;
+  const C2len = sum(C1len, C1, 4, u, C2);
+  s1 = acxtail * bcytail;
+  c = splitter * acxtail;
+  ahi = c - (c - acxtail);
+  alo = acxtail - ahi;
+  c = splitter * bcytail;
+  bhi = c - (c - bcytail);
+  blo = bcytail - bhi;
+  s0 = alo * blo - (s1 - ahi * bhi - alo * bhi - ahi * blo);
+  t1 = acytail * bcxtail;
+  c = splitter * acytail;
+  ahi = c - (c - acytail);
+  alo = acytail - ahi;
+  c = splitter * bcxtail;
+  bhi = c - (c - bcxtail);
+  blo = bcxtail - bhi;
+  t0 = alo * blo - (t1 - ahi * bhi - alo * bhi - ahi * blo);
+  _i = s0 - t0;
+  bvirt = s0 - _i;
+  u[0] = s0 - (_i + bvirt) + (bvirt - t0);
+  _j = s1 + _i;
+  bvirt = _j - s1;
+  _0 = s1 - (_j - bvirt) + (_i - bvirt);
+  _i = _0 - t1;
+  bvirt = _0 - _i;
+  u[1] = _0 - (_i + bvirt) + (bvirt - t1);
+  u32 = _j + _i;
+  bvirt = u32 - _j;
+  u[2] = _j - (u32 - bvirt) + (_i - bvirt);
+  u[3] = u32;
+  const Dlen = sum(C2len, C2, 4, u, D);
+  return D[Dlen - 1];
+}
+function orient2d(ax, ay, bx, by, cx, cy) {
+  const detleft = (ay - cy) * (bx - cx);
+  const detright = (ax - cx) * (by - cy);
+  const det = detleft - detright;
+  const detsum = Math.abs(detleft + detright);
+  if (Math.abs(det) >= ccwerrboundA * detsum) return det;
+  return -orient2dadapt(ax, ay, bx, by, cx, cy, detsum);
+}
+
+// node_modules/.pnpm/robust-predicates@3.0.3/node_modules/robust-predicates/esm/orient3d.js
+var o3derrboundA = (7 + 56 * epsilon) * epsilon;
+var o3derrboundB = (3 + 28 * epsilon) * epsilon;
+var o3derrboundC = (26 + 288 * epsilon) * epsilon * epsilon;
+var bc = vec(4);
+var ca = vec(4);
+var ab = vec(4);
+var at_b = vec(4);
+var at_c = vec(4);
+var bt_c = vec(4);
+var bt_a = vec(4);
+var ct_a = vec(4);
+var ct_b = vec(4);
+var bct = vec(8);
+var cat = vec(8);
+var abt = vec(8);
+var u2 = vec(4);
+var _8 = vec(8);
+var _8b = vec(8);
+var _16 = vec(16);
+var _12 = vec(12);
+var fin = vec(192);
+var fin2 = vec(192);
+
+// node_modules/.pnpm/robust-predicates@3.0.3/node_modules/robust-predicates/esm/incircle.js
+var iccerrboundA = (10 + 96 * epsilon) * epsilon;
+var iccerrboundB = (4 + 48 * epsilon) * epsilon;
+var iccerrboundC = (44 + 576 * epsilon) * epsilon * epsilon;
+var bc2 = vec(4);
+var ca2 = vec(4);
+var ab2 = vec(4);
+var aa = vec(4);
+var bb = vec(4);
+var cc = vec(4);
+var u3 = vec(4);
+var v = vec(4);
+var axtbc = vec(8);
+var aytbc = vec(8);
+var bxtca = vec(8);
+var bytca = vec(8);
+var cxtab = vec(8);
+var cytab = vec(8);
+var abt2 = vec(8);
+var bct2 = vec(8);
+var cat2 = vec(8);
+var abtt = vec(4);
+var bctt = vec(4);
+var catt = vec(4);
+var _82 = vec(8);
+var _162 = vec(16);
+var _16b = vec(16);
+var _16c = vec(16);
+var _32 = vec(32);
+var _32b = vec(32);
+var _48 = vec(48);
+var _64 = vec(64);
+var fin3 = vec(1152);
+var fin22 = vec(1152);
+
+// node_modules/.pnpm/robust-predicates@3.0.3/node_modules/robust-predicates/esm/insphere.js
+var isperrboundA = (16 + 224 * epsilon) * epsilon;
+var isperrboundB = (5 + 72 * epsilon) * epsilon;
+var isperrboundC = (71 + 1408 * epsilon) * epsilon * epsilon;
+var ab3 = vec(4);
+var bc3 = vec(4);
+var cd = vec(4);
+var de = vec(4);
+var ea = vec(4);
+var ac = vec(4);
+var bd = vec(4);
+var ce = vec(4);
+var da = vec(4);
+var eb = vec(4);
+var abc = vec(24);
+var bcd = vec(24);
+var cde = vec(24);
+var dea = vec(24);
+var eab = vec(24);
+var abd = vec(24);
+var bce = vec(24);
+var cda = vec(24);
+var deb = vec(24);
+var eac = vec(24);
+var adet = vec(1152);
+var bdet = vec(1152);
+var cdet = vec(1152);
+var ddet = vec(1152);
+var edet = vec(1152);
+var abdet = vec(2304);
+var cddet = vec(2304);
+var cdedet = vec(3456);
+var deter = vec(5760);
+var _83 = vec(8);
+var _8b2 = vec(8);
+var _8c = vec(8);
+var _163 = vec(16);
+var _24 = vec(24);
+var _482 = vec(48);
+var _48b = vec(48);
+var _96 = vec(96);
+var _192 = vec(192);
+var _384x = vec(384);
+var _384y = vec(384);
+var _384z = vec(384);
+var _768 = vec(768);
+var xdet = vec(96);
+var ydet = vec(96);
+var zdet = vec(96);
+var fin4 = vec(1152);
+
+// node_modules/.pnpm/point-in-polygon-hao@1.2.4/node_modules/point-in-polygon-hao/dist/esm/index.js
+function pointInPolygon(p, polygon) {
+  var i;
+  var ii;
+  var k = 0;
+  var f;
+  var u1;
+  var v1;
+  var u22;
+  var v2;
+  var currentP;
+  var nextP;
+  var x = p[0];
+  var y = p[1];
+  var numContours = polygon.length;
+  for (i = 0; i < numContours; i++) {
+    ii = 0;
+    var contour = polygon[i];
+    var contourLen = contour.length - 1;
+    currentP = contour[0];
+    if (currentP[0] !== contour[contourLen][0] && currentP[1] !== contour[contourLen][1]) {
+      throw new Error("First and last coordinates in a ring must be the same");
+    }
+    u1 = currentP[0] - x;
+    v1 = currentP[1] - y;
+    for (ii; ii < contourLen; ii++) {
+      nextP = contour[ii + 1];
+      u22 = nextP[0] - x;
+      v2 = nextP[1] - y;
+      if (v1 === 0 && v2 === 0) {
+        if (u22 <= 0 && u1 >= 0 || u1 <= 0 && u22 >= 0) {
+          return 0;
+        }
+      } else if (v2 >= 0 && v1 <= 0 || v2 <= 0 && v1 >= 0) {
+        f = orient2d(u1, u22, v1, v2, 0, 0);
+        if (f === 0) {
+          return 0;
+        }
+        if (f > 0 && v2 > 0 && v1 <= 0 || f < 0 && v2 <= 0 && v1 > 0) {
+          k++;
+        }
+      }
+      currentP = nextP;
+      v1 = v2;
+      u1 = u22;
+    }
+  }
+  if (k % 2 === 0) {
+    return false;
+  }
+  return true;
+}
+
+// node_modules/.pnpm/@turf+boolean-point-in-polygon@7.4.0/node_modules/@turf/boolean-point-in-polygon/dist/esm/index.js
+function booleanPointInPolygon(point2, polygon, options = {}) {
+  if (!point2) {
+    throw new Error("point is required");
+  }
+  if (!polygon) {
+    throw new Error("polygon is required");
+  }
+  const pt = getCoord(point2);
+  const geom = getGeom(polygon);
+  const type = geom.type;
+  const bbox = polygon.bbox;
+  let polys = geom.coordinates;
+  if (bbox && inBBox(pt, bbox) === false) {
+    return false;
+  }
+  if (type === "Polygon") {
+    polys = [polys];
+  }
+  for (var i = 0; i < polys.length; ++i) {
+    const polyResult = pointInPolygon(pt, polys[i]);
+    if (polyResult === 0 && !options.ignoreBoundary) return true;
+    else if (polyResult) return true;
+  }
+  return false;
+}
+function inBBox(pt, bbox) {
+  return bbox[0] <= pt[0] && bbox[1] <= pt[1] && bbox[2] >= pt[0] && bbox[3] >= pt[1];
+}
+
+// node_modules/.pnpm/@turf+nearest-point-on-line@7.4.0/node_modules/@turf/nearest-point-on-line/dist/esm/index.js
+var __defProp2 = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp2 = (obj, key, value) => key in obj ? __defProp2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp2.call(b, prop))
+      __defNormalProp2(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp2(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+function nearestPointOnLine(lines, inputPoint, options = {}) {
+  if (!lines || !inputPoint) {
+    throw new Error("lines and inputPoint are required arguments");
+  }
+  const inputPos = getCoord(inputPoint);
+  let closestPt = point([Infinity, Infinity], {
+    lineStringIndex: -1,
+    segmentIndex: -1,
+    totalDistance: -1,
+    lineDistance: -1,
+    segmentDistance: -1,
+    pointDistance: Infinity,
+    // deprecated properties START
+    multiFeatureIndex: -1,
+    index: -1,
+    location: -1,
+    dist: Infinity
+    // deprecated properties END
+  });
+  let totalDistance = 0;
+  let lineDistance = 0;
+  let currentLineStringIndex = -1;
+  flattenEach(
+    lines,
+    function(line, _featureIndex, lineStringIndex) {
+      if (currentLineStringIndex !== lineStringIndex) {
+        currentLineStringIndex = lineStringIndex;
+        lineDistance = 0;
+      }
+      const coords = getCoords(line);
+      for (let i = 0; i < coords.length - 1; i++) {
+        const start = point(coords[i]);
+        const startPos = getCoord(start);
+        const stop = point(coords[i + 1]);
+        const stopPos = getCoord(stop);
+        const segmentLength = distance(start, stop, options);
+        let intersectPos;
+        let wasEnd;
+        if (stopPos[0] === inputPos[0] && stopPos[1] === inputPos[1]) {
+          [intersectPos, wasEnd] = [stopPos, true];
+        } else if (startPos[0] === inputPos[0] && startPos[1] === inputPos[1]) {
+          [intersectPos, wasEnd] = [startPos, false];
+        } else {
+          [intersectPos, wasEnd] = nearestPointOnSegment(
+            startPos,
+            stopPos,
+            inputPos
+          );
+        }
+        const pointDistance = distance(inputPoint, intersectPos, options);
+        if (pointDistance < closestPt.properties.pointDistance) {
+          const segmentDistance = distance(start, intersectPos, options);
+          closestPt = point(intersectPos, {
+            lineStringIndex,
+            // Legacy behaviour where index progresses to next segment # if we
+            // went with the end point this iteration.
+            segmentIndex: wasEnd ? i + 1 : i,
+            totalDistance: totalDistance + segmentDistance,
+            lineDistance: lineDistance + segmentDistance,
+            segmentDistance,
+            pointDistance,
+            // deprecated properties START
+            multiFeatureIndex: -1,
+            index: -1,
+            location: -1,
+            dist: Infinity
+            // deprecated properties END
+          });
+          closestPt.properties = __spreadProps(__spreadValues({}, closestPt.properties), {
+            multiFeatureIndex: closestPt.properties.lineStringIndex,
+            index: closestPt.properties.segmentIndex,
+            location: closestPt.properties.totalDistance,
+            dist: closestPt.properties.pointDistance
+            // deprecated properties END
+          });
+        }
+        totalDistance += segmentLength;
+        lineDistance += segmentLength;
+      }
+    }
+  );
+  return closestPt;
+}
+function dot(v1, v2) {
+  const [v1x, v1y, v1z] = v1;
+  const [v2x, v2y, v2z] = v2;
+  return v1x * v2x + v1y * v2y + v1z * v2z;
+}
+function cross(v1, v2) {
+  const [v1x, v1y, v1z] = v1;
+  const [v2x, v2y, v2z] = v2;
+  return [v1y * v2z - v1z * v2y, v1z * v2x - v1x * v2z, v1x * v2y - v1y * v2x];
+}
+function magnitude(v2) {
+  return Math.sqrt(Math.pow(v2[0], 2) + Math.pow(v2[1], 2) + Math.pow(v2[2], 2));
+}
+function normalize(v2) {
+  const mag = magnitude(v2);
+  return [v2[0] / mag, v2[1] / mag, v2[2] / mag];
+}
+function lngLatToVector(a) {
+  const lat = degreesToRadians(a[1]);
+  const lng = degreesToRadians(a[0]);
+  return [
+    Math.cos(lat) * Math.cos(lng),
+    Math.cos(lat) * Math.sin(lng),
+    Math.sin(lat)
+  ];
+}
+function vectorToLngLat(v2) {
+  const [x, y, z] = v2;
+  const zClamp = Math.min(Math.max(z, -1), 1);
+  const lat = radiansToDegrees(Math.asin(zClamp));
+  const lng = radiansToDegrees(Math.atan2(y, x));
+  return [lng, lat];
+}
+function nearestPointOnSegment(posA, posB, posC) {
+  const A = lngLatToVector(posA);
+  const B2 = lngLatToVector(posB);
+  const C = lngLatToVector(posC);
+  const segmentAxis = cross(A, B2);
+  if (segmentAxis[0] === 0 && segmentAxis[1] === 0 && segmentAxis[2] === 0) {
+    if (dot(A, B2) > 0) {
+      return [[...posB], true];
+    } else {
+      return [[...posC], false];
+    }
+  }
+  const targetAxis = cross(segmentAxis, C);
+  if (targetAxis[0] === 0 && targetAxis[1] === 0 && targetAxis[2] === 0) {
+    return [[...posB], true];
+  }
+  const intersectionAxis = cross(targetAxis, segmentAxis);
+  const I1 = normalize(intersectionAxis);
+  const I2 = [-I1[0], -I1[1], -I1[2]];
+  const I = dot(C, I1) > dot(C, I2) ? I1 : I2;
+  const segmentAxisNorm = normalize(segmentAxis);
+  const cmpAI = dot(cross(A, I), segmentAxisNorm);
+  const cmpIB = dot(cross(I, B2), segmentAxisNorm);
+  if (cmpAI >= 0 && cmpIB >= 0) {
+    return [vectorToLngLat(I), false];
+  }
+  if (dot(A, C) > dot(B2, C)) {
+    return [[...posA], false];
+  } else {
+    return [[...posB], true];
+  }
+}
+
+// node_modules/.pnpm/@turf+polygon-to-line@7.4.0/node_modules/@turf/polygon-to-line/dist/esm/index.js
+function polygonToLine(poly, options = {}) {
+  const geom = getGeom(poly);
+  if (!options.properties && poly.type === "Feature") {
+    options.properties = poly.properties;
+  }
+  switch (geom.type) {
+    case "Polygon":
+      return singlePolygonToLine(geom, options);
+    case "MultiPolygon":
+      return multiPolygonToLine(geom, options);
+    default:
+      throw new Error("invalid poly");
+  }
+}
+function singlePolygonToLine(poly, options = {}) {
+  const geom = getGeom(poly);
+  const coords = geom.coordinates;
+  const properties = options.properties ? options.properties : poly.type === "Feature" ? poly.properties : {};
+  return coordsToLine(coords, properties);
+}
+function multiPolygonToLine(multiPoly, options = {}) {
+  const geom = getGeom(multiPoly);
+  const coords = geom.coordinates;
+  const properties = options.properties ? options.properties : multiPoly.type === "Feature" ? multiPoly.properties : {};
+  const lines = [];
+  coords.forEach((coord) => {
+    lines.push(coordsToLine(coord, properties));
+  });
+  return featureCollection(lines);
+}
+function coordsToLine(coords, properties) {
+  if (coords.length > 1) {
+    return multiLineString(coords, properties);
+  }
+  return lineString(coords[0], properties);
+}
+
+// src/components/geometry/get-nearest-point.ts
+var GetNearestPoint = ({ Geometry, Point, Normalized, Lines }) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetNearestPoint`));
+    const cNormalized = Normalized ?? GetNormalizedGeometry({ Geometry });
+    const cInsidePolygon = booleanPointInPolygon(Point, cNormalized);
+    if (cInsidePolygon) {
+      return {
+        coordinates: [Point.coordinates[0], Point.coordinates[1]],
+        nearest: [Point.coordinates[0], Point.coordinates[1]],
+        miles: 0,
+        kilometers: 0,
+        inside: true
+      };
+    }
+    const cLines = Lines ?? (() => {
+      const cBoundary = polygonToLine(cNormalized);
+      return cBoundary.type === "FeatureCollection" ? cBoundary.features : [cBoundary];
+    })();
+    const [px, py] = Point.coordinates;
+    const cosLat = Math.max(0.1, Math.cos(py * Math.PI / 180));
+    const getDistance = (candidate) => {
+      const properties = candidate.properties;
+      return properties.distance ?? properties.dist ?? Infinity;
+    };
+    const isRingFartherThan = (line, bestKm) => {
+      if (!Number.isFinite(bestKm)) return false;
+      const coords = line.geometry.type === "MultiLineString" ? line.geometry.coordinates.flat() : line.geometry.coordinates;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let j = 0; j < coords.length; j++) {
+        const x = coords[j][0], y = coords[j][1];
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      const dxKm = (px < minX ? minX - px : px > maxX ? px - maxX : 0) * 111.32 * cosLat;
+      const dyKm = (py < minY ? minY - py : py > maxY ? py - maxY : 0) * 110.574;
+      return Math.hypot(dxKm, dyKm) > bestKm;
+    };
+    let lClosestPoint = nearestPointOnLine(cLines[0], Point, { units: "kilometers" });
+    let lClosestDistance = getDistance(lClosestPoint);
+    for (let i = 1; i < cLines.length; i++) {
+      if (isRingFartherThan(cLines[i], lClosestDistance)) continue;
+      const candidate = nearestPointOnLine(cLines[i], Point, { units: "kilometers" });
+      const candidateDistance = getDistance(candidate);
+      if (candidateDistance < lClosestDistance) {
+        lClosestPoint = candidate;
+        lClosestDistance = candidateDistance;
+      }
+    }
+    return {
+      inside: false,
+      coordinates: [Point.coordinates[0], Point.coordinates[1]],
+      nearest: [lClosestPoint.geometry.coordinates[0], lClosestPoint.geometry.coordinates[1]],
+      miles: lClosestDistance * 0.621371,
+      kilometers: lClosestDistance
+    };
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
+};
+
+// src/components/events/building/get-event-nodes.ts
+var GetEventNodes = ({ Product }) => {
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`GetEventNodes`));
+    let lTrackingNodes = { filtered: false, updated: /* @__PURE__ */ new Date(), nodes: [] };
+    let lFiltered = false;
+    const { Nodes } = Bootstrap.CacheControl.Manager;
+    const { geometry } = Product;
+    if (!Nodes?.features?.length || !geometry || !geometry?.coordinates?.length) {
+      return { filtered: false, updated: /* @__PURE__ */ new Date(), nodes: [] };
+    }
+    const cNormalized = GetNormalizedGeometry({ Geometry: geometry });
+    const cBoundary = polygonToLine(cNormalized);
+    const cLines = cBoundary.type === "FeatureCollection" ? cBoundary.features : [cBoundary];
+    for (const cNode of Nodes.features) {
+      const { geometry: cNodeGeometry } = cNode ?? {};
+      const { max_distance } = cNode?.properties ?? {};
+      const cNearestPoint = GetNearestPoint({ Geometry: geometry, Point: cNodeGeometry, Normalized: cNormalized, Lines: cLines });
+      lTrackingNodes.nodes.push({
+        id: cNode.properties.identifier,
+        ...cNearestPoint,
+        max_distance: max_distance ?? null
+      });
+      if (cNearestPoint.inside === true || typeof max_distance === "number" && cNearestPoint.miles <= max_distance) {
+        lFiltered = true;
+      }
+    }
+    lTrackingNodes.filtered = lFiltered;
+    lTrackingNodes.updated = /* @__PURE__ */ new Date();
+    return lTrackingNodes;
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 };
 
 // src/components/events/managers/execute-product-ingestion.ts
 var import_worker_threads2 = require("worker_threads");
-var ExecuteProductIngestion = async ({ Products = Bootstrap.CacheControl.Manager.Cache }) => {
-  const dbgTickA = performance.now();
-  const cIngestedProducts = [];
-  const cAwaitingIngestion = Products;
-  if (cAwaitingIngestion?.length === 0) return;
-  for (const Product of cAwaitingIngestion) {
-    const dbgTickB = performance.now();
-    const cProductFiltered = GetProductFiltered({ Product });
-    if (cProductFiltered) cIngestedProducts.push(Product);
-    Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickB) * 100) / 100).toFixed(1)}ms] (${cIngestedProducts.length}/${cAwaitingIngestion.length}) Products Ingested (Ongoing)` });
+var ExecuteProductIngestion = async ({ Products = Bootstrap.CacheControl.Manager.StanzaProductsCache }) => {
+  var _stack2 = [];
+  try {
+    const _ = __using(_stack2, new DebugTimer(`ExecuteProductIngestion`));
+    const { GlobalSettings } = Bootstrap.Settings;
+    const { ProductGeometryParsing, CityPopulationAttachments } = GlobalSettings;
+    const cIngestedProducts = [];
+    const cAwaitingIngestion = Products;
+    if (cAwaitingIngestion?.length === 0) return;
+    for (let lProduct of cAwaitingIngestion) {
+      var _stack = [];
+      try {
+        const _22 = __using(_stack, new DebugTimer(`AwaitingIngestion`));
+        const { Nodes } = Bootstrap.Settings.GlobalSettings.AlertFiltering;
+        const { description, event, discussion_parameters, watch_parameters, locations } = lProduct?.properties ?? {};
+        const { damage_indicator, snow_squall_indicator, tornado_indicator } = lProduct?.properties?.parameters ?? {};
+        const cSignature = lProduct = GetEventSignature({ Product: lProduct });
+        const cFilteredProduct = GetProductWildcardFiltered({ Product: cSignature });
+        if (cFilteredProduct) {
+          continue;
+        }
+        const cGeometry = cSignature.geometry = ProductGeometryParsing ? GetEventGeometry({ Product: cSignature }) : null;
+        cSignature.properties.geography.population = cGeometry && CityPopulationAttachments ? GetEventPopulation({ Geometry: cGeometry }) : null;
+        cSignature.properties.attachments = GetEventAttachments({ Product: event, DiscussionNumber: discussion_parameters?.number, WatchNumber: watch_parameters?.number, Locations: locations });
+        cSignature.properties.tracking = GetEventNodes({ Product: cSignature });
+        cSignature.properties.event = GetBestEventName({
+          Product: event,
+          Description: description,
+          DamageThreat: damage_indicator,
+          SnowSquallThreat: snow_squall_indicator,
+          TornadoThreat: tornado_indicator
+        });
+        if (Nodes && !cSignature.properties.tracking.filtered) {
+          continue;
+        }
+        cIngestedProducts.push(cSignature);
+      } catch (_2) {
+        var _error = _2, _hasError = true;
+      } finally {
+        __callDispose(_stack, _error, _hasError);
+      }
+    }
+    if (cIngestedProducts.length == 0) return;
+    return import_worker_threads2.parentPort?.postMessage({ type: `main:thread:ingestion`, payload: cIngestedProducts });
+  } catch (_3) {
+    var _error2 = _3, _hasError2 = true;
+  } finally {
+    __callDispose(_stack2, _error2, _hasError2);
   }
-  Logger({ Type: `DEBUG`, Message: `[${(Math.round((performance.now() - dbgTickA) * 100) / 100).toFixed(1)}ms] (${cIngestedProducts.length}/${cAwaitingIngestion.length}) Products Ingested (Finalized)` });
-  return !import_worker_threads2.isMainThread ? import_worker_threads2.parentPort?.postMessage({ type: `main:thread:ingestion`, payload: cIngestedProducts }) : cIngestedProducts;
 };
 
 // src/components/events/managers/ingest-stanza.ts
 var IngestStanza = async ({ Stanza }) => {
-  const cIsArray = Array.isArray(Stanza);
-  const cStanzas = cIsArray ? Stanza : [Stanza];
-  for (const cStanza of cStanzas) {
-    let lProducts = [];
-    const { VTEC, CAP, Wire } = cStanza.Metadata ?? {};
-    const { Product, ID } = cStanza.StanzaInformation ?? {};
-    const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, Cap: CAP });
-    switch (true) {
-      case cFilteredStanza:
-        break;
-      case (!Wire || CAP):
-        lProducts = await IngestProduct(cStanza);
-        break;
-      case (Wire && VTEC):
-        lProducts = await IngestProduct3(cStanza);
-        break;
-      case Wire:
-        lProducts = await IngestProduct2(cStanza);
-        break;
-    }
-    ExecuteProductIngestion({ Products: lProducts });
+  var _stack = [];
+  try {
+    const _ = __using(_stack, new DebugTimer(`IngestStanza`));
+    const cIsArray = Array.isArray(Stanza);
+    const cStanzas = cIsArray ? Stanza : [Stanza];
+    const cAwaitingProducts = [];
+    await cStanzas.forEach(async (cStanza) => {
+      const { VTEC, CAP, Wire } = cStanza.Metadata ?? {};
+      const { Product, ID } = cStanza.StanzaInformation ?? {};
+      const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, Cap: CAP });
+      switch (true) {
+        case cFilteredStanza:
+          break;
+        case (!Wire || CAP):
+          cAwaitingProducts.push(...await IngestProduct(cStanza, Wire));
+          break;
+        case (Wire && VTEC):
+          cAwaitingProducts.push(...await IngestProduct3(cStanza));
+          break;
+        case Wire:
+          cAwaitingProducts.push(...await IngestProduct2(cStanza));
+          break;
+      }
+    });
+    await ExecuteProductIngestion({ Products: cAwaitingProducts });
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
   }
 };
 
 // src/workers/ingest-stanza.worker.ts
-var import_worker_threads3 = require("worker_threads");
-Bootstrap.Settings = import_worker_threads3.workerData.Settings;
-async function ingest_stanza_worker_default(Stanza) {
-  await InitializeDatabase();
-  await IngestStanza({ Stanza });
+async function ingest_stanza_worker_default({ Stanza, Settings, Nodes }) {
+  var _stack = [];
+  try {
+    process.env.WORKER_NAME = `worker:thread:${Math.floor(Math.random() * 1e5)}`;
+    const _ = __using(_stack, new DebugTimer(`ParentWorker:IngestStanza`));
+    Settings ? Bootstrap.Settings = Settings : null;
+    Nodes ? Bootstrap.CacheControl.Manager.Nodes = Nodes : null;
+    try {
+      await InitializeDatabase();
+      await IngestStanza({ Stanza });
+    } finally {
+      setTimeout(() => process.exit(0), 10).unref();
+    }
+  } catch (_2) {
+    var _error = _2, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 }
 /*! Bundled license information:
 

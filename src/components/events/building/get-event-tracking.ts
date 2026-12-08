@@ -18,6 +18,7 @@ import type { TYPE_PROPERTIES } from "types/product-properties.type"
 import type { TYPE_VTEC } from "types/valid-time-event.type"
 
 import { GetSha256 } from "@utilities/get-sha256"
+import { DebugTimer } from "@classes/debug-timer"
 
 interface GET_EVENT_TRACKING_OPTIONS {
     Type: `CAP` | `VTEC` | `TEXT`
@@ -30,6 +31,8 @@ interface GET_EVENT_TRACKING_OPTIONS {
 }
 
 export const GetEventTracking = ({ Type, Stanza, Properties, WMO, VTEC, ID }: GET_EVENT_TRACKING_OPTIONS): string => {
+    using _ = new DebugTimer(`GetEventTracking`);
+    
     const cVTEC = Array.isArray(VTEC) ? VTEC?.[0]?.Tracking : VTEC?.Tracking;
     const cWMO = Array.isArray(WMO) ? WMO?.[0] : WMO;
     
@@ -39,7 +42,7 @@ export const GetEventTracking = ({ Type, Stanza, Properties, WMO, VTEC, ID }: GE
         }
         const cAbbreviation = cWMO?.match(/([A-Z]{4}\d{2})\s+([A-Z]{4})/)?.[2] ?? `---`;
         const cHash = GetSha256({ Input: JSON.stringify(Stanza ?? Properties)});
-        return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash}`;
+        return `${cAbbreviation}.CAP.${ID?.match(/([a-f0-9]{40})/)?.[1] ?? cHash?.slice(0, 8)}`;
     }
     if (Type == `TEXT`) { 
         const { number } = Properties?.watch_parameters;

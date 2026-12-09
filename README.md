@@ -55,8 +55,9 @@ const manager = new Manager({...settings});
 
 ```bash
 $ pnpm install # Installs all requires dependencies and devDependencies
-$ pnpm run build # Automatically builds the project and executes node ./test/index.js
+$ pnpm run test # Automatically builds the project and executes node ./test/index.js
 $ pnpm run watch # Watches for changes and automatically rebuilds the project
+$ pnpm run test:core # Executes node ./test/index.js without rebuilding the project
 ```
 
 ## Testing

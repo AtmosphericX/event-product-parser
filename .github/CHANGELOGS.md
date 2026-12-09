@@ -33,6 +33,10 @@
 ### Refactoring
 - refactor(build-conus-table): Changed `geometry` type to `Buffer` and used `v8.serialize()` for storing geometry in the database instead of `JSON.stringify()`.
 
+
+### Packages & Documentation
+- chore(assets): Removed directory.
+
 ### Todo
 - [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
 - [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.

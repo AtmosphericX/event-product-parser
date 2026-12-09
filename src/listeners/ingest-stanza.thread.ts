@@ -20,7 +20,7 @@ import { IngestProduct } from "@product-managers/ingest-product"
 import Piscina from "piscina";
 
 Bootstrap.Workers.IngestStanzaWorker = new Piscina({
-    filename: require.resolve("@atmosx/event-product-parser/workers/ingest-stanza.worker.cjs"),
+    filename: require.resolve("@atmosx/event-product-parser/dist/workers/ingest-stanza.worker.cjs"),
     maxThreads: 4,
     minThreads: 2,
     idleTimeout: 1,

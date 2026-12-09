@@ -19,7 +19,7 @@ import { Logger } from "@utilities/logger"
 import Piscina from "piscina";
 
 Bootstrap.Workers.IngestCachedStanzaWorker = new Piscina({
-    filename: require.resolve("@atmosx/event-product-parser/workers/ingest-cached-stanzas.worker.cjs"),
+    filename: require.resolve("@atmosx/event-product-parser/dist/workers/ingest-cached-stanzas.worker.cjs"),
     maxThreads: 4,
     minThreads: 2,
     concurrentTasksPerWorker: 1

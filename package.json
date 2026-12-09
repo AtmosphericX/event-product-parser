@@ -9,28 +9,27 @@
 		"branch": "b3.1"
 	},
 	"scripts": {
-		"start": "cd ./test && node ./index.js",
-		"compile": "node ./tools/build.js",
-		"build": "node ./tools/build.js && cd ./test && node index.js",
-		"watch": "node ./tools/build.js --watch",
-		"publish": "node ./tools/build.js && npm publish --access public",
-		"publish-b3.1": "node ./tools/build.js && npm publish --tag b3.1-p2 --access public",
+		"testing:core": "cd ./test && node ./index.js",
 		"testing:archives": "cd ./testing && node test.exports.get-archived-products.js",
 		"testing:create": "cd ./testing && node test.exports.construct-product-manual.js",
 		"testing:manage-tracking-nodes": "cd ./testing && node test.exports.manage-tracking-nodes.js",
 		"testing:get-nearest-city": "cd ./testing && node test.exports.get-nearest-city.js",
 		"testing:construct-audio-message": "cd ./testing && node test.exports.construct-audio-message.js",
-		"testing:get-distance": "cd ./testing && node test.exports.get-distance-km-mi.js"
+		"testing:get-distance": "cd ./testing && node test.exports.get-distance-km-mi.js",
+		"prepare": "node ./scripts/deployment.js",
+		"watch": "node ./scripts/deployment.js --watch",
+		"start": "npm run testing:core",
+		"test": "npm run prepare && npm run testing:core",
+		"publish": "npm run prepare && npm publish --tag b3.1-p2 --access public"
 	},
 	"files": [
 		"dist",
 		"scripts",
-		"workers",
-		"tools"
+		"workers"
 	],
 	"exports": {
 		".": "./dist/index.cjs",
-		"./*": "./dist/*"
+		"./*": "./*"
 	},
 	"keywords": [
 		"NWWS",

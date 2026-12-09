@@ -26,7 +26,7 @@ import { join } from "node:path"
 import { Piscina } from "piscina"
 
 export const Bootstrap = {
-    Version: `b3.1-0408`,
+    Version: `b3.1-0408-a`,
     ServiceReady: false,
     ServiceMigration: true,
     Listener: new EventEmitter(),
@@ -55,8 +55,7 @@ export const Bootstrap = {
         Manager: {
             Nodes: {type: `FeatureCollection`, features: [] as TYPE_NODE[]},
             StanzaProductsCache: [] as TYPE_EVENT[],
-            ProductCache: [] as TYPE_CACHE[],
-            Zones: new Map<string, string[]>()
+            ProductCache: [] as TYPE_CACHE[]
         }
     },
     Settings: {

@@ -71,8 +71,6 @@ export const Logger = ({ Type = "DEFAULT", Message, Event, Metadata, Limited, Hi
     Bootstrap.Listener.emit(`*`, { Event: cEvent, Message: cCleanMessage, Metadata: Metadata });
 
     if (!cType.Debug && ConsoleMessages && !Hidden) { 
-        // Include milliseconds for precise timestamps.
-        const cTime = new Date().toISOString().replace(`T`, ` `).replace(`Z`, ``);
-        console.log(`[${cTime}] [${cType.Title}] ${cFullMessage}`);
+        console.log(`[${cType.Title}] ${cFullMessage}`);
     }
 }

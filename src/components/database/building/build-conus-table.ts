@@ -23,6 +23,7 @@ import { CreateFetchRequest } from "@utilities/create-fetch-request"
 import { DebugTimer } from "@classes/debug-timer"
 
 import { feature } from "topojson-client"
+import { serialize } from 'node:v8';
 
 type TYPE_COUNT_RESULT = { count: number };
 type TYPE_CONUS_ROW = {
@@ -30,7 +31,7 @@ type TYPE_CONUS_ROW = {
     type: `state` | `county`
     state: string
     name: string
-    geometry: string
+    geometry: Buffer
 }
 
 export const BuildConusTable = async (): Promise<void> => {
@@ -69,7 +70,7 @@ export const BuildConusTable = async (): Promise<void> => {
                 type: `state`,
                 state: cAbv,
                 name: properties?.name ?? cAbv,
-                geometry: JSON.stringify(geometry)
+                geometry: serialize(geometry)
             })
         }
 
@@ -84,7 +85,7 @@ export const BuildConusTable = async (): Promise<void> => {
                 type: `county`,
                 state: abbreviation,
                 name: properties?.name ?? `Unknown`,
-                geometry: JSON.stringify(geometry)
+                geometry: serialize(geometry)
             })
         }
 

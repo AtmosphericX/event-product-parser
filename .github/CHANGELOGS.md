@@ -23,6 +23,29 @@
 
 # Changelogs
 
+## December 9th, 2026 - b3.1-0408-a
+
+### Changes
+- refactor(text-to-speech): Updated location to `/scripts` instead of `/dist/scripts` for organization.
+- refactor(build): Renamed to `deployment.js` and moved to `/scripts` for better organization.
+- refactor(gitignore): `/dist` is now excluded from the repository and is now generated via `[p]npm run prepare` or `[p]npm run test`.
+
+### Refactoring
+- refactor(build-conus-table): Changed `geometry` type to `Buffer` and used `v8.serialize()` for storing geometry in the database instead of `JSON.stringify()`.
+
+### Todo
+- [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
+- [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.
+- [ ] feat(tasks): Implement task management for all product types.
+- [ ] feat(core): Implement adding of events to the database cache.
+- [ ] feat(core): Implement removal of events from the database cache.
+- [ ] feat(host): Integrate shared ingestion hosting while using NWWS-OI.
+- [ ] feat(polygon): Implement TIM (Threats in Motion).
+- [ ] docs: Add documentation via GitHub's wiki for all related functions, classes, and exports.
+
+------------------------------------------------------------------------------------------------------------------------
+
+
 ## December 8th, 2026 - b3.1-0408
 
 ### Changes
@@ -61,16 +84,6 @@
 ### Packages & Documentation
 - docs(CHANGELOGS): Completely restructured changelogs for better readability and organization using proper prefixes, categories, and formatting.
 - chore(package): Added `@turf/turf` v7.4.0 for geospatial calculations instead of using inhouse calculations.
-
-### Todo
-- [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
-- [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.
-- [ ] feat(tasks): Implement task management for all product types.
-- [ ] feat(core): Implement adding of events to the database cache.
-- [ ] feat(core): Implement removal of events from the database cache.
-- [ ] feat(host): Integrate shared ingestion hosting while using NWWS-OI.
-- [ ] feat(polygon): Implement TIM (Threats in Motion).
-- [ ] docs: Add documentation via GitHub's wiki for all related functions, classes, and exports.
 
 ------------------------------------------------------------------------------------------------------------------------
 

@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
 import { Logger } from "@utilities/logger"
@@ -34,7 +32,7 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
     using _ = new DebugTimer(`BuildBroadcastifyTable`);
     const { Database, Settings } = Bootstrap;
     const { Broadcastify } = Settings.Integrations;
-    const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.BROADCASTIFY })[0] as TYPE_COUNT_RESULT;
+    const { count } = ExecuteQuery({ Query: `SELECT COUNT(*) AS count FROM BroadcastifyFeeds` })[0] as TYPE_COUNT_RESULT;
     
     if (count == 0) { 
         const cResponse = await CreateFetchRequest({
@@ -43,7 +41,7 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
         });
 
         if (cResponse.ErrorOccured) {
-            return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for broadcastify download (Status: ${cResponse.StatusCode})` })
+            return Logger({ Type: `ERROR`, Message: `HTTP request failed for broadcastify download (Status: ${cResponse.StatusCode})` })
         }
 
         const cBatch: TYPE_BROADCASTIFY_ROW[] = [];
@@ -52,7 +50,7 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
             for (const cEntry of cEntries) {
                 const { State, County, Feed, Type, Link } = cEntry;
                 ExecuteQuery({
-                    Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.BROADCASTIFY,
+                    Query: `INSERT INTO BroadcastifyFeeds (State, County, Feed, Type, Link) VALUES (?, ?, ?, ?, ?)`,
                     Parameters: [State, County, Feed, Type, Link]
                 })
             }
@@ -60,7 +58,7 @@ export const BuildBroadcastifyTable = async (): Promise<void> => {
         
         for (const cBroadcastify of cDatabase) {
             const { counties, state } = cBroadcastify;
-            Logger({ Message: ENUM_STRINGS.DATABASE.BROADCASTIFY_BUILD.replace(/%s/g, String(counties.length)).replace(`%d`, String(state)) })
+            Logger({ Message: `Building 'broadcastify' database table with ${String(counties.length)} counties for state ${String(state)}.` })
             for (const cCounty of counties) { 
                 const { county, feeds} = cCounty;
                 for (const cFeed of feeds) {

@@ -23,6 +23,29 @@
 
 # Changelogs
 
+## December 18th, 2026 - b3.1-0408-b
+
+### Changes
+- feat(get-filtered-stanza): Now includes `RawID` parameter for filtering stanzas by also their full legacy AWIPS ID (e.g., `TIBSPN`, `TSUSPN`, etc.) in addition to the product type and PIL. 
+- feat(settings): Auto ignored Spanish, French, and Portuguese Tsunami products (`TSUSPN`, `TSUSPA`, `TSUSP1`, `TIBSPN`, `TIBSPA`, `TIBSP1`) to prevent ingestion of non-english products.
+- refactor(regex-products.enum): Tsunami Warning -> Confirmed Tsunami Warning.
+- feat(regex-products.enum): Tsunami Cancellation Statement.
+- refactor(regex-products.enum): Tsunami warning, watches, and advisories -> Tsunami Threat Message.
+- refactor(strings.enum): Removed strings dictionary
+- feat(create-error-handler): Now handles ignored and custom error messages with `errors.enum`.
+
+### Todo
+- [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
+- [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.
+- [ ] feat(tasks): Implement task management for all product types.
+- [ ] feat(core): Implement adding of events to the database cache.
+- [ ] feat(core): Implement removal of events from the database cache.
+- [ ] feat(host): Integrate shared ingestion hosting while using NWWS-OI.
+- [ ] feat(polygon): Implement TIM (Threats in Motion).
+- [ ] docs: Add documentation via GitHub's wiki for all related functions, classes, and exports.
+
+------------------------------------------------------------------------------------------------------------------------
+
 ## December 9th, 2026 - b3.1-0408-a
 
 ### Changes
@@ -36,16 +59,6 @@
 
 ### Packages & Documentation
 - chore(assets): Removed directory.
-
-### Todo
-- [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.
-- [ ] feat(graphic-generation): Implement full graphic generation for all product types that have a valid polygon.
-- [ ] feat(tasks): Implement task management for all product types.
-- [ ] feat(core): Implement adding of events to the database cache.
-- [ ] feat(core): Implement removal of events from the database cache.
-- [ ] feat(host): Integrate shared ingestion hosting while using NWWS-OI.
-- [ ] feat(polygon): Implement TIM (Threats in Motion).
-- [ ] docs: Add documentation via GitHub's wiki for all related functions, classes, and exports.
 
 ------------------------------------------------------------------------------------------------------------------------
 

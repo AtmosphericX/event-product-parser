@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { GetNearestCity } from "@exports/get-nearest-city.exports"
@@ -43,7 +41,7 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, MaxDistance = 50, 
     if (Delete && cNode) {
         Nodes.features.splice(cIndex, 1);
         return Logger({ 
-            Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_DELETED.replace(/%s/g, Identifier),
+            Message: `Tracking node with the identifier '${Identifier}' has been deleted.`,
             Event: `onTrackingNodeDeleted`,
             Metadata: {
                 Action: `Deleted`,
@@ -70,7 +68,7 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, MaxDistance = 50, 
             }
         }
         return Logger({ 
-            Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_UPDATED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
+            Message: `Tracking node with the identifier '${Identifier}' has been updated. (${cLoationString})`,
             Event: `onTrackingNodeUpdated`,
             Metadata: {
                 Action: `Updated`,
@@ -96,7 +94,7 @@ export const ManageTrackingNode = ({ Identifier, Coordinates, MaxDistance = 50, 
         }
     });
     return Logger({ 
-        Message: ENUM_STRINGS.CALLBACKS.TRACKING_NODE_ADDED.replace(/%s/g, Identifier).replace(/%d/g, cLoationString),
+        Message: `Tracking node with the identifier '${Identifier}' has been added. (${cLoationString})`,
         Event: `onTrackingNodeAdded`,
         Metadata: {
             Action: `Added`,

@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 import { ENUM_STATES_FULL_NAMES } from "@enum-maps/us-states.enum"
 
 import { Bootstrap } from "@bootstrap"
@@ -38,7 +37,7 @@ export const BuildPopulationTable = async (): Promise<void> => {
 
     const { Database, Settings } = Bootstrap;
     const { GIS } = Settings.Integrations;
-    const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.POPULATION })[0] as TYPE_COUNT_RESULT;
+    const { count } = ExecuteQuery({ Query: `SELECT COUNT(*) AS count FROM Population` })[0] as TYPE_COUNT_RESULT;
     
     if (count == 0) { 
         const cResponse = await CreateFetchRequest({
@@ -47,7 +46,7 @@ export const BuildPopulationTable = async (): Promise<void> => {
         });
 
         if (cResponse.ErrorOccured) {
-            return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for population download (Status: ${cResponse.StatusCode})` })
+            return Logger({ Type: `ERROR`, Message: `HTTP request failed for population download (Status: ${cResponse.StatusCode})` })
         }
 
         const cCityRows: TYPE_CITY_ROW[] = [];
@@ -57,7 +56,7 @@ export const BuildPopulationTable = async (): Promise<void> => {
         );
         
 
-        Logger({ Message: ENUM_STRINGS.DATABASE.POPULATION_BUILD.replace(/%s/g, String(cDatabase.length)) })
+        Logger({ Message: `Building 'population' database table with ${String(cDatabase.length)} cities.` })
 
         for (const cCity of cDatabase) { 
             if (cCity.country != `US`) continue;
@@ -74,7 +73,7 @@ export const BuildPopulationTable = async (): Promise<void> => {
         const callTransaction = Database.transaction((cEntries: TYPE_CITY_ROW[]) => {
             for (const cEntry of cEntries) {
                 ExecuteQuery({
-                    Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.POPULATION,
+                    Query: `INSERT INTO Population (ID, Name, State, County, Population, Latitude, Longitude) VALUES (?, ?, ?, ?, ?, ?, ?)`,
                     Parameters: [cEntry.id, cEntry.name, cEntry.state, cEntry.county, cEntry.population, cEntry.lat, cEntry.lon]
                 })
             }

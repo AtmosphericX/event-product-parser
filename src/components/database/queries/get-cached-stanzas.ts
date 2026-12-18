@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { DebugTimer } from "@classes/debug-timer"
@@ -29,10 +27,10 @@ export const GetCachedStanzas = async (): Promise<void> => {
 
     if (!Enabled || MaxStartupStanzas <= 0) { return } 
 
-    Logger({ Message: ENUM_STRINGS.CALLBACKS.CACHE_STARTING.replace(/%d/g, String(MaxStartupStanzas)) })
+    Logger({ Message: `Retrieved ${String(MaxStartupStanzas)} cached stanzas from the database.` })
     const cStanzas = await Bootstrap.Workers.IngestCachedStanzaWorker.run({ MaxStartupStanzas: MaxStartupStanzas, Settings })
     Bootstrap.Workers.IngestStanzaWorker.run({ Stanza: cStanzas, Settings, Nodes }) 
-    Logger({ Message: ENUM_STRINGS.CALLBACKS.CACHE_COMPLETE })
+    Logger({ Message: `Ingestion of cached stanzas complete.` })
 }
 
 

@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 import { ENUM_REGULAR_EXPRESSIONS } from "@enums/regex.enum"
 import { ENUM_STATES_FULL_NAMES } from "@enum-maps/us-states.enum"
 
@@ -78,7 +77,7 @@ export const GetEventAttachments = ({ Product, DiscussionNumber, WatchNumber, Lo
                 const cCount = cLocation?.split(',')[0]?.trim().replace(new RegExp(`^(${ENUM_DIRECTIONS.join('|')}) `), '')
                 const cState = ENUM_STATES_FULL_NAMES[cLocation?.split(',')[1]?.trim()]
                 const cFeeds = ExecuteQuery({
-                    Query: ENUM_STRINGS.DB_STRINGS.QUERIES.BROADCASTIFY_LOOKUP,
+                    Query: `SELECT * FROM BroadcastifyFeeds WHERE State = ? AND County = ?`,
                     Parameters: [cState, cCount]
                 });
                 const cTypes = cFeeds.sort((A: BROADCASTIFY_RESPONSE, B: BROADCASTIFY_RESPONSE) => {

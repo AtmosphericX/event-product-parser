@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { DebugTimer } from "@classes/debug-timer"
@@ -29,13 +27,13 @@ export const InitializeDatabase = async (): Promise<void> => {
     const { Database } = Bootstrap.Settings;
     if (!existsSync(Database)) { 
         mkdirSync(dirname(Database), { recursive: true });
-        Logger({ Message: ENUM_STRINGS.DATABASE.CREATED + ` -> ${Database}` });
+        Logger({ Message: `No database found, creating a new database at the specified path -> ${Database}` });
     }
     Bootstrap.Database = new sqlite3(Database);
     Bootstrap.Database.pragma('journal_mode = WAL');
     Bootstrap.Database.pragma('synchronous = NORMAL');
     Bootstrap.Database.pragma('cache_size = -20000');
     Bootstrap.Database.pragma('busy_timeout = 5000');
-    Logger({ Message: ENUM_STRINGS.DATABASE.CONNECTED + ` -> ${Database}` })
+    Logger({ Message: `Initialized database (SQLite3) -> ${Database}` })
 }
 

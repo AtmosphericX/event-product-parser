@@ -14,7 +14,7 @@
 */
 
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
+import { ENUM_PRODUCT_TYPES } from "@enums/product-types.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
@@ -60,7 +60,7 @@ export const GetProductWildcardFiltered = ({ Product }: GET_PRODUCT_WILDCARD_FIL
         if (!ExpiredProducts) return true;
     }
 
-    if ((SPC || NHC) && source != ENUM_STRINGS.PRODUCT_TYPES.API) { 
+    if ((SPC || NHC) && source != ENUM_PRODUCT_TYPES.API) { 
         const cCenter = SPC ? `KWNS` : NHC ? `KNHC` : `KWNS`
         if (!Status) { 
             const cSplit = tracking.split(`.`)?.[0]

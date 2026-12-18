@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
@@ -23,7 +21,6 @@ import { SetTimeoutAction } from "@utilities/set-timeout-action"
 import { Cron } from "croner"
 
 export class NWSAPI { 
-    public service: string = `https://api.weather.gov/alerts/active`
 
     public constructor() {
         this.RequestGeoJSON();
@@ -38,7 +35,7 @@ export class NWSAPI {
         if (cTimeout) return;
         
         const { ErrorOccured, StatusCode, Body } = await CreateFetchRequest({
-            Destination: this.service,
+            Destination: `https://api.weather.gov/alerts/active`,
             Timeout: 5e3,
             Headers: {
                 "Accept": "application/geo+json",
@@ -46,7 +43,10 @@ export class NWSAPI {
             }
         })
         if (ErrorOccured) { 
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.SERVICE.HTTP_NWS_API_FAILED.replace(/%d/g, String(StatusCode)) })
+            Logger({ 
+                Type: `ERROR`, 
+                Message: `HTTP request failed for NWS API (Status: ${String(StatusCode)})`
+            })
             return;
         }
 

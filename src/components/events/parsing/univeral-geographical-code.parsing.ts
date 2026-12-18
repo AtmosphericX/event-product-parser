@@ -14,14 +14,11 @@
 */
 
 import type { TYPE_UGC } from "types/univeral-geographical-code.type"
-import { ENUM_STRINGS } from "@enums/strings.enum";
 import { ENUM_REGULAR_EXPRESSIONS } from "@enums/regex.enum";
 
-import { Bootstrap } from "@bootstrap";
 import { ConstructClassTimer } from "@utilities/construct-class-timer";
 import { ExecuteQuery } from "@database/execute-query";
 import { GetUnionedPolygon } from "@geometry/get-unioned-polygon";
-import { GetSha256 } from "@utilities/get-sha256";
 import { deserialize } from 'node:v8';
 
 interface GET_OPTIONS { 
@@ -87,7 +84,7 @@ export class GeographicalCodeParsing {
         const cDiscoveredZones: string[] = [];
         if (cUnique.length > 0) { 
             const cRows = ExecuteQuery({
-                Query: ENUM_STRINGS.DB_STRINGS.QUERIES.LOCATION_LOOKUP.replace(/%s/, cUnique.map(() => `?`).join(`,`)),
+                Query: `SELECT ID, Location FROM Shapefiles WHERE ID IN (${cUnique.map(() => `?`).join(`,`)})`,
                 Parameters: cUnique
             }) as TYPE_ROW[];
             cRows.forEach((cRow) => {
@@ -157,10 +154,9 @@ export class GeographicalCodeParsing {
         let cPolygons: number[][][][] = [];
 
         const cUniqueZones = [...new Set(Zones.map(z => z.trim()))].filter(z => z !== 'XX000');
-        const cPlaceholders = cUniqueZones.map(() => `?`).join(`,`);
         
         const cQuery = ExecuteQuery({
-            Query: ENUM_STRINGS.DB_STRINGS.QUERIES.ZONE_LOOKUP.replace(/%s/, cPlaceholders),
+            Query: `SELECT Geometry FROM Shapefiles WHERE ID IN (${cUniqueZones.map(() => `?`).join(`,`)})`,
             Parameters: cUniqueZones
         }) as TYPE_ROW[];
 

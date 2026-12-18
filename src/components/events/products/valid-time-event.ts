@@ -16,7 +16,7 @@
 import type { TYPE_STANZA_COMPILED } from "types/validated.type"
 import type { TYPE_VTEC } from "types/valid-time-event.type"
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
+import { ENUM_PRODUCT_TYPES } from "@enums/product-types.enum"
 
 import { GeographicalCodeParsing } from "@product-parsers/univeral-geographical-code.parsing"
 import { ValidTimeEventCodeParsing } from "@product-parsers/valid-time-event.parsing"
@@ -62,7 +62,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_
                     issued: new Date(cIssuance).toISOString() ?? null,
                     expires: new Date(cVTEC.Expires).toISOString() ?? null,
                     theme: GetEventTheme({ Event: cVTEC.Name }),
-                    source: ENUM_STRINGS.PRODUCT_TYPES.VTEC,
+                    source: ENUM_PRODUCT_TYPES.VTEC,
                     ...cProperties,
                     components: {
                         vtec: cVTEC ?? null,

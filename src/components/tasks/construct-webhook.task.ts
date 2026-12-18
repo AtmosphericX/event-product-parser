@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
 import { Logger } from "@utilities/logger"
@@ -124,6 +123,9 @@ export const ConstructWebhook = async ({ Product, Webhook, Attachments }: CONSTR
     });
 
     if (ErrorOccured) { 
-        Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.WEBHOOK_FAILED.replace(/%s/g, Webhook.URL).replace(/%d/g, String(StatusCode)) });
+        Logger({ 
+            Type: `ERROR`, 
+            Message: `Failed to send webhook to '${Webhook.URL}' (${StatusCode})`,
+        });
     }
 }

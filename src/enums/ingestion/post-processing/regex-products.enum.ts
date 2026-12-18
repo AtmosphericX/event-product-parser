@@ -35,11 +35,9 @@ export const ENUM_REGEX_EVENTS: Record<string, TYPE_REGEX_EVENTS[]> = {
         { Match: /MAGNITUDE/i, Label: "Preliminary Earthquake", Statement: true },
     ],
     TSU: [
-        { Match: /TSUNAMI\s+WARNING/i, Label: "Tsunami Warning", Statement: false },
-        { Match: /TSUNAMI\s+WATCH/i, Label: "Tsunami Watch", Statement: false },
-        { Match: /TSUNAMI\s+ADVISORY/i, Label: "Tsunami Advisory", Statement: false },
-        { Match: /TSUNAMI\s+INFORMATION\s+STATEMENT/i, Label: "Tsunami Information Statement", Statement: false },
-        { Match: /TSUNAMI\s+WARNING\s+CANCELLATION/i, Label: "Tsunami Cancellation", Statement: false }
+        { Match: /TSUNAMI\s+(?:WARNING|ADVISORY|WATCH)\s+(?:IS\s+)?CANCEL+ED/i, Label: "Tsunami Cancellation", Statement: true },
+        { Match: /A TSUNAMI HAS BEEN (?:CONFIRMED|GENERATED)/i, Label: "Confirmed Tsunami Warning", Statement: false },
+        { Match: /TSUNAMI\s+THREAT\s+MESSAGE/i, Label: "Tsunami Threat Message", Statement: false },
     ],
     TCP: [
         { Match: /A\s+HURRICANE\s+WARNING\s+IS\s+IN\s+EFFECT/i, Label: "Hurricane Warning", Statement: false },

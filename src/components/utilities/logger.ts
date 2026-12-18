@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { SetTimeoutAction } from "@utilities/set-timeout-action"
@@ -22,9 +21,9 @@ import { GetWildcard } from "@utilities/get-wildcard"
 import { isMainThread, parentPort } from 'worker_threads';
 
 const ENUM_LOGS_TYPES = {
-    DEBUG: {Title: ENUM_STRINGS.DEBUG_PREFIX, Debug: true},
-    ERROR: {Title: ENUM_STRINGS.ERROR_PREFIX, Debug: false},
-    DEFAULT: {Title: ENUM_STRINGS.DEFAULT_PREFIX, Debug: false}
+    DEBUG: {Title: `${Bootstrap.Colors.Cyan}Debug${Bootstrap.Colors.Reset}`, Debug: true},
+    ERROR: {Title: `${Bootstrap.Colors.Red}Error${Bootstrap.Colors.Reset}`, Debug: false},
+    DEFAULT: {Title:  `${Bootstrap.Colors.Yellow}@atmosx/event-product-parser-${Bootstrap.Version}${Bootstrap.Colors.Reset}`, Debug: false}
 }
 
 interface SET_LOG_OPTIONS {

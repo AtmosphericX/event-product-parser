@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_CITIES } from "types/product-properties.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { ExecuteQuery } from "@database/execute-query"
@@ -64,7 +63,7 @@ export const GetEventPopulation = ({ Geometry }: GET_EVENT_POPULATION_OPTIONS): 
     }
 
     const cQuery = ExecuteQuery({
-        Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP_2,
+        Query: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ?`,
         Parameters: [
             lMinimumLatitude, lMaximumLatitude,
             lMinimumLongitude, lMaximumLongitude

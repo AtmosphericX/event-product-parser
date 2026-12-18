@@ -15,7 +15,6 @@
 
 import type { TYPE_STANZA_COMPILED } from "types/validated.type"
 import type { TYPE_SETTINGS } from "types/settings.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { InitializeDatabase } from "@database/initialize-database"
@@ -34,7 +33,10 @@ export default async function ({ MaxStartupStanzas, Settings }: WORKER_OPTIONS):
     try {
         await InitializeDatabase();
         const cStanzas: TYPE_STANZA_COMPILED[] = [];
-        const cCache = await ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.QUERIES.GET_STANZAS, Parameters: [MaxStartupStanzas] });
+        const cCache = await ExecuteQuery({ 
+            Query: `SELECT * FROM Stanzas ORDER BY ID DESC LIMIT ?`,
+            Parameters: [MaxStartupStanzas] 
+        });
         for (const cStanza of cCache) {
             const { Stanza } = cStanza;
             const { Message, Attributes, Metadata } = JSON.parse(Stanza);

@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 import { ENUM_SHAPEFILES } from "@enum-maps/online-shapefiles.enum"
 
 import { Bootstrap } from "@bootstrap"
@@ -51,7 +50,7 @@ export const BuildShapefilesTable = async (): Promise<void> => {
     using _ = new DebugTimer(`BuildShapefilesTable`);
 
     const { Database } = Bootstrap
-    const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.SHAPEFILE })[0] as TYPE_COUNT_RESULT;
+    const { count } = ExecuteQuery({ Query: `SELECT COUNT(*) AS count FROM Shapefiles` })[0] as TYPE_COUNT_RESULT;
 
     if (count == 0) { 
         const cDirectory = `tmp-${Math.random().toString(36).substring(2, 15)}`;
@@ -75,11 +74,7 @@ export const BuildShapefilesTable = async (): Promise<void> => {
             const cFilePath = resolve(cDirectory, `${cShapefile.Name}_${cShapefile.Type}`);
             const { features } = await read(cFilePath, cFilePath);
             
-            Logger({ 
-                Message: ENUM_STRINGS.DATABASE.SHAPEFILE_BUILD
-                    .replace(/%s/g, String(cShapefile.Name))
-                    .replace(/%d/g, String(features.length)) 
-            })
+            Logger({ Message: `Building 'shapefiles' database table with ${String(cShapefile.Name)} and ${String(features.length)} features.` })
 
             await (async (): Promise<void> => {
                 using _3 = new DebugTimer(`BuildShapefilesTable:Import:${cShapefile.Name}`);
@@ -104,7 +99,7 @@ export const BuildShapefilesTable = async (): Promise<void> => {
                             lLocation = NAME
                         }
                         ExecuteQuery({
-                            Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.SHAPEFILE,
+                            Query: `INSERT INTO Shapefiles (ID, Location, Source, Geometry) VALUES (?, ?, ?, ?)`,
                             Parameters: [lFinal, lLocation, `${cShapefile.Name}_${cShapefile.Type}`, serialize(geometry)]
                         })
                     }

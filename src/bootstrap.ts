@@ -26,7 +26,7 @@ import { join } from "node:path"
 import { Piscina } from "piscina"
 
 export const Bootstrap = {
-    Version: `b3.1-0408-a`,
+    Version: `b3.1-0408-b`,
     ServiceReady: false,
     ServiceMigration: true,
     Listener: new EventEmitter(),
@@ -137,7 +137,7 @@ export const Bootstrap = {
             StanzaFiltering: {
                 ListeningLegacyAWIPS: [],
                 ListeningLegacyProducts: [],
-                IgnoredLegacyAWIPS: [],
+                IgnoredLegacyAWIPS: [`TSUSPN`, `TSUSPA`, `TSUSP1`, `TIBSPN`, `TIBSPA`, `TIBSP1`],
                 IgnoredLegacyProducts: []
             },
             Themes: ENUM_THEMES,

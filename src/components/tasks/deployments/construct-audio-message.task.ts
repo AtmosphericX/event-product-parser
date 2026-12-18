@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 import { ENUM_AUDIO_GENERATION_STRINGS, ENUM_AUDIO_GENERATION_HOURS } from "@enum-post-processing/audio-generation.enum"
 
 import { Bootstrap } from "@bootstrap"
@@ -59,8 +58,11 @@ export class ConstructAudioMessage {
         const cTempTTS = join(Audio, `${this.filename}.tts.wav`);
         const cOutputAudio = join(Audio, `${this.filename}.wav`);
 
-        if (this.platform === `darwin`) {
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.platform) })
+        if (this.platform != `win32` && this.platform != `linux`) {
+            Logger({ 
+                Type: `ERROR`, 
+                Message: `Audio generation is not supported on this platform (${this.platform}). Please use a supported platform! See documentation for more information.`
+            })
             return;
         }
 
@@ -106,7 +108,10 @@ export class ConstructAudioMessage {
         let lBuffer = readFileSync(Toneout);
         let lWav = this.GetWavPCM16(lBuffer);
         if (lWav == null) { 
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_TONEOUT_NOT_SUPPORTED }) 
+            Logger({ 
+                Type: `ERROR`, 
+                Message: `Audio generation is not supported for the specified toneout file. Please use a supported file format! See documentation for more information.`
+            }) 
             return null;
         }
         const cSamplesToneout = (lWav.SampleRate != this.sample_rate) ? this.GetSampledPCM16(lWav.Samples, lWav.SampleRate) : lWav.Samples;
@@ -351,7 +356,6 @@ export class ConstructAudioMessage {
                 });
                 break;
             default: 
-                Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.AUDIO_GENERATION_NOT_SUPPORTED.replace(/%s/g, this.platform) });
                 break;
         }
     }

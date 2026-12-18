@@ -13,7 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
 import { ENUM_STATE_FIPS } from "@enum-maps/fips-codes.enum"
 
 import { Bootstrap } from "@bootstrap"
@@ -39,7 +38,7 @@ export const BuildConusTable = async (): Promise<void> => {
 
     const { Database, Settings } = Bootstrap;
     const { GIS } = Settings.Integrations;
-    const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.CONUS })[0] as TYPE_COUNT_RESULT;
+    const { count } = ExecuteQuery({ Query: `SELECT COUNT(*) AS count FROM Conus` })[0] as TYPE_COUNT_RESULT;
     
     if (count == 0) { 
         const cResponse = await CreateFetchRequest({
@@ -48,7 +47,7 @@ export const BuildConusTable = async (): Promise<void> => {
         });
 
         if (cResponse.ErrorOccured) {
-            return Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.HTTP_REQUEST_FAILED} for conus download (Status: ${cResponse.StatusCode})` })
+            return Logger({ Type: `ERROR`, Message: `HTTP request failed for conus download (Status: ${cResponse.StatusCode})` })
         }
 
         const cDatabase = JSON.parse(cResponse.Body)
@@ -89,12 +88,12 @@ export const BuildConusTable = async (): Promise<void> => {
             })
         }
 
-        Logger({ Message: ENUM_STRINGS.DATABASE.CONUS_BUILD.replace(/%s/g, String(cStateRows.length)).replace(/%d/g, String(cCountyRows.length)) })
+        Logger({ Message: `Building 'conus' database table with ${String(cStateRows.length)} states and ${String(cCountyRows.length)} counties.` })
 
         const callTransaction = Database.transaction((cEntries: TYPE_CONUS_ROW[]) => {
             for (const cEntry of cEntries) { 
                 ExecuteQuery({
-                    Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.CONUS,
+                    Query: `INSERT INTO Conus (ID, Type, State, Name, Geometry) VALUES (?, ?, ?, ?, ?)`,
                     Parameters: [cEntry.id, cEntry.type, cEntry.state, cEntry.name, cEntry.geometry]
                 })
             } 

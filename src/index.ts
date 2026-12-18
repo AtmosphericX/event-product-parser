@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_SETTINGS } from "types/settings.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { CreateErrorHandler } from "@utilities/create-error-handler"
@@ -41,7 +40,6 @@ export class Manager {
     }
 
     public workers(): void {
-             
         void import("@listeners/ingest-stanza.thread");
         void import("@listeners/ingest-cached-stanzas.thread");
         void import("@listeners/node-tracking.thread");
@@ -62,7 +60,7 @@ export class Manager {
         const { WeatherWireService, DeveloperSettings } = Bootstrap.Settings;
         const { DisableEvents } = DeveloperSettings
         if (Bootstrap.ServiceReady) {
-            return Logger({ Message: ENUM_STRINGS.SERVICE.ALREADY_STARTED });
+            return Logger({ Message: `The service has already been started, Please stop the service before attempting to start it again. (See documentation)` });
         }
 
         while (Bootstrap.ServiceMigration) {
@@ -81,7 +79,10 @@ export class Manager {
     @ConstructClassTimer
     public async stop(): Promise<void> {
         if (!Bootstrap.ServiceReady) {
-            return Logger({ Message: ENUM_STRINGS.SERVICE.NOT_STARTED });
+            return Logger({ 
+                Type: `ERROR`,
+                Message: `The service has not been started, Please \`start()\` the service before attempting to stop it. (See documentation)` 
+            });
         }
         Bootstrap.ServiceReady = false;
         if (Bootstrap.Scheduler) {

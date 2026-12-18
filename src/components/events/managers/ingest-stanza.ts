@@ -36,8 +36,8 @@ export const IngestStanza = async ({ Stanza }: INGEST_STANZA_OPTIONS): Promise<v
 
     await cStanzas.forEach(async (cStanza) => {
         const { VTEC, CAP, Wire } = cStanza.Metadata ?? {};
-        const { Product, ID } = cStanza.StanzaInformation ?? {};
-        const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, Cap: CAP });
+        const { Product, ID, LegacyAWIPS } = cStanza.StanzaInformation ?? {};
+        const cFilteredStanza = GetFilteredStanza({ StanzaProduct: Product, StanzaID: ID, RawID: LegacyAWIPS, Cap: CAP });
         switch (true) { 
             case (cFilteredStanza):
                 break;

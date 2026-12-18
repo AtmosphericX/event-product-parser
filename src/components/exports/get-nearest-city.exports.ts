@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { GetDistanceFrom } from "@exports/get-distance-from.exports"
 import { ExecuteQuery } from "@database/execute-query"
 import { DebugTimer } from "@classes/debug-timer"
@@ -46,7 +44,7 @@ export const GetNearestCity = ({ Coordinates, Radius }: GET_NEAREST_CITY_OPTIONS
     const cScaleLonMoiles = Radius / (69.0 * Math.cos(Latitude * (Math.PI / 180)));
 
     const cQuery = ExecuteQuery({
-        Query: ENUM_STRINGS.DB_STRINGS.QUERIES.NEAREST_CITY_LOOKUP,
+        Query: `SELECT * FROM Population WHERE Latitude BETWEEN ? AND ? AND Longitude BETWEEN ? AND ? AND Population > 0 ORDER BY ((Latitude - ?) * (Latitude - ?) + (Longitude - ?) * (Longitude - ?)) ASC LIMIT 1`,
         Parameters: [
             Latitude - (cScaleLatMildes), Latitude + (cScaleLatMildes),
             Longitude - (cScaleLonMoiles), Longitude + (cScaleLonMoiles),

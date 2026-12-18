@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_STANZA } from "types/stanza.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
@@ -95,14 +94,14 @@ export class NWWSOI {
             Bootstrap.Settings.WeatherWireServiceSettings.ReconnectionPeriod = 15;
             Logger({
                 Type: "ERROR",
-                Message: ENUM_STRINGS.SERVICE.RECONNECT_INTERVAL_SMALL.replace(`%s`, ReconnectionPeriod.toString()),
+                Message: `The reconnection interval is set to ${String(ReconnectionPeriod)} seconds, which is below the recommended minimum of 15 seconds. Please increase the reconnection interval to avoid potential issues.`
             })
         }
         if (cReportedLastStanza > ReconnectionPeriod * 1e3 && !Reconnecting && !this.recovery
             && Date.now() - this.last_reconnect_attempt >= 5e3) {
             Logger({
                 Type: `ERROR`,
-                Message: ENUM_STRINGS.SERVICE.RECONNECTING.replace(`%s`, ReconnectAttempts.toString()),
+                Message: `Attempting to reconnect (Reconnect Attempts: ${String(ReconnectAttempts)})`,
                 Metadata: { Status: `reconnecting` },
                 Event: `onServiceStatus`
             });
@@ -131,7 +130,7 @@ export class NWWSOI {
         if (this.temp_connection_attempts >= 5) {
             Logger({ 
                 Type: `ERROR`, 
-                Message: ENUM_STRINGS.SERVICE.FALLBACK, 
+                Message: `The service has failed to connect to the NOAA Weather Wire Service Open-Interface. The parser will now fallback to using the National Weather Service API for the next 15 seconds.`,
                 Metadata: { Status: `fallback` },
                 Event: `onServiceStatus` 
             })
@@ -156,7 +155,7 @@ export class NWWSOI {
             xmlns: 'http://jabber.org/protocol/muc',
         }))
         Logger({
-            Message: ENUM_STRINGS.SERVICE.CONNECTED.replace(`%s`, cNickname),
+            Message: `Successfully connected to NOAA Weather Wire Service Open-Interface as '${cNickname}'`,
             Metadata: { Status: `online` },
             Event: `onServiceStatus`
         })
@@ -171,7 +170,7 @@ export class NWWSOI {
         this.temp_connection_attempts++;
         Logger({
             Type: `ERROR`,
-            Message: ENUM_STRINGS.SERVICE.DISCONNECTED.replace(/%d/g, String(this.temp_connection_attempts)),
+            Message: `Incorrect credentials or the server is not reachable for NOAA Weather Wire Service Open-Interface. (Attempts: ${String(this.temp_connection_attempts)})`,
             Metadata: { Status: `offline` },
             Event: `onServiceStatus`
         })
@@ -193,7 +192,7 @@ export class NWWSOI {
             const cAvailability = cMsgType === `unavailable`
             Logger({
                 Hidden: true,
-                Message: ENUM_STRINGS.SERVICE.OCCUPANT.replace(`%s`, cOccupant).replace(`%d`, cAvailability ? `left` : `joined`),
+                Message: `Occupant ${cOccupant} has ${cAvailability ? `left` : `joined`} the NOAA Weather Wire Service Open-Interface.`,
                 Metadata: { Status: `occupant`, Occupant: cOccupant, Availability: cAvailability ? `left` : `joined` },
                 Event: `onPresenceMessage`
             })

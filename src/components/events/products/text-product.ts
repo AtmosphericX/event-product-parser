@@ -15,7 +15,7 @@
 
 import type { TYPE_STANZA_COMPILED } from "types/validated.type"
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
+import { ENUM_PRODUCT_TYPES } from "@enums/product-types.enum"
 
 import { GeographicalCodeParsing } from "@product-parsers/univeral-geographical-code.parsing"
 import { TextProductParsing } from "@product-parsers/text-product.parsing"
@@ -62,7 +62,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED): Promise<TYPE_
                 issued: new Date(Issuance).toISOString() ?? null,
                 expires: new Date(Expiry).toISOString() ?? null,
                 theme: GetEventTheme({ Event: Label }),
-                source: cGeoRefs?.Expires ? ENUM_STRINGS.PRODUCT_TYPES.UGC : ENUM_STRINGS.PRODUCT_TYPES.TEXT,
+                source: cGeoRefs?.Expires ? ENUM_PRODUCT_TYPES.UGC : ENUM_PRODUCT_TYPES.TEXT,
                 ...cProperties,
                 components: {
                     ugc: cGeoRefs?.Zones?.join(`, `) ?? null,

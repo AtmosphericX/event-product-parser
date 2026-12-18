@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_SETTINGS } from "types/settings.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger";
@@ -27,7 +26,10 @@ export const SetSettings = (settings: TYPE_SETTINGS): TYPE_SETTINGS => {
         for (const cKey in SourceConfiguration) {
             const cSetting = cKey as keyof typeof TargetConfiguration;
             if (!Object.prototype.hasOwnProperty.call(TargetConfiguration, cSetting)) {
-                Logger({ Type: `ERROR`, Message: `${ENUM_STRINGS.CALLBACKS.SETTINGS_INVALID_KEY.replace(/%s/g, cSetting)}` });
+                Logger({ 
+                    Type: `ERROR`, 
+                    Message: `This configuration '${cSetting}' ${Bootstrap.Colors.Red}DOES NOT${Bootstrap.Colors.Reset} exist. Please check the documentation for valid configuration options.` 
+                });
                 continue;
             }
             const cNewValue = SourceConfiguration[cKey];

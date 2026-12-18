@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_STANZA_COMPILED } from "types/validated.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
@@ -30,20 +29,20 @@ export const CreateStanzaRow = ({ Stanza }: CREATE_STANZA_OPTIONS): void => {
     using _ = new DebugTimer(`CreateStanzaRow`);
     
     const { MaxStanzas } = Bootstrap.Settings.WeatherWireServiceSettings.CacheControl
-    const { count } = ExecuteQuery({ Query: ENUM_STRINGS.DB_STRINGS.COUNTS.STANZA })[0] as TYPE_COUNT_RESULT;
+    const { count } = ExecuteQuery({ Query: `SELECT COUNT(*) AS count FROM Stanzas` })[0] as TYPE_COUNT_RESULT;
     const { Product } = Stanza.StanzaInformation;
     const { issue } = Stanza.Attributes;
 
     _.message = `CreateStanzaRow: x${count} | ${Product} | ${issue}`;
 
     ExecuteQuery({ 
-        Query: ENUM_STRINGS.DB_STRINGS.IMPORTS.STANZA,
+        Query: `INSERT INTO Stanzas (Product, Issuance, Stanza) VALUES (?, ?, ?)`,
         Parameters: [Product, issue, JSON.stringify(Stanza)],
     });
 
     if (count >= MaxStanzas) {
         ExecuteQuery({
-            Query: ENUM_STRINGS.DB_STRINGS.DELETE.STANZA_OLD,
+            Query: `DELETE FROM stanzas WHERE id IN (SELECT id FROM stanzas ORDER BY Issuance ASC LIMIT ?)`,
             Parameters: [count - MaxStanzas]
         })
     }

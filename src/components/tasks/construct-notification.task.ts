@@ -14,7 +14,6 @@
 */
 
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
 
 import { Bootstrap } from "@bootstrap"
 import { CreateFetchRequest } from "@utilities/create-fetch-request"
@@ -34,7 +33,10 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
     const { MediaDirectories, Credentials, DefaultServer, Enabled } = NTFY;
     const { Username, Password } = Credentials;
     
-    if (!Enabled) return Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.NFTY_NOT_ENABLED });
+    if (!Enabled) return Logger({ 
+        Type: `ERROR`, 
+        Message: `NTFY integration is not enabled, please enable it in the configuration file to use this feature.` 
+    });
 
     const { properties, geometry } = Product;
     const { event, status, parameters, components, attachments, tracking } = properties;
@@ -90,7 +92,10 @@ export const ConstructNotification = async ({ Product, Message, Topic}: CONSTRUC
             ...(cAuthentication && { Authentication: cAuthentication })
         })
         if (ErrorOccured) { 
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.TASKS.NTFY_FAILED.replace(/%s/g, lTopic).replace(/%d/g, String(StatusCode)) })
+            Logger({ 
+                Type: `ERROR`, 
+                Message: `Failed to send notification to topic '${lTopic}' (Status: ${StatusCode})`
+            })
         }
     }
 

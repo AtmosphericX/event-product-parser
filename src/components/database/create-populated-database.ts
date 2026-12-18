@@ -13,8 +13,7 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
+import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { ExecuteQuery } from "@database/execute-query"
 import { BuildShapefilesTable } from "@database-building/build-shapefile-table"
@@ -27,30 +26,30 @@ type TYPE_DATABASE_CREATE = { name: string }[];
 
 export const CreatePopulatedDatabase = async (): Promise<void> => {
     using _ = new DebugTimer(`CreatePopulatedDatabase`);
-    const { DB_STRINGS } = ENUM_STRINGS;
+    
     const [stanzas, shapefiles, conus, population, active, feeds] = await Promise.all([
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.STANZA }) as TYPE_DATABASE_CREATE,
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.SHAPEFILE }) as TYPE_DATABASE_CREATE,
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.CONUS }) as TYPE_DATABASE_CREATE,
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.POPULATION }) as TYPE_DATABASE_CREATE,
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.ACTIVE }) as TYPE_DATABASE_CREATE,
-        await ExecuteQuery({ Query: DB_STRINGS.EXISTS.BROADCASTIFY }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='Stanzas';` }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='Shapefiles';` }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='Conus';` }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='Population';` }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='Active';` }) as TYPE_DATABASE_CREATE,
+        await ExecuteQuery({ Query: `SELECT name FROM sqlite_master WHERE type='table' AND name='BroadcastifyFeeds';` }) as TYPE_DATABASE_CREATE,
     ])
 
     const cTables = [stanzas, shapefiles, conus, population, active, feeds];
     const cMissingTables = cTables.some(table => table.length === 0);
 
     if (cMissingTables) { 
-        Logger({ Message: ENUM_STRINGS.DATABASE.BUILDING });
+        Logger({ Message: `The required database tables are missing, the parsing is currently rebuilding them and this may take a few seconds. Please ${Bootstrap.Colors.Red}DO NOT${Bootstrap.Colors.Reset} exit the parser while this is happening.`});
         await Promise.all([
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.STANZA }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.SHAPEFILE }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.CONUS }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.POPULATION }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.ACTIVE }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.BROADCASTIFY }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.ACTIVE_INDEX }),
-            await ExecuteQuery({ Query: DB_STRINGS.CREATE.SHAPEFILE_INDEX }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS Stanzas (ID INTEGER PRIMARY KEY AUTOINCREMENT, Product TEXT, Issuance TEXT, Stanza TEXT)` }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS Shapefiles (ID, Location TEXT, Source TEXT, Geometry TEXT )` }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS Conus (ID TEXT PRIMARY KEY, Type TEXT NOT NULL, State TEXT, Name TEXT, Geometry TEXT NOT NULL)` }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS Population (ID TEXT PRIMARY KEY, Name TEXT, State TEXT, County TEXT, Population TEXT, Latitude REAL NOT NULL, Longitude REAL NOT NULL)` }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS Active (Tracking TEXT PRIMARY KEY, Event TEXT, GeoJSON TEXT, Geometry TEXT, Zones TEXT, Hashes TEXT, Issued TIMESTAMP, Expires TIMESTAMP, Updated TIMESTAMP)` }),
+            await ExecuteQuery({ Query: `CREATE TABLE IF NOT EXISTS BroadcastifyFeeds (State TEXT, County TEXT, Feed TEXT, Type TEXT, Link TEXT)` }),
+            await ExecuteQuery({ Query: `CREATE INDEX IF NOT EXISTS IDX_ACTIVE_EVENTS_TRACKING ON Active (Tracking)` }),
+            await ExecuteQuery({ Query: `CREATE INDEX IF NOT EXISTS IDX_SHAPEFILES_ID ON Shapefiles (ID)` }),
         ])
     }
     
@@ -62,7 +61,7 @@ export const CreatePopulatedDatabase = async (): Promise<void> => {
     ])
 
     if (cMissingTables) {
-        Logger({ Message: ENUM_STRINGS.DATABASE.BUILD_COMPLETE });
+        Logger({ Message: `Database building complete. The required tables have been successfully created and populated. You can now continue using the parser.` });
     }
 }
 

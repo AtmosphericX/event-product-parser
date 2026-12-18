@@ -13,34 +13,36 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
+import { ENUM_ERROR_MESSAGES, ENUM_IGNORED_ERRORS } from "@enums/errors.enum"
 
 import { Logger } from "@utilities/logger"
 
-const ENUM_IGNORED_ERRORS: string[] = [
-    'ETIMEDOUT', 'ECONNRESET', 'EHOSTUNREACH', 'ENOTFOUND', 'ECONNREFUSED', 
-    'EPIPE', 'EADDRINUSE', 'EALREADY', 'EACCES', 'EAGAIN', 
-    'EHOSTDOWN', 'STARTTLS_FAILURE', `worker exited with code: 0`
-];
-
 export const CreateErrorHandler = (): void => {
     process.on('uncaughtException', (error: { code?: string }) => {
-        const cMessage = error instanceof Error ? error.stack ?? error.message : String(error);
-        const cErrorCode = error?.code ?? `UNKNOWN_ERROR`
-        const cStackTraceLines = cMessage
+        let lMessage = error instanceof Error ? error.stack ?? error.message : String(error);
+        let lErrorCode = error?.code ?? `UNKNOWN_ERROR`
+        const cStackTraceLines = lMessage
             .split('\n')
             .map((lLine) => lLine.replace(/.*(?:dist[\\/]+)((?:[^\\/]+[\\/])*[^\\/]+\.cjs):(\d+:\d+)/, (_match, lPath, lLocation) => `dist/${lPath.replace(/[\\/]/g, '/')}:${lLocation}`))
             .filter((lLine) => lLine.includes('dist/') && /\.cjs:\d+:\d+/.test(lLine))
             .map((lLine) => lLine.replace(/\)?$/, ''));
         
-        if (ENUM_IGNORED_ERRORS.includes(cErrorCode) || ENUM_IGNORED_ERRORS.some((lError) => cMessage.includes(lError))) {
+        if (ENUM_IGNORED_ERRORS.includes(lErrorCode) || ENUM_IGNORED_ERRORS.some((lError) => lMessage.includes(lError))) {
             return 
+        }
+
+        for (const [lKey, lValue] of Object.entries(ENUM_ERROR_MESSAGES)) {
+            if (lMessage.includes(lKey)) {
+                lErrorCode = `CUSTOM_ERROR`
+                lMessage = lValue
+                break
+            }
         }
 
         console.log(`\n`.repeat(10));
         Logger({
             Type: `ERROR`,
-            Message: `${ENUM_STRINGS.SERVICE.ERROR_OCCURED}\n\nTraces: ${cStackTraceLines.length > 0 ? cStackTraceLines.join(', ') : 'No stack trace available'}\n\n[${cErrorCode}]: ${cMessage}`
+            Message: `An uncaught exception occurred, please report this issue to the development team via GitHub (https://github.com/AtmosphericX/event-product-parser/issues)\n\nTraces: ${cStackTraceLines.length > 0 ? cStackTraceLines.join(', ') : 'No stack trace available'}\n\n[${lErrorCode}]: ${lMessage}`
         });
     });
 }

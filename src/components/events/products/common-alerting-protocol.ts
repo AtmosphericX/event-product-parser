@@ -17,7 +17,7 @@ import type { TYPE_STANZA_COMPILED } from "types/validated.type"
 import type { TYPE_CAP_PRODUCT_PROPERTIES } from "types/cap-properties.type"
 import type { TYPE_VTEC } from "types/valid-time-event.type"
 import type { TYPE_EVENT } from "types/product.type"
-import { ENUM_STRINGS } from "@enums/strings.enum"
+import { ENUM_PRODUCT_TYPES } from "@enums/product-types.enum"
 
 import { CommonAlertingProtocolParsing } from "@product-parsers/common-alerting-protocol.parsing"
 import { ValidTimeEventCodeParsing } from "@product-parsers/valid-time-event.parsing"
@@ -71,7 +71,7 @@ export const IngestProduct = async (Stanza: TYPE_STANZA_COMPILED, isWire: boolea
                 expires: expires ?? null,
                 description: description ?? null,
                 theme: GetEventTheme({ Event: event }),
-                source: !cGeoJSON ? ENUM_STRINGS.PRODUCT_TYPES.CAP : ENUM_STRINGS.PRODUCT_TYPES.API,
+                source: !cGeoJSON ? ENUM_PRODUCT_TYPES.CAP : ENUM_PRODUCT_TYPES.API,
                 ...cProperties,
                 components: {
                     vtec: cVTECRefs ?? null,

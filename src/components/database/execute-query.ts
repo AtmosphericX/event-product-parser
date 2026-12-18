@@ -13,8 +13,6 @@
 
 */
 
-import { ENUM_STRINGS } from "@enums/strings.enum"
-
 import { Bootstrap } from "@bootstrap"
 import { Logger } from "@utilities/logger"
 import { DebugTimer } from "@classes/debug-timer"
@@ -29,7 +27,10 @@ export const ExecuteQuery = ({ Query, Parameters }: EXECUTE_QUERY_OPTIONS): any 
     
     try { 
         if (!Bootstrap?.Database) {
-            Logger({ Type: `ERROR`, Message: ENUM_STRINGS.DATABASE.NOT_INITIALIZED });
+            Logger({ 
+                Type: `ERROR`, 
+                Message: `Database not initialized, therefore this query cannot be executed. Please initialize \`Manager\` first with start()` 
+            });
             return [];
         }
         const cParameters = Array.isArray(Parameters) ? Parameters : [];
@@ -38,7 +39,7 @@ export const ExecuteQuery = ({ Query, Parameters }: EXECUTE_QUERY_OPTIONS): any 
             ? cStatement?.all(...cParameters)
             : cStatement?.run(...cParameters);
     } catch (error) {
-        throw new Error(`${ENUM_STRINGS.DATABASE.QUERY_FAILED}: ${Query}\n${Parameters}\nError: ${error}`);
+        throw new Error(`Database query failed, please check the database schema and ensure that the query is valid: ${Query}\n${Parameters}\nError: ${error}`);
     }
 }
 

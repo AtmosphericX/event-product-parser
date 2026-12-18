@@ -16,11 +16,11 @@
 		"testing:get-nearest-city": "cd ./testing && node test.exports.get-nearest-city.js",
 		"testing:construct-audio-message": "cd ./testing && node test.exports.construct-audio-message.js",
 		"testing:get-distance": "cd ./testing && node test.exports.get-distance-km-mi.js",
-		"prepare": "node ./scripts/deployment.js",
-		"watch": "node ./scripts/deployment.js --watch",
+		"prepare:esbuild": "node ./scripts/deployment-esbuild.js",
+		"watch:esbuild": "node ./scripts/deployment-esbuild.js --watch",
 		"start": "npm run testing:core",
-		"test": "npm run prepare && npm run testing:core",
-		"publish": "npm run prepare && npm publish --tag b3.1-p2 --access public"
+		"test": "npm run prepare:esbuild && npm run testing:core",
+		"publish": "npm run prepare:esbuild && npm publish --tag b3.1-p2 --access public"
 	},
 	"files": [
 		"dist",

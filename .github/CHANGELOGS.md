@@ -33,6 +33,11 @@
 - refactor(regex-products.enum): Tsunami warning, watches, and advisories -> Tsunami Threat Message.
 - refactor(strings.enum): Removed strings dictionary
 - feat(create-error-handler): Now handles ignored and custom error messages with `errors.enum`.
+- refactor(esbuild): Changed `deployment.js` -> `deployment-esbuild.js`.
+- refactor(get-unioned-polygon): No longer uses `{ union }` from `polygon-clipping` but instead uses `polygonClipping` directly to avoid issues with building.
+
+### Packages & Documentation
+- chore(package): Changed `prepare` and `watch` -> `x:esbuild`
 
 ### Todo
 - [ ] perf(ingest-product): Fix minor conditional issues with product ingestion and caching. Very minor and does not affect functionality.

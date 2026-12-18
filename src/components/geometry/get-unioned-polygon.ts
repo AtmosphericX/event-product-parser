@@ -15,7 +15,7 @@
 
 import { DebugTimer } from "@classes/debug-timer";
 
-import { union } from "polygon-clipping"
+import polygonClipping from "polygon-clipping";
 
 interface GET_UNIONED_POLYGON_OPTIONS { 
     Polygons: number[][][][] | null
@@ -25,7 +25,7 @@ export const GetUnionedPolygon = ({ Polygons }: GET_UNIONED_POLYGON_OPTIONS): Ge
     using _ = new DebugTimer(`GetUnionedPolygon`);
 
     if (!Polygons || Polygons.length == 0) return null;
-    const cUnionFN = union as unknown as (...polygons: number[][][][]) => number[][][][];
+    const cUnionFN = polygonClipping.union as unknown as (...polygons: number[][][][]) => number[][][][];
     const cUnioned = cUnionFN(...Polygons);
     return { 
         type: `MultiPolygon`,

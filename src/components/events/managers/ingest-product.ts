@@ -19,6 +19,7 @@ import { Bootstrap } from "@bootstrap"
 import { GetProductHashDict } from "@database-products/get-product-hash-dict"
 import { SetTimeoutAction } from "@utilities/set-timeout-action"
 import { Logger } from "@utilities/logger"
+import { IngestTasks } from "@product-managers/ingest-tasks"
 import { DebugTimer } from "@classes/debug-timer"
 
 
@@ -58,5 +59,8 @@ export const IngestProduct = async ({ Products }: INGEST_STANZA_OPTIONS): Promis
                 Event: `onProductIngestion`
             })
         }
+        lIngestedTasks.push(cProduct);
     }
+    
+    IngestTasks({ Products: lIngestedTasks });
 }

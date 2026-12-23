@@ -28,8 +28,8 @@ export const EnumMatches: Record<string, EnumMatchesType[]> = {
         { match: /MESOSCALE PRECIPITATION DISCUSSION/i, label: "Precipitation Mesoscale Discussion", statement: false },
     ],
     SWOMCD: [
-        { match: /MESOSCALE DISCUSSION/i, label: "Mesoscale Discussion", statement: false },
-        { match: /SNOW/i, label: "Winter Discussion", statement: false }
+        { match: /SNOW/i, label: "Winter Discussion", statement: false },
+        { match: /MESOSCALE DISCUSSION/i, label: "Mesoscale Discussion", statement: false },  
     ],
     SPS: [
         { match: /STRONG\s+THUNDERSTORM/i, label: "Convective Special Weather Statement", statement: false },
